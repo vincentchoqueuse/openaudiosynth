@@ -417,7 +417,7 @@ stereo "tape" echo: fractional delay lines read with 4-point Hermite interpolati
 ## `dsp/fx/dist.h`
 a distortion for a synth voice: a drive into one of four shapers, 2x oversampled (half-band, as the ladder's), a one-pole tone low-pass after it and a dry/wet mix. The output is scaled back by the shaper's gain at a typical level, so the drive changes the colour more than the loudness. Drive and mix ramp over each block; the dry signal is delayed like the oversampled one, so a partial mix does not comb-filter. Shapers: soft (tanh), tube (biased tanh: even harmonics too), hard (cubic clip: flat tops, brighter), fold (sine wavefolder: the louder the input, the more the waveform folds back; metallic, vocal growls when moved). References: waveshaping and wavefolding as in J. Pakarinen & D. Yeh, "A Review of Digital Techniques for Modeling Vacuum-Tube Guitar Amplifiers" (CMJ, 2009); F. Esqueda et al., "Virtual Analog Buchla 259 Wavefolder" (DAFx 2017).
 - types: `dist_mode_t`, `dist_t`
-- constants: `DIST_DRY_N` = 16
+- constants: `DIST_DRY_N` = 32
 - `void dist_init(dist_t *d, float sample_rate)`
 - `void dist_reset(dist_t *d)`
 - `void dist_set(dist_t *d, dist_mode_t mode, float drive_db, float tone_hz, float mix)` — drive_db: gain into the shaper (0..36 dB); tone_hz: low-pass after it; mix: 0 dry .. 1 wet.

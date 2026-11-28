@@ -81,6 +81,7 @@ typedef struct {
     float semi, semi_target; /* glided pitch (MIDI note number, fractional) */
     int note;
     float vel, hit_gain;     /* velocity gain, gain of the current ratchet hit */
+    float vel_prev;          /* the velocity gain of the last block: a soft retrigger glides to the new one */
     int hit_in, off_in;      /* samples until the next hit / the note-off inside this block (-1: none) */
     int hits_left, hit_index, next_note, glide_next;
     float burst_left;        /* cycles left in a tone burst (< 0: no burst) */

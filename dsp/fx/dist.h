@@ -12,9 +12,9 @@
 #include "../core/dsp.h"
 #include "../filter/halfband.h"
 
-#define DIST_DRY_N 16
+#define DIST_DRY_N 32
 #define DIST_TUBE_BIAS 0.3f /* the tube's asymmetry: an offset into the tanh (0 would be symmetric) */
-#define DIST_LATENCY 11.5f /* the half-band pair's delay at the base rate, in samples */
+#define DIST_LATENCY 23 /* the half-band pair's delay at the base rate, in samples (11.5 up + 11.5 down) */
 
 typedef enum { DIST_OFF = 0, DIST_SOFT, DIST_TUBE, DIST_HARD, DIST_FOLD, DIST_MODE_COUNT } dist_mode_t;
 

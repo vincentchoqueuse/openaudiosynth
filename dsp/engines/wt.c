@@ -430,8 +430,12 @@ static DSP_FAST_CODE void voice_render(wt_t *e, int vi, float *L, float *R)
 static DSP_FAST_CODE void wt_render(void *st, float *L, float *R)
 {
     wt_t *e = st;
-    if (!e->bank_count)
-        return; /* no table memory: silent rather than reading nothing */
+    if (!e->bank_count) { /* no table memory: silent rather than reading nothing, and the voices end */
+        for (int vi = 0; vi < WT_VOICES; vi++)
+            if (vpoly_active(&e->poly, vi))
+                vpoly_end_block(&e->poly, vi, 0);
+        return;
+    }
     if (e->env_dirty) {
         const float *p = e->p;
         for (int i = 0; i < WT_VOICES; i++) {

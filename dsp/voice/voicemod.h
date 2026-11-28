@@ -84,6 +84,7 @@ typedef struct {
     mseg_shape_t shape;               /* the per-voice MSEG */
     float lfo_rate;                   /* Hz, or a division when lfo_div > 0 */
     int lfo_div, lfo_wave;            /* tempo division (0 = free), shape 0..6 (sine, tri, saw, square, sh, fourier, wiener) */
+    int mseg_sync;                    /* the envelope's times are in beats (1) or seconds (0) */
     float fourier[2 * VM_FOURIER_H];  /* the fourier shape's a, b of harmonics 1..8 */
     float wiener[VM_WIENER_N];        /* the wiener shape */
     int src[VM_ROUTES], dst[VM_ROUTES];

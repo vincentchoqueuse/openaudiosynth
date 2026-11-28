@@ -105,6 +105,20 @@ static void test_chorus(void)
         chorus_process(c, x + i, x + i, L + i, R + i, 32);
     CHECK(memcmp(L, x, sizeof(float) * (size_t)n) == 0, "chorus off is not a passthrough");
 
+    /* on, off a while, then on again over silence: nothing of what played before comes back */
+    chorus_init(c, sr);
+    chorus_set(c, CHORUS_I, 1.0f);
+    for (int i = 0; i < 9600; i += 32)
+        chorus_process(c, x + i, x + i, L + i, R + i, 32);
+    chorus_set(c, CHORUS_OFF, 0.0f);
+    for (int i = 0; i < 9600; i += 32)
+        chorus_process(c, x + i, x + i, L + i, R + i, 32);
+    static const float zero[4800];
+    chorus_set(c, CHORUS_I, 1.0f);
+    for (int i = 0; i < 4800; i += 32)
+        chorus_process(c, zero + i, zero + i, L + i, R + i, 32);
+    CHECK(max_abs(L, 4800) < 1e-6f, "chorus re-enabled replays old audio (%g)", (double)max_abs(L, 4800));
+
     for (int m = CHORUS_I; m < CHORUS_MODE_COUNT; m++) {
         chorus_init(c, sr);
         chorus_set(c, (chorus_mode_t)m, 1.0f);
@@ -237,16 +251,20 @@ static void test_dist(void)
         printf("  dist %-4s level over 0..36 dB of drive: %.1f dB spread\n", names[mode], (double)spread);
         CHECK(spread < 8.0f, "dist %s: level moves %.1f dB with the drive", names[mode], (double)spread);
     }
-    /* a partial mix at a low drive is the dry signal (no comb notch): a 9 kHz sine keeps its level */
-    for (int i = 0; i < n; i++)
-        x[i] = 0.05f * sinf(6.28318530717959f * 9000.0f * (float)i / sr);
-    dist_init(&d, sr);
-    dist_set(&d, DIST_SOFT, 0.0f, 20000.0f, 0.5f);
-    for (int i = 0; i < n; i += 32)
-        dist_process(&d, x + i, y + i, 32);
-    const float ratio = 20.0f * log10f(rms(y + 1024, n - 1024) / rms(x + 1024, n - 1024));
-    printf("  dist mix 0.5 at 9 kHz: %.2f dB\n", (double)ratio);
-    CHECK(fabsf(ratio) < 1.5f, "dist: a partial mix notches 9 kHz (%.2f dB)", (double)ratio);
+    /* a partial mix at a low drive is the dry signal (no comb notch: dry and wet aligned): sines across the band
+     * keep their level, 2 kHz included (where an 11.5-sample misalignment notched by about 23 dB) */
+    static const float freqs[] = {500.0f, 2087.0f, 4000.0f, 9000.0f};
+    for (int f = 0; f < 4; f++) {
+        for (int i = 0; i < n; i++)
+            x[i] = 0.05f * sinf(6.28318530717959f * freqs[f] * (float)i / sr);
+        dist_init(&d, sr);
+        dist_set(&d, DIST_SOFT, 0.0f, 20000.0f, 0.5f);
+        for (int i = 0; i < n; i += 32)
+            dist_process(&d, x + i, y + i, 32);
+        const float ratio = 20.0f * log10f(rms(y + 1024, n - 1024) / rms(x + 1024, n - 1024));
+        printf("  dist mix 0.5 at %.0f Hz: %.2f dB\n", (double)freqs[f], (double)ratio);
+        CHECK(fabsf(ratio) < 1.5f, "dist: a partial mix notches %.0f Hz (%.2f dB)", (double)freqs[f], (double)ratio);
+    }
     free(x), free(y), free(y2), free(db);
 }
 

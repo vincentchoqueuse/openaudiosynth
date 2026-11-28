@@ -51,8 +51,33 @@ static void sine_sustain(void)
     synth_set_param(synth_default(), MICRO_P_SUSTAIN, 1.0f);
 }
 
+/* a note's envelope in beats follows the tempo: one beat at 120 bpm is half a second */
+static void vmseg_in_beats(void)
+{
+    static voicemod_cfg_t c;
+    static voicemod_t m;
+    c.shape.count = 2;
+    c.shape.sustain = c.shape.loop_start = c.shape.loop_end = -1;
+    c.shape.mode = MSEG_ONESHOT;
+    c.shape.level[0] = 0.0f, c.shape.level[1] = 1.0f, c.shape.time[1] = 1.0f;
+    c.src[0] = VM_SRC_MSEG, c.dst[0] = VM_LEVEL, c.amount[0] = 1.0f, c.routes = 1;
+    c.dt = (float)SYNTH_BLOCK / SR, c.beats_per_s = 2.0f;
+    float at[2];
+    for (int sync = 0; sync < 2; sync++) {
+        c.mseg_sync = sync;
+        voicemod_init(&m, 1u);
+        voicemod_start(&m, &c, 60, 1.0f, 1);
+        for (int b = 0; b < (int)(0.25f * SR) / SYNTH_BLOCK; b++)
+            voicemod_block(&m, &c);
+        at[sync] = m.src[VM_SRC_MSEG];
+    }
+    CHECK(fabsf(at[0] - 0.25f) < 0.02f && fabsf(at[1] - 0.5f) < 0.02f, "note envelope after 0.25 s: %.3f in seconds, %.3f in beats",
+          (double)at[0], (double)at[1]);
+}
+
 void suite_voicemod(void)
 {
+    vmseg_in_beats();
     /* comb on white noise: peaks at k x 500 Hz, troughs between; hollow: peaks at 250, 750 */
     static comb_t c;
     for (int neg = 0; neg < 2; neg++) {

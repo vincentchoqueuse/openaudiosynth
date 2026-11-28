@@ -528,6 +528,8 @@ static void voice_start(void *eng, int vi, int note, float vel, int hard)
     }
     const float vs = e->p[MICRO_P_VELOCITY];
     v->vel = 1.0f - vs + vs * vel;
+    if (v->vm_fresh) /* a fresh start (not a soft retrigger): no glide from the old note's velocity */
+        v->vel_prev = v->vel;
     v->next_note = note;
     v->glide_next = !hard && (int)e->p[MICRO_P_VOICE_MODE] > 0;
     v->hit_index = 0;
@@ -743,7 +745,8 @@ static DSP_FAST_CODE void voice_mix(micro_t *e, int vi, const micro_block_t *b, 
     const float ln = b->ln, ll = b->ll;
 
     /* level: velocity, ratchet hit, volume; the steal fade; per-voice level and pan */
-    const float g0 = MICRO_GAIN * v->vel * v->hit_gain * b->vol0, g1 = MICRO_GAIN * v->vel * v->hit_gain * b->vol1;
+    const float g0 = MICRO_GAIN * v->vel_prev * v->hit_gain * b->vol0, g1 = MICRO_GAIN * v->vel * v->hit_gain * b->vol1;
+    v->vel_prev = v->vel;
     dsp_ramp_mul(xa, g0, g1, n);
     dsp_ramp_mul(xb, g0, g1, n);
     if (ln > 0.0f)
@@ -762,6 +765,8 @@ static DSP_FAST_CODE void voice_mix(micro_t *e, int vi, const micro_block_t *b, 
         dsp_ramp_mul(xb, vg0, vg1, n);
         if (ln > 0.0f)
             dsp_ramp_mul(xn, vg0, vg1, n);
+        if (low_live)
+            dsp_ramp_mul(xw, vg0, vg1, n);
         v->vm_gain = vg1;
         d = dsp_clampf(vm[VM_PAN], -1.0f, 1.0f);
     }

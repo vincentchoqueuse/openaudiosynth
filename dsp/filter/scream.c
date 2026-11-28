@@ -12,6 +12,7 @@ void scream_init(scream_t *f, float sample_rate)
     f->oversample = 1;
     scream_reset(f);
     scream_set(f, 1000.0f, 0.0f, 0.0f);
+    f->snap = 1; /* the first block jumps to its settings (no glide from these) */
 }
 
 void scream_reset(scream_t *f)

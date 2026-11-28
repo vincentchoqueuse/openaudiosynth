@@ -182,6 +182,7 @@ static void build_vcfg(partmod_t *m)
 {
     voicemod_cfg_t *c = &m->vcfg;
     shape_from(&c->shape, &m->p[PM_VMSEG(0)]);
+    c->mseg_sync = (int)m->p[PM_VMSEG(PM_MSEG_SYNC)];
     c->lfo_div = (int)m->p[PM_VLFO(PM_VLFO_SYNC)];
     c->lfo_rate = c->lfo_div > 0 ? tempo_div_beats[c->lfo_div] : m->p[PM_VLFO(PM_VLFO_RATE)];
     c->lfo_wave = (int)m->p[PM_VLFO(PM_VLFO_WAVE)];
@@ -279,11 +280,14 @@ void partmod_engine(partmod_t *m, const engine_ops_t *ops)
         m->is_live[i] = 0;
     }
     /* a route's destination is an index into the previous engine's parameters: it means something else (or
-     * nothing) in this one, so the routes lose their destination (sources and amounts stay) */
+     * nothing) in this one, so the routes lose their destination (sources and amounts stay); one on the master or
+     * an effect (a global id) is the same whatever the engine, and stays */
     for (int r = 0; r < PM_ROUTES; r++)
-        m->p[PM_ROUTE(r, PM_R_DST)] = 0.0f;
+        if ((int)m->p[PM_ROUTE(r, PM_R_DST)] - 1 < SYNTH_PARAM_GLOBAL)
+            m->p[PM_ROUTE(r, PM_R_DST)] = 0.0f;
     for (int k = 0; k < PM_MAPS; k++) /* the same for the macro targets */
-        m->p[PM_MAP(k, PM_M_DST)] = 0.0f;
+        if ((int)m->p[PM_MAP(k, PM_M_DST)] - 1 < SYNTH_PARAM_GLOBAL)
+            m->p[PM_MAP(k, PM_M_DST)] = 0.0f;
     count_routes(m);
     count_maps(m);
 }

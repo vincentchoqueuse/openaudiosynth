@@ -60,6 +60,8 @@ DSP_FAST_CODE void chorus_process(chorus_t *c, const float *inL, const float *in
         }
         return;
     }
+    if (m0 <= 0.0f && c->mix > 0.0f) /* fading in from off: no stale audio in the taps */
+        chorus_reset(c);
     float mix = m0;
     for (int i = 0; i < n; i++) {
         mix += dm;

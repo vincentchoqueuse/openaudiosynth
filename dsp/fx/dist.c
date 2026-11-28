@@ -90,12 +90,9 @@ void dist_process(dist_t *d, const float *in, float *out, int n)
         u1 = shape(mode, g * u1, bias, b0);
         const float y = hb2x_down(&d->os, u0, u1) * c;
         lp += a * (y - lp);
-        /* the dry input DIST_LATENCY (11.5) samples ago: 4-point Lagrange at the half sample (10..13 ago) */
+        /* the dry input DIST_LATENCY samples ago, aligned with the oversampled path (a whole number of samples) */
         d->dry[d->dpos] = x;
-        const float *b = d->dry;
-        const int q = d->dpos;
-        const float dry = 0.5625f * (b[(q - 11) & (DIST_DRY_N - 1)] + b[(q - 12) & (DIST_DRY_N - 1)]) -
-                          0.0625f * (b[(q - 10) & (DIST_DRY_N - 1)] + b[(q - 13) & (DIST_DRY_N - 1)]);
+        const float dry = d->dry[(d->dpos - DIST_LATENCY) & (DIST_DRY_N - 1)];
         d->dpos = (d->dpos + 1) & (DIST_DRY_N - 1);
         out[i] = wet_only ? lp : dry + m * (lp - dry);
     }

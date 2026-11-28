@@ -265,7 +265,7 @@ void vpoly_end_block(vpoly_t *p, int v, int sounding)
 {
     vpoly_voice_t *s = &p->v[v];
     p->vm_done[v] = 0;
-    if (s->pending && s->fade <= 0.0f) {
+    if (s->pending && (s->fade <= 0.0f || !sounding)) { /* faded out, or silent already: nothing left to fade */
         p->ops->silence(p->eng, v);
         if (s->pending_note >= 0) {
             const int off = s->pending_off;

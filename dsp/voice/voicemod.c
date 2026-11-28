@@ -55,7 +55,7 @@ void voicemod_block(voicemod_t *m, const voicemod_cfg_t *c)
     if (!voicemod_cfg_active(c))
         return;
     if (c->routes > 0) {
-        m->src[VM_SRC_MSEG] = mseg_advance(&m->env, &c->shape, c->dt);
+        m->src[VM_SRC_MSEG] = mseg_advance(&m->env, &c->shape, c->mseg_sync ? c->dt * c->beats_per_s : c->dt);
         const float prev = m->lfo_phase;
         const float hz = c->lfo_div > 0 ? c->beats_per_s / c->lfo_rate : c->lfo_rate; /* lfo_rate holds beats when synced */
         m->lfo_phase = fm_frac(m->lfo_phase + hz * c->dt);

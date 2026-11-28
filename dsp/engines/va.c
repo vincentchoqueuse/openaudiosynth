@@ -302,6 +302,10 @@ static void va_set_param(void *st, int id, float norm)
         for (int i = 0; i < VA_VOICES; i++) {
             vfilter_set_oversampling(&e->v[i].f1, 1 << (int)e->p[id]);
             vfilter_set_oversampling(&e->v[i].f2, 1 << (int)e->p[id]);
+#if VA_STEREO /* the right channel's filters too: both sides at the same factor */
+            vfilter_set_oversampling(&e->v[i].f1r, 1 << (int)e->p[id]);
+            vfilter_set_oversampling(&e->v[i].f2r, 1 << (int)e->p[id]);
+#endif
         }
         break;
     case VA_P_LFO_RATE: case VA_P_LFO_WAVE:

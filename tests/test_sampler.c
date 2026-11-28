@@ -249,6 +249,18 @@ static void suite_engine(void)
     render(L, R, N);
     CHECK(rms(L + N - 4800, 4800) < 1e-4f, "looping pad not released");
 
+    /* a kit sent again while a hit rings: the hit stops, and the note plays again afterwards (a voice that was
+     * fading out must not stay stuck) */
+    start();
+    midi3(0x90, 36, 127);
+    render(L, R, 2400);
+    midi3(0x80, 36, 0);
+    synth_part_kit(synth_default(), 0, kit_mem, kit_size);
+    render(L, R, N / 2);
+    midi3(0x90, 36, 127);
+    render(L, R, 9600);
+    CHECK(rms(L + 2400, 4800) > 0.05f, "note 36 silent after a kit change (%f)", (double)rms(L + 2400, 4800));
+
     /* removing the kit silences at once */
     start();
     midi3(0x90, 36, 127);

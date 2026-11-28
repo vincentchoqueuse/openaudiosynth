@@ -21,8 +21,10 @@ void mseg_gate(mseg_t *m, const mseg_shape_t *s, int on)
     const int n = count_of(s);
     m->gate = on;
     if (on) {
-        m->seg = 1; /* from the current value to point 1 */
-        m->from = m->value;
+        /* from the current value to point 1; idle (finished or reset): from the first point, so the shape plays
+         * whole even when it does not end where it starts */
+        m->from = m->seg >= n ? s->level[0] : m->value;
+        m->seg = 1;
         m->pos = 0.0f;
         return;
     }

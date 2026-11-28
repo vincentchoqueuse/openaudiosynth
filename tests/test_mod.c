@@ -76,6 +76,12 @@ static void routes_engine_switch(void)
     partmod_engine(&m, &fm6_engine);
     CHECK(m.n_routes == 0 && m.p[PM_ROUTE(0, PM_R_DST)] == 0.0f && m.p[PM_ROUTE(0, PM_R_SRC)] == (float)PM_SRC_LFO1,
           "route kept its destination across an engine switch");
+    /* one on the master (a global id) means the same with any engine: it stays */
+    partmod_set(&m, PM_ROUTE(1, PM_R_SRC), param_to_norm(&partmod_params[PM_ROUTE(1, PM_R_SRC)], (float)PM_SRC_LFO1));
+    partmod_set(&m, PM_ROUTE(1, PM_R_DST), param_to_norm(&partmod_params[PM_ROUTE(1, PM_R_DST)], (float)(SYNTH_PARAM_MASTER_DB + 1)));
+    partmod_set(&m, PM_ROUTE(1, PM_R_AMOUNT), param_to_norm(&partmod_params[PM_ROUTE(1, PM_R_AMOUNT)], 0.5f));
+    partmod_engine(&m, &va_engine);
+    CHECK(m.p[PM_ROUTE(1, PM_R_DST)] == (float)(SYNTH_PARAM_MASTER_DB + 1), "a route to the master lost its destination on an engine switch");
 }
 
 static void mset(int index, float physical)
@@ -247,6 +253,14 @@ void suite_mod(void)
     mseg_reset(&m, &s);
     mseg_gate(&m, &s, 1);
     CHECK(fabsf(run(&m, &s, 0.05f) - 0.5f) < 0.02f, "mseg: half of segment 1 = %.3f", (double)m.value);
+    {   /* idle a while (it reads its last level, 0.5), then a gate: the shape plays from its first point again */
+        mseg_t w;
+        mseg_reset(&w, &s);
+        run(&w, &s, 0.01f);
+        mseg_gate(&w, &s, 1);
+        const float start = run(&w, &s, 0.002f);
+        CHECK(start < 0.05f, "mseg after idle starts from its last level: %.3f", (double)start);
+    }
     CHECK(fabsf(run(&m, &s, 0.05f) - 1.0f) < 0.02f, "mseg: point 1 = %.3f", (double)m.value);
     CHECK(fabsf(run(&m, &s, 0.1f) - 0.5f) < 0.02f, "mseg: point 2 = %.3f", (double)m.value);
     CHECK(run(&m, &s, 1.0f) == 0.5f, "mseg: end level %.3f", (double)m.value);

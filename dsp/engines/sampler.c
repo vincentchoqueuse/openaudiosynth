@@ -141,8 +141,7 @@ static void sampler_init(void *st, float sample_rate)
     e->rate_scale = (float)KIT_RATE / sample_rate;
     for (int i = 0; i < SAMPLER_P_COUNT; i++)
         e->p[i] = sampler_params[i].def;
-    smooth_init(&e->vol, 0.005f, sample_rate / (float)SYNTH_BLOCK, fm_db2lin(e->p[SAMPLER_P_VOLUME]));
-    e->vol_prev = e->vol.y;
+    e->vol_prev = fm_db2lin(e->p[SAMPLER_P_VOLUME]); /* the volume glides in partmod; here, a ramp per block */
     e->bend_semi = 0.0f;
     e->count = 0;
     for (int k = 0; k < 128; k++)
@@ -192,10 +191,8 @@ static void sampler_set_param(void *st, int id, float norm)
     if (id < 0 || id >= SAMPLER_P_COUNT)
         return;
     e->p[id] = param_from_norm(&sampler_params[id], norm);
-    if (vpoly_active_count(&e->poly) == 0) { /* silent: the next hit starts at the new volume */
-        smooth_snap(&e->vol, fm_db2lin(e->p[SAMPLER_P_VOLUME]));
-        e->vol_prev = e->vol.y;
-    }
+    if (vpoly_active_count(&e->poly) == 0)
+        e->vol_prev = fm_db2lin(e->p[SAMPLER_P_VOLUME]); /* silent: the next note starts at the new volume (no ramp) */
 }
 
 static void sampler_pitch_bend(void *st, float bend) { ((sampler_t *)st)->bend_semi = 2.0f * bend; }
@@ -205,7 +202,7 @@ static DSP_FAST_CODE void sampler_render(void *st, float *L, float *R)
     sampler_t *e = st;
     const int n = SYNTH_BLOCK;
     float x[SYNTH_BLOCK], t[SYNTH_BLOCK];
-    const float vol0 = e->vol_prev, vol1 = smooth_next(&e->vol, fm_db2lin(e->p[SAMPLER_P_VOLUME]));
+    const float vol0 = e->vol_prev, vol1 = fm_db2lin(e->p[SAMPLER_P_VOLUME]);
     e->vol_prev = vol1;
     const float attack_step = 1.0f / (SAMPLER_ATTACK_S * e->sr), tail_step = 1.0f / (SAMPLER_TAIL_S * e->sr);
     const float q = e->p[SAMPLER_P_RESONANCE], nyq_cut = 0.45f * e->sr;

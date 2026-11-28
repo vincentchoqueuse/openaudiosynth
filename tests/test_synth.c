@@ -167,8 +167,27 @@ static void nan_recovery(void)
 }
 #endif
 
+/* an engine switch under a held note fades the voices out over a few milliseconds (as a stolen voice), not one block */
+static void engine_switch_fade(void)
+{
+    enum { N = 24000, AT = 9600 };
+    static float L[N], R[N];
+    synth_init(synth_default(), 48000.0f);
+    synth_set_engine(synth_default(), SYNTH_ENGINE_VA);
+    set_va(VA_P_AMP_S, 1.0f);
+    midi3(0x90, 57, 100);
+    render(L, R, AT, 256);
+    synth_set_engine(synth_default(), SYNTH_ENGINE_MICRO);
+    render(L + AT, R + AT, N - AT, 256);
+    /* between 1 and 2.3 ms after: still sounding (a one-block fade is over by 0.7 ms), gone 20 ms later */
+    const float before = rms(L + AT - 960, 960), mid = rms(L + AT + 48, 64), later = rms(L + AT + 960, 960);
+    CHECK(mid > 0.2f * before && later < 0.02f * before, "engine switch fade: %.4f before, %.4f at 1-2 ms, %.4f at 20 ms",
+          (double)before, (double)mid, (double)later);
+}
+
 void suite_synth(void)
 {
+    engine_switch_fade();
     queue_full_note_off();
 #if !defined(SYNTH_NAN_GUARD)
     nan_recovery();

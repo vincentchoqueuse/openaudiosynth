@@ -7,6 +7,7 @@ void valloc_init(valloc_t *a, int n_voices)
     a->n = dsp_clampi(n_voices, 1, VALLOC_MAX);
     a->clock = 0;
     a->sustain = 0;
+    a->one_shot = 0;
     for (int i = 0; i < VALLOC_MAX; i++) {
         a->s[i].note = -1;
         a->s[i].state = VSLOT_FREE;
@@ -28,7 +29,7 @@ int valloc_note_on(valloc_t *a, int note, const float *levels, int *steal)
 {
     int v = -1;
     *steal = 0;
-    for (int i = 0; i < a->n && v < 0; i++)
+    for (int i = 0; i < a->n && v < 0 && !a->one_shot; i++)
         if (a->s[i].state != VSLOT_FREE && a->s[i].note == note)
             v = i; /* same note: retrigger, no steal */
     if (v < 0)

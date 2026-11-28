@@ -313,8 +313,35 @@ static void test_morph(void)
     free(z);
 }
 
+/* the ladder fed back through its post gain: at 2x the loop closes inside the oversampling, so the response is the
+ * 1x one (delayed by the half-band pair, 23 samples) rather than echoes every 24 samples */
+static void test_ladder_feedback(void)
+{
+    enum { N = 512, LAT = 23 };
+    static float x[N], post[N], y[2][N];
+    x[0] = 1.0f;
+    for (int i = 0; i < N; i++)
+        post[i] = 1.0f;
+    for (int o = 0; o < 2; o++) {
+        static ladder_t l;
+        float st[2] = {0.0f, 0.0f};
+        ladder_init(&l, 48000.0f);
+        ladder_set_oversampling(&l, o ? 2 : 1);
+        ladder_set(&l, 3000.0f, 0.2f, 0.0f);
+        ladder_set(&l, 3000.0f, 0.2f, 0.0f);
+        ladder_process_fb(&l, x, post, 0.8f, 0.003f, st, y[o], N);
+    }
+    double xy = 0.0, xx = 0.0, yy = 0.0;
+    for (int i = 0; i + LAT < N; i++)
+        xy += (double)y[0][i] * (double)y[1][i + LAT], xx += (double)y[0][i] * (double)y[0][i],
+        yy += (double)y[1][i + LAT] * (double)y[1][i + LAT];
+    const double r = xy / sqrt(xx * yy + 1e-30);
+    CHECK(r > 0.95, "ladder feedback at 2x is not the 1x response (correlation %.3f)", r);
+}
+
 void suite_filter(void)
 {
+    test_ladder_feedback();
     test_morph();
     test_ladder();
     static const float fcs[] = {50.0f, 200.0f, 1000.0f, 5000.0f, 15000.0f, 20000.0f};

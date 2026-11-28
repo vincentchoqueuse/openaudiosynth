@@ -13,7 +13,7 @@ the single public API of the synthesis engine. The calls on one instance must co
 - `void synth_part_param(synth_t *s, int part, int id, float value)` — Sets a parameter of a part: an engine parameter id (0..255), a SYNTH_PART_* id or a modulation id (SYNTH_MOD_PARAM + index); value normalized in [0, 1] like synth_set_param. Global ids (SYNTH_PARAM_GLOBAL..) are accep...
 - `void synth_part_kit(synth_t *s, int part, const void *kit, size_t bytes)` — Gives a part a sample kit (format: core/kit.h), played by the engines that play samples (sampler). The kit is read where it lies, never copied: it must stay valid and unchanged until the part gets another one (or NULL...
 - `void synth_init(synth_t *s, float sample_rate)` — Initializes all state (no allocation). Default engine: SYNTH_ENGINE_VA, effects off.
-- `void synth_set_engine(synth_t *s, synth_engine_t engine)` — Switches engine. If voices are sounding, a one-block fade-out precedes the switch; subsequent events wait until the switch is done. Effects keep running (tails continue).
+- `void synth_set_engine(synth_t *s, synth_engine_t engine)` — Switches engine. If voices are sounding, they fade out first (3 ms, as stolen voices do); subsequent events wait until the switch is done. Effects keep running (tails continue).
 - `void synth_midi(synth_t *s, const uint8_t *msg, int len, int sample_offset)` — Complete MIDI message (status + data, running status already resolved), 1 to 3 bytes; real-time clock messages (1 byte) drive the tempo when SYNTH_PARAM_CLOCK = midi. sample_offset: offset in samples from the start of...
 - `void synth_set_param(synth_t *s, int id, float value)` — Sets a parameter; value is normalized in [0, 1] (descriptor curve). Smoothed internally.
 - `void synth_render(synth_t *s, float *L, float *R, int n)` — Produces n stereo samples (any n; split internally into SYNTH_BLOCK blocks).
@@ -187,7 +187,7 @@ vowel filter: three band-pass TPT state-variable filters in parallel at the form
 - `void ladder_set(ladder_t *l, float cutoff_hz, float resonance, float drive)` — cutoff in Hz; resonance 0..1 (self-oscillation from ~0.95); drive 0..1 (input saturation).
 - `void ladder_set_compensation(ladder_t *l, float amount)` — How much of the passband loss caused by the resonance is made up (default 0.35; call before ladder_set). 0 = none, as in the transistor ladder itself: turning the resonance up thins the bass.
 - `void ladder_process(ladder_t *l, const float *in, float *out, int n)` — in and out may be the same buffer. Coefficients are interpolated over the call (one block).
-- `void ladder_process_fb(ladder_t *l, const float *in, const float *post, float fb, float hp_coef, float *state, float *out, int n)` — The same with the output fed back into the input, one sample late, through the caller's post gain (the amplifier that follows the filter): in[i] + fb * hp(out[i-1] * post[i-1]). hp is a one-pole high-pass (hp_coef = 1...
+- `void ladder_process_fb(ladder_t *l, const float *in, const float *post, float fb, float hp_coef, float *state, float *out, int n)` — The same with the output fed back into the input, one sample late at the internal rate (the loop closes inside the oversampling), through the caller's post gain (the amplifier that follows the filter): in + fb * hp(ou...
 
 ## `dsp/filter/morph.h`
 a table of filters, morphed: like a wavetable, but each frame is a filter, a cascade of MORPH_SECTIONS second-order sections, each a pole pair (a resonance: its frequency relative to the cutoff and its Q) and a zero pair (a notch or the corner of a low- or high-pass). The position moves between frames by interpolating the poles' frequency (in octaves) and Q and the zeros, never the coefficients, so every point between two frames is a real, stable filter and the position can move fast. Each section is scaled to a set gain at its resonance, so the level stays near when Q rises (the peak rises at a third of Q's rate). After each section but the last a drive saturates (soft, fm_tanh, its ceiling relative to the section's gain): the resonance grunts and breaks. The position can follow the input's level (an envelope follower): the harder it is played, the further it moves. Around the whole cascade a feedback loop, as in a physical model: the output, saturated, goes back to the input with a gain (-1..1, scaled by the table's own gain so that near 1 the loop rings by itself on the table's resonances: a body excited rather than a filter). Coefficients are computed at each block's end and ramped across it. References: pole-zero morphing filters (R. Rossum, "Making digital filters sound analog", ICMC 1992); RBJ biquad cookbook for the section forms.
@@ -231,13 +231,17 @@ complex one-pole resonator: z <- (c + i s) z + g x, output = Im(z). A rotation b
 
 ## `dsp/filter/vfilter.h`
 one filter slot of a voice, several characters behind one interface: 12 dB state-variable (low-pass, band-pass, high-pass, notch), vowel formant filter, 2-pole screaming low-pass with saturating feedback and 24 dB ZDF ladder with a driven input (both nonlinear ones oversampled 2x by default, or 1x / 4x), and the morphing filter tables (morph.h: classic and growl), which move between filter shapes by a position. The nonlinear ones and the morph share one place in memory, as a slot plays one of them at a time. An engine keeps one vfilter_t per filter slot and per voice.
-- types: `vf_type_t`, `vfilter_t`
+- types: `vf_type_t`, `vfilter_t`, `vfilter_align_t`
+- constants: `VFILTER_ALIGN_N` = 64
 - `void vfilter_init(vfilter_t *f, float sample_rate)`
 - `void vfilter_reset(vfilter_t *f)`
 - `void vfilter_set_oversampling(vfilter_t *f, int factor)` — Oversampling of the nonlinear characters (scream, ladder): 1, 2 (default) or 4; the others are linear.
 - `void vfilter_set_morph(vfilter_t *f, float position, float feedback, float follow)` — The morph's position 0..1, feedback -1..1 and follow 0..1, taken by the next vfilter_set of a morph type.
 - `void vfilter_set(vfilter_t *f, int type, float cutoff_hz, float q, float reso, float character)`
 - `void vfilter_process(vfilter_t *f, const float *in, float *out, int n)`
+- `int vfilter_latency(const vfilter_t *f)` — The delay its oversampling adds, in samples at the base rate (rounded): the half-band pair, 11.5 each way at 2x, 17.25 each way at 4x (halfband.h). Only the oversampled characters have one: two slots mixed in parallel...
+- `void vfilter_align_reset(vfilter_align_t *a)`
+- `void vfilter_align(vfilter_align_t *a, float *x, int delay, int n)` — x delayed by `delay` samples (0 .. VFILTER_ALIGN_N - 1), in place.
 
 ## `dsp/env/adsr.h`
 ADSR envelope with analog-style exponential segments (RC charge/discharge). Each segment aims at a target beyond its end point ("target ratio", cf. N. Redmon, EarLevel Engineering): the set time is exactly that of the full segment. A retrigger restarts from the current level (no click). Times clamped to 0.5 ms .. 30 s.
@@ -391,6 +395,7 @@ engine-independent polyphony manager: voice allocation (voice_alloc), click-free
 - `void vpoly_set_mode(vpoly_t *p, vpoly_mode_t mode)`
 - `void vpoly_set_priority(vpoly_t *p, vpoly_priority_t priority)`
 - `int vpoly_overlap(const vpoly_t *p)` — 1 if the current note was reached while another key was held (legato playing): engines use it to decide whether to glide. Valid inside the start/legato callbacks.
+- `void vpoly_set_one_shot(vpoly_t *p, int on)` — One-shot engines (drums): a repeated note takes a new voice, the previous hit rings on (its choke rules apply).
 - `int vpoly_active(const vpoly_t *p, int v)`
 - `int vpoly_note(const vpoly_t *p, int v)`
 - `int vpoly_fade(vpoly_t *p, int v, float *gain, int n)` — Fills gain[0..n) with the steal fade of voice v (all 1 when not stealing). Returns 0 when the gains are all 1, so the caller may skip the multiplication.

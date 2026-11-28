@@ -54,6 +54,7 @@ _Static_assert((SYNTH_EVQ_SIZE & (SYNTH_EVQ_SIZE - 1)) == 0 && SYNTH_EVQ_SIZE >=
 #endif
 
 enum { EV_MIDI = 0, EV_PARAM, EV_ENGINE };
+#define SWITCH_BLOCKS 16 /* an engine switch waits this many blocks at most for its voices' 3 ms fade */
 
 typedef struct {
     uint32_t time; /* in samples, synth_render clock */
@@ -74,7 +75,7 @@ static const float tuning_tables[4][12] = {
 typedef struct {
     int engine; /* SYNTH_ENGINE_NONE = off */
     const engine_ops_t *ops;
-    int switching, next_engine;
+    int switching, next_engine; /* switching: blocks waited for the old voices to fade (0: none) */
     float p[SYNTH_PART_COUNT]; /* mixer strip (physical values) */
     smooth_t gain;
     svf_t out_f[2];  /* the output filter, left and right */
@@ -585,7 +586,9 @@ static void ev_process(synth_t *s, uint32_t t0)
         case EV_ENGINE:
             if (ev->id != pt->engine) {
                 if (pt->ops && vpoly_active_count(pt->ops->poly(&pt->eng)) > 0) {
-                    pt->switching = 1; /* fade during this block, see render_block */
+                    /* the voices fade out as stolen ones do (3 ms), then the switch (see render_block) */
+                    vpoly_all_sound_off(pt->ops->poly(&pt->eng));
+                    pt->switching = 1;
                     pt->next_engine = ev->id;
                 } else {
                     engine_start(s, pt, ev->id);
@@ -709,10 +712,13 @@ static DSP_FAST_CODE int part_render(synth_t *s, synth_part_t *pt, float *busL, 
             L[i] = R[i] = 0.0f;
         part_recover(s, pt);
     }
-    if (pt->switching) {
-        /* fade the old engine out over this block, then switch (the effects keep their tails) */
-        dsp_ramp_mul(L, 1.0f, 0.0f, n);
-        dsp_ramp_mul(R, 1.0f, 0.0f, n);
+    if (pt->switching && (vpoly_active_count(pt->ops->poly(&pt->eng)) == 0 || ++pt->switching > SWITCH_BLOCKS)) {
+        /* the old engine's voices have faded out (or it is too long: a last block's fade), then the switch (the
+         * effects keep their tails) */
+        if (pt->switching > SWITCH_BLOCKS) {
+            dsp_ramp_mul(L, 1.0f, 0.0f, n);
+            dsp_ramp_mul(R, 1.0f, 0.0f, n);
+        }
         engine_start(s, pt, pt->next_engine);
         pt->switching = 0;
     }

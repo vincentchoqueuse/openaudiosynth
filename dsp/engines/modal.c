@@ -272,8 +272,7 @@ static void modal_init(void *st, float sample_rate)
         e->p[i] = modal_params[i].def;
     e->version = 1;
     e->bend = 0.0f;
-    smooth_init(&e->vol, 0.005f, sample_rate / (float)SYNTH_BLOCK, fm_db2lin(e->p[MODAL_P_VOLUME]));
-    e->vol_prev = e->vol.y;
+    e->vol_prev = fm_db2lin(e->p[MODAL_P_VOLUME]); /* the volume glides in partmod; here, a ramp per block */
     e->rng = dsp_seed(0x30DA1u);
     vpoly_init(&e->poly, MODAL_VOICES, sample_rate, &modal_poly_ops, e);
     for (int i = 0; i < MODAL_VOICES; i++) {
@@ -296,10 +295,8 @@ static void modal_set_param(void *st, int id, float norm)
         return;
     e->p[id] = param_from_norm(&modal_params[id], norm);
     e->version++;
-    if (vpoly_active_count(&e->poly) == 0) { /* silent: the next note starts at the new volume */
-        smooth_snap(&e->vol, fm_db2lin(e->p[MODAL_P_VOLUME]));
-        e->vol_prev = e->vol.y;
-    }
+    if (vpoly_active_count(&e->poly) == 0)
+        e->vol_prev = fm_db2lin(e->p[MODAL_P_VOLUME]); /* silent: the next note starts at the new volume (no ramp) */
 }
 
 static void modal_pitch_bend(void *st, float bend)
@@ -455,7 +452,7 @@ static DSP_FAST_CODE void voice_render(modal_t *e, int vi, float vol0, float vol
 static DSP_FAST_CODE void modal_render(void *st, float *L, float *R)
 {
     modal_t *e = st;
-    const float vol0 = e->vol_prev, vol1 = smooth_next(&e->vol, fm_db2lin(e->p[MODAL_P_VOLUME]));
+    const float vol0 = e->vol_prev, vol1 = fm_db2lin(e->p[MODAL_P_VOLUME]);
     e->vol_prev = vol1;
     for (int vi = 0; vi < MODAL_VOICES; vi++)
         if (vpoly_active(&e->poly, vi))

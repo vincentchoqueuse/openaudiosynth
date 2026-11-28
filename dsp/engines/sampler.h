@@ -7,7 +7,6 @@
 #define ENGINE_SAMPLER_H
 
 #include "../core/kit.h"
-#include "../core/smooth.h"
 #include "../filter/svf_tpt.h"
 #include "../osc/splay.h"
 #include "engine.h"
@@ -60,7 +59,6 @@ typedef struct {
     float sr;
     float rate_scale;                  /* KIT_RATE / sr: a sample keeps its pitch at any output rate */
     float p[SAMPLER_P_COUNT];
-    smooth_t vol;
     float vol_prev, bend_semi;
     int count;                         /* samples in the kit */
     sampler_sample_t smp[KIT_MAX];

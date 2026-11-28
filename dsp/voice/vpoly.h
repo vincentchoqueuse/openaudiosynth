@@ -92,6 +92,8 @@ void vpoly_set_priority(vpoly_t *p, vpoly_priority_t priority);
 /* 1 if the current note was reached while another key was held (legato playing): engines use it
  * to decide whether to glide. Valid inside the start/legato callbacks. */
 static inline int vpoly_overlap(const vpoly_t *p) { return p->overlap; }
+/* One-shot engines (drums): a repeated note takes a new voice, the previous hit rings on (its choke rules apply). */
+static inline void vpoly_set_one_shot(vpoly_t *p, int on) { p->alloc.one_shot = on ? 1 : 0; }
 
 static inline int vpoly_active(const vpoly_t *p, int v) { return p->v[v].active; }
 static inline int vpoly_note(const vpoly_t *p, int v) { return p->v[v].note; }

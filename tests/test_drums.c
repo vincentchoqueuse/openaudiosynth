@@ -41,8 +41,32 @@ static float length40(const float *x, int n)
     return (float)n / SR;
 }
 
+/* a note struck again while it rings: the first hit rings on under the second (a new voice) rather than being cut */
+static void retrigger_rings_on(void)
+{
+    enum { N = 24000, AT = 4800 };
+    static float a[N], b[N], R[N];
+    kit(0);
+    hit(36, 100);
+    render(a, R, N);
+    kit(0);
+    hit(36, 100);
+    render(b, R, AT);
+    hit(36, 100);
+    render(b + AT, R, N - AT);
+    /* after the second hit: what is there beside it (b minus the hit alone, a shifted) against the first hit's tail */
+    double xy = 0.0, xx = 0.0, yy = 0.0;
+    for (int i = AT; i < AT + 9600; i++) {
+        const double rest = (double)b[i] - (double)a[i - AT], tail = (double)a[i];
+        xy += rest * tail, xx += rest * rest, yy += tail * tail;
+    }
+    const double r = xy / sqrt(xx * yy + 1e-30);
+    CHECK(r > 0.9, "kick struck again: the first hit does not ring on (correlation %.3f)", r);
+}
+
 void suite_drums(void)
 {
+    retrigger_rings_on();
     const int n = 48000 * 3; /* the analog kick boom rings ~1.7 s (T60) */
     float *L = malloc(sizeof(float) * (size_t)n), *R = malloc(sizeof(float) * (size_t)n);
     float *L2 = malloc(sizeof(float) * (size_t)n), *R2 = malloc(sizeof(float) * (size_t)n);

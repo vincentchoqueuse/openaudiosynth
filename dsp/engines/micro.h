@@ -16,7 +16,6 @@
 #ifndef ENGINE_MICRO_H
 #define ENGINE_MICRO_H
 
-#include "../core/smooth.h"
 #include "../filter/svf_tpt.h"
 #include "../fx/dist.h"
 #include "../osc/ortho.h"
@@ -119,7 +118,6 @@ typedef struct {
     float bpm, beat0, beat1; /* tempo, beat position at the start and the end of the current block */
     int have_beat;
     int click_mode_set, noise_filter_set;
-    smooth_t vol;
     float vol_prev;
     vpoly_t poly;
     micro_voice_t v[MICRO_VOICES];

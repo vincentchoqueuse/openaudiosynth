@@ -35,8 +35,8 @@ void ladder_set(ladder_t *l, float cutoff_hz, float resonance, float drive);
 void ladder_set_compensation(ladder_t *l, float amount);
 /* in and out may be the same buffer. Coefficients are interpolated over the call (one block). */
 void ladder_process(ladder_t *l, const float *in, float *out, int n);
-/* The same with the output fed back into the input, one sample late, through the caller's post gain (the
- * amplifier that follows the filter): in[i] + fb * hp(out[i-1] * post[i-1]). hp is a one-pole high-pass
+/* The same with the output fed back into the input, one sample late at the internal rate (the loop closes inside
+ * the oversampling), through the caller's post gain (the amplifier that follows the filter): in + fb * hp(out * post). hp is a one-pole high-pass
  * (hp_coef = 1 - exp(-2 pi f / sr)), the AC coupling that keeps the loop from latching on DC. state[2] is the
  * caller's (zero it on reset). The filter's own saturation bounds the loop. */
 void ladder_process_fb(ladder_t *l, const float *in, const float *post, float fb, float hp_coef, float *state,

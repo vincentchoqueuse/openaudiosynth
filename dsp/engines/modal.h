@@ -11,7 +11,6 @@
 #define ENGINE_MODAL_H
 
 #include "../filter/resonator.h"
-#include "../core/smooth.h"
 #include "engine.h"
 
 #define MODAL_VOICES 12 /* pianos with long releases need more than 8 */
@@ -58,7 +57,6 @@ typedef struct {
     float p[MODAL_P_COUNT];
     uint32_t version; /* incremented when a parameter or the bend changes */
     float bend;
-    smooth_t vol;
     float vol_prev;
     uint32_t rng;
     vpoly_t poly;

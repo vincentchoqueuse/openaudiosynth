@@ -10,7 +10,6 @@
 #ifndef ENGINE_MONO_H
 #define ENGINE_MONO_H
 
-#include "../core/smooth.h"
 #include "../env/adsr.h"
 #include "../filter/ladder.h"
 #include "../osc/noise.h"
@@ -42,7 +41,6 @@ extern const engine_ops_t mono_engine;
 typedef struct {
     float sr;
     float p[MONO_P_COUNT];
-    smooth_t sm_cut, sm_emph, sm_lvl[4];
     float lvl_prev[4];
     osc_t osc[3], osc_shark[3]; /* shark = triangle + saw blend: second oscillator per slot */
     noise_t noise;

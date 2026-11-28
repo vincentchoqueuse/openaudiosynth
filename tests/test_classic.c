@@ -48,8 +48,43 @@ static void storm(int engine, int count, float *L, float *R, int n)
     }
 }
 
+/* va, its two filters in parallel, a ladder at 2x beside a state-variable one: they meet in time, so their mix on
+ * noise has no comb (with the ladder's 23 samples ahead unaccounted, 1043 Hz sat about 20 dB under 2087 Hz) */
+static void va_parallel_aligned(void)
+{
+    enum { W = 8192, K = 6 };
+    static float L[W * (K + 1)], R[W * (K + 1)], db[W / 2 + 1];
+    static double acc[W / 2 + 1];
+    synth_init(synth_default(), SR);
+    synth_set_engine(synth_default(), SYNTH_ENGINE_VA);
+    setp(va_params, VA_P_OSC1_LEVEL, 0.0f);
+    setp(va_params, VA_P_OSC2_LEVEL, 0.0f);
+    setp(va_params, VA_P_NOISE_LEVEL, 1.0f);
+    setp(va_params, VA_P_FILTER_MODE, 6.0f); /* ladder */
+    setp(va_params, VA_P_CUTOFF, 18000.0f);
+    setp(va_params, VA_P_RESO, 0.0f);
+    setp(va_params, VA_P_FENV_AMT, 0.0f);
+    setp(va_params, VA_P_F2_MODE, 1.0f); /* low-pass */
+    setp(va_params, VA_P_F2_CUTOFF, 18000.0f);
+    setp(va_params, VA_P_FILTER_ROUTING, 1.0f);
+    setp(va_params, VA_P_OVERSAMPLE, 1.0f); /* 2x */
+    midi3(0x90, 60, 100);
+    render(L, R, W * (K + 1));
+    for (int k = 1; k <= K; k++) {
+        spectrum_db(L + k * W, W, db);
+        for (int i = 0; i <= W / 2; i++)
+            acc[i] += (double)db[i] / K;
+    }
+    const int b1 = (int)(1043.0f * W / SR + 0.5f), b2 = (int)(2087.0f * W / SR + 0.5f);
+    double n1 = 0.0, n2 = 0.0;
+    for (int i = -4; i <= 4; i++)
+        n1 += acc[b1 + i] / 9.0, n2 += acc[b2 + i] / 9.0;
+    CHECK(fabs(n1 - n2) < 4.0, "va parallel ladder + svf: 1043 Hz %.1f dB against 2087 Hz %.1f dB (a comb)", n1, n2);
+}
+
 void suite_classic(void)
 {
+    va_parallel_aligned();
     const int n = 48000 * 2;
     float *L = malloc(sizeof(float) * (size_t)n), *R = malloc(sizeof(float) * (size_t)n);
     float *L2 = malloc(sizeof(float) * (size_t)n), *R2 = malloc(sizeof(float) * (size_t)n);

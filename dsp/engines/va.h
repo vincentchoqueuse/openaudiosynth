@@ -6,7 +6,6 @@
 #ifndef ENGINE_VA_H
 #define ENGINE_VA_H
 
-#include "../core/smooth.h"
 #include "../env/adsr.h"
 #include "../filter/vfilter.h"
 #include "../mod/lfo.h"
@@ -79,6 +78,7 @@ typedef struct {
 #if VA_STEREO
     vfilter_t f1r, f2r; /* their right channel, used while a unison has a width */
 #endif
+    vfilter_align_t align[2]; /* in parallel, the filter with less latency is delayed to meet the other (L, R) */
     int stereo;         /* the last block was rendered in stereo */
     adsr_t amp, fenv;
     analog_t analog[2]; /* the imperfections of osc 1 and osc 2 */
@@ -89,9 +89,7 @@ typedef struct {
 typedef struct {
     float sr;
     float p[VA_P_COUNT]; /* target physical values */
-    /* control-rate smoothing; *_prev = previous block value (ramp start) */
-    smooth_t sm_cut, sm_res, sm_lvl[4], sm_pw[2], sm_vol; /* levels: osc 1, osc 2, noise, sub */
-    float lvl_prev[4], vol_prev;
+    float lvl_prev[4], vol_prev; /* the previous block's levels (osc 1, osc 2, noise, sub) and volume: ramp starts */
     float bend, modwheel;
     float last_note; /* last note played, where the next glide starts from */
     int has_last;

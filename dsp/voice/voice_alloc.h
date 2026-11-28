@@ -22,6 +22,7 @@ typedef struct {
     int n;
     uint32_t clock;
     int sustain;
+    int one_shot; /* each note-on takes its own voice (drums): a repeated note leaves the sounding hit ringing */
 } valloc_t;
 
 void valloc_init(valloc_t *a, int n_voices);

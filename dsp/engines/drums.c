@@ -198,7 +198,7 @@ static void glitch_rim(drums_t *e, drum_voice_t *v, const drum_setup_t *c)
                v->hold_tone = (int)(0.015f * D * sr), v->c_tone = t60c(e, 0.003f);
 }
 
-/* The closed hat chokes a ringing open hat (every kit). */
+/* The closed hat (and a new open hat) chokes a ringing open hat (every kit). */
 static void choke_open_hat(drums_t *e, int vi)
 {
     for (int j = 0; j < DRUMS_VOICES; j++)
@@ -577,8 +577,10 @@ static void voice_start(void *eng, int vi, int note, float vel, int hard)
     drum_voice_t *v = &e->v[vi];
     const int inst = drums_instrument_for_note(note);
     (void)hard;
-    clear_parts(v);
+    clear_parts(v); /* a fresh voice (one-shot allocation: a repeated note takes another, the last hit rings on) */
     v->inst = inst;
+    if (inst == DR_OHAT) /* an open hat struck again chokes the one ringing, as one cymbal would */
+        choke_open_hat(e, vi);
     v->level = 0.0f;
     if (inst < 0)
         return; /* not a drum note: the voice ends at the end of the block */
@@ -792,6 +794,7 @@ static void drums_init(void *st, float sample_rate)
         e->p[i] = drums_params[i].def;
     e->rng = dsp_seed(0xD5u);
     vpoly_init(&e->poly, DRUMS_VOICES, sample_rate, &drums_poly_ops, e);
+    vpoly_set_one_shot(&e->poly, 1);
     for (int i = 0; i < DRUMS_VOICES; i++) {
         clear_parts(&e->v[i]);
         e->v[i].inst = -1;

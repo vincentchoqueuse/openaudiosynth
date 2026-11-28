@@ -87,22 +87,14 @@ static inline float tick(float *restrict s, const blk_t *c, float x, float G, fl
     return out * c->inv_drive * c->comp;
 }
 
-/* One input sample through the filter at the oversampling factor (the feedback path, which cannot run in passes). */
-static inline float run(ladder_t *l, float *restrict s, const blk_t *c, float x, float G, float k, float d)
+/* One internal sample with the output fed back, one internal sample late, through the post gain and the high-pass. */
+static inline float tick_fb(float *restrict s, const blk_t *c, float x, float G, float k, float d, float fb, float post,
+                            float hk, float *last, float *hp)
 {
-    if (l->oversample == 1)
-        return tick(s, c, x, G, k, d);
-    if (l->oversample == 2) {
-        float a, b;
-        hb2x_up(&l->hb.outer, x, &a, &b);
-        const float ya = tick(s, c, a, G, k, d), yb = tick(s, c, b, G, k, d);
-        return hb2x_down(&l->hb.outer, ya, yb);
-    }
-    float u[4], y[4];
-    hb4x_up(&l->hb, x, u);
-    for (int j = 0; j < 4; j++)
-        y[j] = tick(s, c, u[j], G, k, d);
-    return hb4x_down(&l->hb, y);
+    *hp += (*last - *hp) * hk;
+    const float y = tick(s, c, x + fb * (*last - *hp), G, k, d);
+    *last = y * post;
+    return y;
 }
 
 /* Without feedback, the block's state in locals; at 2x three passes over the block (all the upsampling, all the
@@ -163,13 +155,28 @@ DSP_FAST_CODE void ladder_process_fb(ladder_t *l, const float *in, const float *
     float last = state[0], hp = state[1];
     float s[4] = {l->s[0], l->s[1], l->s[2], l->s[3]};
     const blk_t c = blk_of(l);
+    const int os = l->oversample;
+    const float hk = hp_coef / (float)os; /* the high-pass at the internal rate (its corner is low: c/os is close) */
+    /* the loop closes at the internal rate, one internal sample late: through the oversampling filters it would
+     * come back 23 or more samples late, a comb rather than the ladder driving itself */
     for (int i = 0; i < n; i++) {
         G += dG, k += dk, d += dd;
-        hp += (last - hp) * hp_coef;
-        const float x = in[i] + fb * (last - hp);
-        const float y = run(l, s, &c, x, G, k, d);
-        out[i] = y;
-        last = y * post[i];
+        const float g = post[i];
+        if (os == 1)
+            out[i] = tick_fb(s, &c, in[i], G, k, d, fb, g, hk, &last, &hp);
+        else if (os == 2) {
+            float a, b;
+            hb2x_up(&l->hb.outer, in[i], &a, &b);
+            a = tick_fb(s, &c, a, G, k, d, fb, g, hk, &last, &hp);
+            b = tick_fb(s, &c, b, G, k, d, fb, g, hk, &last, &hp);
+            out[i] = hb2x_down(&l->hb.outer, a, b);
+        } else {
+            float u[4];
+            hb4x_up(&l->hb, in[i], u);
+            for (int j = 0; j < 4; j++)
+                u[j] = tick_fb(s, &c, u[j], G, k, d, fb, g, hk, &last, &hp);
+            out[i] = hb4x_down(&l->hb, u);
+        }
     }
     for (int i = 0; i < 4; i++)
         l->s[i] = s[i];

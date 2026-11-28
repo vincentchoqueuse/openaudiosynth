@@ -177,17 +177,12 @@ static const vpoly_ops_t mono_poly_ops = {voice_start, voice_release, voice_leve
 static void mono_init(void *st, float sr)
 {
     mono_t *e = st;
-    const float ctrl = sr / (float)SYNTH_BLOCK;
     e->sr = sr;
     for (int i = 0; i < MONO_P_COUNT; i++)
         e->p[i] = mono_params[i].def;
-    smooth_init(&e->sm_cut, 0.005f, ctrl, fm_log2(e->p[MONO_P_CUTOFF]));
-    smooth_init(&e->sm_emph, 0.005f, ctrl, e->p[MONO_P_EMPHASIS]);
     static const int lv[4] = {MONO_P_OSC1_LEVEL, MONO_P_OSC2_LEVEL, MONO_P_OSC3_LEVEL, MONO_P_NOISE_LEVEL};
-    for (int k = 0; k < 4; k++) {
-        smooth_init(&e->sm_lvl[k], 0.005f, ctrl, e->p[lv[k]]);
+    for (int k = 0; k < 4; k++) /* the settings glide in the part's modulation layer (partmod); here, ramps per sample */
         e->lvl_prev[k] = e->p[lv[k]];
-    }
     for (int k = 0; k < 3; k++) {
         osc_init(&e->osc[k], sr);
         osc_init(&e->osc_shark[k], sr);
@@ -224,13 +219,6 @@ static void mono_set_param(void *st, int id, float norm)
     if (id < 0 || id >= MONO_P_COUNT)
         return;
     e->p[id] = param_from_norm(&mono_params[id], norm);
-    if (!vpoly_active(&e->poly, 0)) { /* silent: nothing to glide, the next note starts on the new values */
-        static const int lv[4] = {MONO_P_OSC1_LEVEL, MONO_P_OSC2_LEVEL, MONO_P_OSC3_LEVEL, MONO_P_NOISE_LEVEL};
-        smooth_snap(&e->sm_cut, fm_log2(e->p[MONO_P_CUTOFF]));
-        smooth_snap(&e->sm_emph, e->p[MONO_P_EMPHASIS]);
-        for (int k = 0; k < 4; k++)
-            smooth_snap(&e->sm_lvl[k], e->p[lv[k]]);
-    }
     if (id == MONO_P_VOICE_MODE)
         vpoly_set_mode(&e->poly, (int)e->p[id] ? VPOLY_LEGATO : VPOLY_MONO);
     if (id == MONO_P_OVERSAMPLE)
@@ -321,8 +309,8 @@ static DSP_FAST_CODE void mono_render(void *st, float *L, float *R)
     }
 
     /* mixer */
-    const float lvl[4] = {smooth_next(&e->sm_lvl[0], p[MONO_P_OSC1_LEVEL]), smooth_next(&e->sm_lvl[1], p[MONO_P_OSC2_LEVEL]),
-                          smooth_next(&e->sm_lvl[2], p[MONO_P_OSC3_LEVEL]), smooth_next(&e->sm_lvl[3], p[MONO_P_NOISE_LEVEL])};
+    const float lvl[4] = {p[MONO_P_OSC1_LEVEL], p[MONO_P_OSC2_LEVEL],
+                          p[MONO_P_OSC3_LEVEL], p[MONO_P_NOISE_LEVEL]};
     for (int i = 0; i < n; i++)
         x[i] = 0.0f;
     for (int k = 0; k < 3; k++) {
@@ -359,10 +347,10 @@ static DSP_FAST_CODE void mono_render(void *st, float *L, float *R)
     /* filter: cutoff (oct) = base + contour + keytrack (from C4) + mod wheel + velocity */
     adsr_process(&e->fenv, env, n);
     const float vel_term = p[MONO_P_VELOCITY] * (e->vel - 1.0f);
-    const float cut = smooth_next(&e->sm_cut, fm_log2(p[MONO_P_CUTOFF])) + p[MONO_P_CONTOUR] * env[n - 1] +
+    const float cut = fm_log2(p[MONO_P_CUTOFF]) + p[MONO_P_CONTOUR] * env[n - 1] +
                       p[MONO_P_KEYTRACK] * (e->pitch - 60.0f) / 12.0f + mod * p[MONO_P_MOD_CUTOFF] + 1.5f * vel_term + drift1 * 0.5f +
                       vm[VM_BRIGHT];
-    ladder_set(&e->filter, fm_exp2(cut), smooth_next(&e->sm_emph, p[MONO_P_EMPHASIS]), p[MONO_P_MIX_DRIVE]);
+    ladder_set(&e->filter, fm_exp2(cut), p[MONO_P_EMPHASIS], p[MONO_P_MIX_DRIVE]);
 
     /* loudness contour, and the output fed back into the mixer when asked: the loop goes around the filter
      * and the amplifier, so it follows the contour and the volume (as on the instrument) */

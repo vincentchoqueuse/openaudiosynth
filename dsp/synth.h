@@ -174,7 +174,7 @@ void synth_part_kit(synth_t *s, int part, const void *kit, size_t bytes);
 /* Initializes all state (no allocation). Default engine: SYNTH_ENGINE_VA, effects off. */
 void synth_init(synth_t *s, float sample_rate);
 
-/* Switches engine. If voices are sounding, a one-block fade-out precedes the switch;
+/* Switches engine. If voices are sounding, they fade out first (3 ms, as stolen voices do);
  * subsequent events wait until the switch is done. Effects keep running (tails continue). */
 void synth_set_engine(synth_t *s, synth_engine_t engine);
 

@@ -1,12 +1,11 @@
 /* va.c — subtractive engine (see va.h).
- * Per block: parameter smoothing, LFO, then for each voice pitch -> oscillators,
+ * Per block (the settings glide in the part's modulation layer, partmod): LFO, then for each voice pitch -> oscillators,
  * filter envelope -> cutoff (in octaves), mix, the two filter slots, amp, pan.
  * Everything affecting gain, cutoff or pitch is interpolated over the block. */
 #include "va.h"
 #include "../core/fastmath.h"
 
 #define VA_VOICE_GAIN 0.125f /* -18 dBFS per voice */
-#define VA_SMOOTH_S 0.005f
 
 static const char *const osc_wave_labels[] = {"sine", "saw", "pulse", "tri", NULL};
 static const char *const filter_mode_labels[] = {"lp", "bp", "hp", "notch", "formant", "scream", "ladder", "morph", "growl", NULL};
@@ -127,25 +126,23 @@ const param_desc_t va_params[VA_P_COUNT] = {
 
 static const vpoly_ops_t va_poly_ops;
 
+/* The levels the per-sample ramps start from, taken at once (init, or a change while silent). The settings glide
+ * already, in the part's modulation layer (partmod: 5 ms while notes sound): the engine only ramps per sample. */
+static void va_levels_now(va_t *e)
+{
+    static const int lv[4] = {VA_P_OSC1_LEVEL, VA_P_OSC2_LEVEL, VA_P_NOISE_LEVEL, VA_P_SUB_LEVEL};
+    for (int k = 0; k < 4; k++)
+        e->lvl_prev[k] = e->p[lv[k]];
+    e->vol_prev = fm_db2lin(e->p[VA_P_VOLUME]);
+}
+
 static void va_init(void *st, float sample_rate)
 {
     va_t *e = st;
-    const float ctrl_rate = sample_rate / (float)SYNTH_BLOCK;
     e->sr = sample_rate;
     for (int i = 0; i < VA_P_COUNT; i++)
         e->p[i] = va_params[i].def;
-    smooth_init(&e->sm_cut, VA_SMOOTH_S, ctrl_rate, fm_log2(e->p[VA_P_CUTOFF]));
-    smooth_init(&e->sm_res, VA_SMOOTH_S, ctrl_rate, e->p[VA_P_RESO]);
-    smooth_init(&e->sm_lvl[0], VA_SMOOTH_S, ctrl_rate, e->p[VA_P_OSC1_LEVEL]);
-    smooth_init(&e->sm_lvl[1], VA_SMOOTH_S, ctrl_rate, e->p[VA_P_OSC2_LEVEL]);
-    smooth_init(&e->sm_lvl[2], VA_SMOOTH_S, ctrl_rate, e->p[VA_P_NOISE_LEVEL]);
-    smooth_init(&e->sm_lvl[3], VA_SMOOTH_S, ctrl_rate, e->p[VA_P_SUB_LEVEL]);
-    smooth_init(&e->sm_pw[0], VA_SMOOTH_S, ctrl_rate, e->p[VA_P_OSC1_PW]);
-    smooth_init(&e->sm_pw[1], VA_SMOOTH_S, ctrl_rate, e->p[VA_P_OSC2_PW]);
-    smooth_init(&e->sm_vol, VA_SMOOTH_S, ctrl_rate, fm_db2lin(e->p[VA_P_VOLUME]));
-    for (int k = 0; k < 4; k++)
-        e->lvl_prev[k] = e->sm_lvl[k].y;
-    e->vol_prev = e->sm_vol.y;
+    va_levels_now(e);
     e->bend = 0.0f;
     e->modwheel = 0.0f;
     e->last_note = 60.0f;
@@ -204,6 +201,8 @@ static void voice_start(void *eng, int vi, int note, float vel, int hard)
         unison_reset(&v->uni[1], 1);
         vfilter_reset(&v->f1);
         vfilter_reset(&v->f2);
+        vfilter_align_reset(&v->align[0]);
+        vfilter_align_reset(&v->align[1]);
         v->stereo = 0; /* a new note starts mono: the right filters are copied from the left when it widens */
         adsr_reset(&v->amp);
         adsr_reset(&v->fenv);
@@ -276,20 +275,8 @@ static void va_set_param(void *st, int id, float norm)
     if (id < 0 || id >= VA_P_COUNT)
         return;
     e->p[id] = param_from_norm(&va_params[id], norm);
-    if (vpoly_active_count(&e->poly) == 0) { /* silent: nothing to glide, the next note starts on the new values */
-        smooth_snap(&e->sm_cut, fm_log2(e->p[VA_P_CUTOFF]));
-        smooth_snap(&e->sm_res, e->p[VA_P_RESO]);
-        smooth_snap(&e->sm_lvl[0], e->p[VA_P_OSC1_LEVEL]);
-        smooth_snap(&e->sm_lvl[1], e->p[VA_P_OSC2_LEVEL]);
-        smooth_snap(&e->sm_lvl[2], e->p[VA_P_NOISE_LEVEL]);
-        smooth_snap(&e->sm_lvl[3], e->p[VA_P_SUB_LEVEL]);
-        smooth_snap(&e->sm_pw[0], e->p[VA_P_OSC1_PW]);
-        smooth_snap(&e->sm_pw[1], e->p[VA_P_OSC2_PW]);
-        smooth_snap(&e->sm_vol, fm_db2lin(e->p[VA_P_VOLUME]));
-        for (int k = 0; k < 4; k++)
-            e->lvl_prev[k] = e->sm_lvl[k].y;
-        e->vol_prev = e->sm_vol.y;
-    }
+    if (vpoly_active_count(&e->poly) == 0) /* silent: the next note starts on the new levels (no ramp from the old) */
+        va_levels_now(e);
     switch (id) {
     case VA_P_AMP_A: case VA_P_AMP_D: case VA_P_AMP_S: case VA_P_AMP_R:
     case VA_P_FENV_A: case VA_P_FENV_D: case VA_P_FENV_S: case VA_P_FENV_R:
@@ -337,13 +324,19 @@ typedef struct {
     analog_cfg_t analog;
 } va_block_t;
 
-/* The two filters of one channel: in series, or in parallel (both hear the oscillators, mixed half and half). */
-static inline void filters(vfilter_t *f1, vfilter_t *f2, int mode2, int parallel, float *x, int n)
+/* The two filters of one channel: in series, or in parallel (both hear the oscillators, mixed half and half; the
+ * one with less oversampling latency is delayed to meet the other, or their mix would be a comb). */
+static inline void filters(vfilter_t *f1, vfilter_t *f2, vfilter_align_t *align, int mode2, int parallel, float *x, int n)
 {
     if (parallel) {
         float x2[SYNTH_BLOCK];
         vfilter_process(f2, x, x2, n);
         vfilter_process(f1, x, x, n);
+        const int d = vfilter_latency(f1) - vfilter_latency(f2);
+        if (d > 0)
+            vfilter_align(align, x2, d, n);
+        else if (d < 0)
+            vfilter_align(align, x, -d, n);
         for (int i = 0; i < n; i++)
             x[i] = 0.5f * (x[i] + x2[i]);
     } else {
@@ -425,6 +418,7 @@ static DSP_FAST_CODE void voice_render(va_t *e, int vi, const va_block_t *b, flo
     if (stereo && !v->stereo) { /* widening: the right channel's filters start where the left ones are */
         v->f1r = v->f1;
         v->f2r = v->f2;
+        v->align[1] = v->align[0];
     }
 #endif
     v->stereo = stereo;
@@ -497,10 +491,10 @@ static DSP_FAST_CODE void voice_render(va_t *e, int vi, const va_block_t *b, flo
     }
 
     const int parallel = mode2 > 0 && (int)p[VA_P_FILTER_ROUTING] == 1;
-    filters(&v->f1, &v->f2, mode2, parallel, x, n);
+    filters(&v->f1, &v->f2, &v->align[0], mode2, parallel, x, n);
 #if VA_STEREO
     if (stereo)
-        filters(&v->f1r, &v->f2r, mode2, parallel, xr, n);
+        filters(&v->f1r, &v->f2r, &v->align[1], mode2, parallel, xr, n);
 #endif
 
     /* amp: envelope x gain (velocity, volume) x steal fade */
@@ -534,23 +528,23 @@ static DSP_FAST_CODE void va_render(void *st, float *L, float *R)
         e->env_dirty = 0;
     }
 
-    b.cut_oct = smooth_next(&e->sm_cut, fm_log2(p[VA_P_CUTOFF]));
-    b.res = smooth_next(&e->sm_res, p[VA_P_RESO]);
-    b.lvl1[0] = smooth_next(&e->sm_lvl[0], p[VA_P_OSC1_LEVEL]);
-    b.lvl1[1] = smooth_next(&e->sm_lvl[1], p[VA_P_OSC2_LEVEL]);
-    b.lvl1[2] = smooth_next(&e->sm_lvl[2], p[VA_P_NOISE_LEVEL]);
-    b.lvl1[3] = smooth_next(&e->sm_lvl[3], p[VA_P_SUB_LEVEL]);
+    b.cut_oct = fm_log2(p[VA_P_CUTOFF]);
+    b.res = p[VA_P_RESO];
+    b.lvl1[0] = p[VA_P_OSC1_LEVEL];
+    b.lvl1[1] = p[VA_P_OSC2_LEVEL];
+    b.lvl1[2] = p[VA_P_NOISE_LEVEL];
+    b.lvl1[3] = p[VA_P_SUB_LEVEL];
     for (int k = 0; k < 4; k++)
         b.lvl0[k] = e->lvl_prev[k];
-    b.vol = smooth_next(&e->sm_vol, fm_db2lin(p[VA_P_VOLUME]));
+    b.vol = fm_db2lin(p[VA_P_VOLUME]);
 
     const float lfo = lfo_advance(&e->lfo, SYNTH_BLOCK);
     b.pitch = e->bend * p[VA_P_BEND_RANGE] + lfo * (p[VA_P_LFO_PITCH] + e->modwheel * p[VA_P_WHEEL_VIB]);
     b.lfo_cut = lfo * p[VA_P_LFO_CUTOFF];
     b.lfo1 = lfo;
     analog_cfg(&b.analog, p[VA_P_TOLERANCE], p[VA_P_DRIFT], p[VA_P_DRIFT_TIME], p[VA_P_JITTER], (float)SYNTH_BLOCK / e->sr);
-    b.pw[0] = dsp_clampf(smooth_next(&e->sm_pw[0], p[VA_P_OSC1_PW]) + lfo * p[VA_P_LFO_PWM], 0.05f, 0.95f);
-    b.pw[1] = dsp_clampf(smooth_next(&e->sm_pw[1], p[VA_P_OSC2_PW]) + lfo * p[VA_P_LFO_PWM], 0.05f, 0.95f);
+    b.pw[0] = dsp_clampf(p[VA_P_OSC1_PW] + lfo * p[VA_P_LFO_PWM], 0.05f, 0.95f);
+    b.pw[1] = dsp_clampf(p[VA_P_OSC2_PW] + lfo * p[VA_P_LFO_PWM], 0.05f, 0.95f);
 
     for (int vi = 0; vi < VA_VOICES; vi++)
         if (vpoly_active(&e->poly, vi))

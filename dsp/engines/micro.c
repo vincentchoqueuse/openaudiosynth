@@ -594,8 +594,7 @@ static void micro_init(void *st, float sample_rate)
     e->beat0 = e->beat1 = 0.0f;
     e->have_beat = 0;
     e->click_mode_set = e->noise_filter_set = -1;
-    smooth_init(&e->vol, 0.005f, sample_rate / (float)SYNTH_BLOCK, fm_db2lin(e->p[MICRO_P_VOLUME]));
-    e->vol_prev = e->vol.y;
+    e->vol_prev = fm_db2lin(e->p[MICRO_P_VOLUME]); /* the volume glides in partmod; here, a ramp per block */
     vpoly_init(&e->poly, MICRO_VOICES, sample_rate, &micro_poly_ops, e);
     for (int c = 0; c < 2; c++)
         for (int i = 0; i < MICRO_DELAY_MAX; i++)
@@ -631,10 +630,8 @@ static void micro_set_param(void *st, int id, float norm)
     if (id < 0 || id >= MICRO_P_COUNT)
         return;
     e->p[id] = param_from_norm(&micro_params[id], norm);
-    if (id == MICRO_P_VOLUME && vpoly_active_count(&e->poly) == 0) { /* silent: the next note starts at the new volume */
-        smooth_snap(&e->vol, fm_db2lin(e->p[MICRO_P_VOLUME]));
-        e->vol_prev = e->vol.y;
-    }
+    if (id == MICRO_P_VOLUME && vpoly_active_count(&e->poly) == 0)
+        e->vol_prev = fm_db2lin(e->p[MICRO_P_VOLUME]); /* silent: the next note starts at the new volume (no ramp) */
     if (id == MICRO_P_VOICE_MODE)
         vpoly_set_mode(&e->poly, (vpoly_mode_t)(int)e->p[id]);
     if (id == MICRO_P_PITCH_MODE || id == MICRO_P_FREQ || id == MICRO_P_TRANSPOSE || id == MICRO_P_FINE)
@@ -1116,7 +1113,7 @@ static DSP_FAST_CODE void micro_render(void *st, float *L, float *R)
 
     b.inv_sr = inv_sr;
     b.vol0 = e->vol_prev;
-    b.vol1 = smooth_next(&e->vol, fm_db2lin(p[MICRO_P_VOLUME]));
+    b.vol1 = fm_db2lin(p[MICRO_P_VOLUME]);
     e->vol_prev = b.vol1;
 
     /* block-rate settings */

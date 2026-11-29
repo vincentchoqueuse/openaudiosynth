@@ -28,7 +28,19 @@ export function fxStages(s) {
 export function eventStages(s) {
   const part = s.shared.filter((d) => d.id >= PART_PARAM && d.id < MOD_PARAM);
   return byStage(s.catalog?.event ?? [], part, false)
-    .map(([title, ps, st]) => ({ key: st.id, title, ps: ps.map((p) => ({ ...p, label: p.label.replace(/^Part (\w)/, (_, c) => c.toUpperCase()) })), st }));
+    .map(([title, ps, st]) => ({ key: st.id, title, ps: ps.map((p) => ({ ...p, label: p.label.replace(/^Part (\w)/, (_, c) => c.toUpperCase()) })), st }))
+    .map((r) => (r.key === 'input' ? { ...r, title: 'Keyboard', ps: [...r.ps, ...keyboardExtra(s)] } : r));
+}
+// the Keyboard: the part's input, then how the instrument plays (its voice stage: poly / mono / legato, glide, bend
+// range...), then the tuning (temperament, root, A4, and the twelve degrees of a custom one)
+function keyboardExtra(s) {
+  const st = s.engine?.stages?.find((x) => x.kind === 'voice' && x.id === 'voice');
+  const voice = st ? (s.engine.params ?? []).filter((d) => st.params.split(' ').some((t) => (t.endsWith('_') ? d.name.startsWith(t) : d.name === t)))
+    .map((d) => ({ d, label: human(d.name) })) : [];
+  const custom = s.byName.tuning?.labels?.[Math.round(s.getP('tuning'))] === 'custom';
+  const tuning = s.shared.filter((d) => d.id < PART_PARAM && /^(tuning|a4_hz|tune_\d+)/.test(d.name) && (custom || !/^tune_\d+$/.test(d.name)))
+    .map((d) => ({ d, label: d.name === 'a4_hz' ? 'A4' : /^tune_\d+$/.test(d.name) ? `Degree ${+d.name.slice(5)}` : human(d.name.replace(/^tuning_?/, '') || 'temperament') }));
+  return [...voice, ...tuning];
 }
 // a stage of any, by key
 export const stageByKey = (s, key) => [...engineStages(s), ...fxStages(s), ...eventStages(s)].find((x) => x.key === key);

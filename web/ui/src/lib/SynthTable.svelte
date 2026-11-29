@@ -84,7 +84,7 @@
                                                        sumPs: summaryParams(s, r, 3, engine), moves: '' });
     // the instrument's matrix is no row: each of its slots is with its source and on what it moves (matrix.js)
     for (const r of eventStages(s)) stage(r, 'event', r.key === 'input' ? 'input' : 'note effect', false, false); // the note's way in
-    for (const r of engineStages(s)) if (!(r.key === 'matrix' && M.hasMatrix(s)) && s.engine?.name !== 'sampler') stage(r, CLASS[r.st?.kind] ?? 'source', (ROLE[r.st?.kind] ?? 'stage').toLowerCase(), true);
+    for (const r of engineStages(s)) if (!(r.key === 'matrix' && M.hasMatrix(s)) && s.engine?.name !== 'sampler' && r.key !== 'voice') stage(r, CLASS[r.st?.kind] ?? 'source', (ROLE[r.st?.kind] ?? 'stage').toLowerCase(), true);
     const slotsOf = (src) => (src ? M.from(s, src).map((x) => M.dstName(x.dst)) : []);
     for (const r of out) if (r.tag === 'modulation') { r.cat = s.engine?.name ?? 'Instrument'; 
       const src = M.srcOfStage(s, r.key), label = (id) => s.engine.stages.find((x) => x.id === id)?.label ?? id;

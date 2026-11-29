@@ -37,6 +37,7 @@ class Session {
   // the sequencer, set by sequence.svelte.js: take({name, clip}) puts a clip in it (a sound's demo), give() -> its clip
   // (or null when empty). A sound and the sequencer are apart: loading a sound leaves the clip as it is.
   clipHook = null;
+  modsGen = $state(0); // a modulator added to or taken out of the sound's list (mods.js)
   patchGen = $state(0); // patch loads and engine changes (they reset the synth's tempo)
   picks = $state(0); // sounds picked in the library (the name flashes)
   constructor() {

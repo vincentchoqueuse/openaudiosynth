@@ -40,7 +40,9 @@ enum {
     WT_P_BEND_RANGE, WT_P_OVERSAMPLE,
     WT_P_DIST_MODE, WT_P_DIST_DRIVE, WT_P_DIST_TONE, WT_P_DIST_MIX, WT_P_DIST_PLACE, /* appended: ids above unchanged */
     WT_P_SUB_ROUTE,
-    WT_P_COUNT
+    /* each source's key zone, its MIDI filter (appended): on, lowest note, highest note, fade (PARAM_ZONE) */
+    WT_P_A_ZONE, WT_P_B_ZONE = WT_P_A_ZONE + 4, WT_P_SUB_ZONE = WT_P_B_ZONE + 4, WT_P_NOISE_ZONE = WT_P_SUB_ZONE + 4,
+    WT_P_COUNT = WT_P_NOISE_ZONE + 4
 };
 extern const param_desc_t wt_params[WT_P_COUNT];
 extern const engine_ops_t wt_engine;

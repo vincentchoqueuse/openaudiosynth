@@ -88,9 +88,27 @@ static void probe(void)
     CHECK(synth_probe_wavetable(s, 0, 0, 0, a, 256) == 0, "va has no wavetable to show");
 }
 
+/* oscillator A's key zone (its MIDI filter) up to C2: it plays on a low note, not on C4 */
+static void wt_zone(void)
+{
+    static float L[24000], R[24000];
+    float lv[2];
+    for (int k = 0; k < 2; k++) {
+        wt();
+        setp(WT_P_A_ZONE, 1.0f);
+        setp(WT_P_A_ZONE + 2, 36.0f); /* highest: C2 */
+        midi3(0x90, k ? 60 : 30, 100);
+        render(L, R, 24000);
+        lv[k] = rms(L + 12000, 12000);
+    }
+    CHECK(lv[0] > 0.01f && lv[1] < 1e-6f, "wt: osc A zone up to C2: F#1 %.4f, C4 %.6f (silent expected)", (double)lv[0],
+          (double)lv[1]);
+}
+
 void suite_wt(void)
 {
     probe();
+    wt_zone();
     const int n = 48000;
     float *L = malloc(sizeof(float) * (size_t)n), *R = malloc(sizeof(float) * (size_t)n);
     float *L2 = malloc(sizeof(float) * (size_t)n), *R2 = malloc(sizeof(float) * (size_t)n);

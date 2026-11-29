@@ -114,6 +114,10 @@ const param_desc_t wt_params[WT_P_COUNT] = {
     PARAM(WT_P_SUB_ROUTE, "sub_route", "sub.route", 0.0f, 1.0f, 0.0f, PARAM_INT, "", 0, sub_route_labels,
           "filter: the sub goes through the filter and the distortion with the oscillators; direct: it joins after "
           "them, clean and steady under a growling or vowel-filtered bass"),
+    PARAM_ZONE(WT_P_A_ZONE, "a", "osc1", "oscillator A"),
+    PARAM_ZONE(WT_P_B_ZONE, "b", "osc2", "oscillator B"),
+    PARAM_ZONE(WT_P_SUB_ZONE, "sub", "sub", "the sub (only under the bass notes, say: its filter on, up to C2)"),
+    PARAM_ZONE(WT_P_NOISE_ZONE, "noise", "noise", "the noise"),
 };
 
 /* ---------------- voices ---------------- */
@@ -324,8 +328,10 @@ static DSP_FAST_CODE void voice_render(wt_t *e, int vi, float *L, float *R)
     /* mix levels for this block (ramped from the previous ones) */
     float lvl[4] = {p[WT_OSC(0, WT_O_LEVEL)] + dst[WT_DST_A_LEVEL], p[WT_OSC(1, WT_O_LEVEL)] + dst[WT_DST_B_LEVEL],
                     p[WT_P_SUB] + dst[WT_DST_SUB], p[WT_P_NOISE] + dst[WT_DST_NOISE]};
+    static const int zp[4] = {WT_P_A_ZONE, WT_P_B_ZONE, WT_P_SUB_ZONE, WT_P_NOISE_ZONE}; /* each one's MIDI filter */
     for (int k = 0; k < 4; k++)
-        lvl[k] = dsp_clampf(lvl[k], 0.0f, 1.0f);
+        lvl[k] = dsp_clampf(lvl[k], 0.0f, 1.0f) *
+                 keyzone_weight((int)p[zp[k]], (float)v->note, p[zp[k] + 1], p[zp[k] + 2], p[zp[k] + 3]);
     const int a_mode = (int)p[WT_OSC(0, WT_O_WARP_MODE)], b_mode = (int)p[WT_OSC(1, WT_O_WARP_MODE)];
     const int a_uses_b = a_mode == WT_WARP_FM || a_mode == WT_WARP_RING;
     const int b_uses_sub = b_mode == WT_WARP_FM || b_mode == WT_WARP_RING;
@@ -467,8 +473,8 @@ static int wt_probe_table(const void *st, int osc, int frame, float *out, int n)
 static const engine_stage_t wt_stages[] = {
     {"osca", "Osc A", "source", "a_", "", NULL, "a_level", 0.0f, 1.0f},
     {"oscb", "Osc B", "source", "b_", "", NULL, "b_level", 0.0f, 0.5f},
-    {"sub", "Sub", "source", "sub sub_route", "", NULL, "sub", 0.0f, 0.3f},
-    {"noise", "Noise", "source", "noise", "", NULL, "noise", 0.0f, 0.1f},
+    {"sub", "Sub", "source", "sub sub_route sub_zone sub_key_", "", NULL, "sub", 0.0f, 0.3f},
+    {"noise", "Noise", "source", "noise noise_zone noise_key_", "", NULL, "noise", 0.0f, 0.1f},
     {"filter", "Filter", "filter", "filter_type cutoff resonance drive keytrack oversample", "osca oscb sub noise", NULL, NULL, 0.0f, 0.0f},
     {"dist", "Distortion", "filter", "dist_", "filter", NULL, "dist_mode", 0.0f, 1.0f},
     {"amp", "Amp", "amp", "amp_ velocity volume pan_spread", "dist", NULL, NULL, 0.0f, 0.0f},

@@ -50,7 +50,6 @@ class Session {
   panel = $state(null);
   panelTitle = $state(''); // the name of what the panel shows, for the path above the view
   synthQuery = $state(''); // the Synth table's search
-  synthState = $state('all'); // and on / off: all, on, off (everything, unless asked: nothing hides by surprise)
   tableRows = $state.raw([]); // the Synth table's rows as shown ({kind, key}): the panel's arrows step through them
   synthTab = $state(urlParams.code ? 'code' : 'audio'); // the Synth view's tab: audio (what makes the sound: its stages and effects), mod (what moves it: modulators and macros), graph (its signal path), code (its patch file) or general (Info: the sound as fields)
   openPanel = (kind, id) => { this.panel = { kind, id }; this.panelBack = []; };

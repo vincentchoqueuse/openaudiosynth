@@ -64,7 +64,7 @@ node web/test_wasm.mjs                      # smoke test: every patch loads and 
   and General, the sound as fields (`FieldTable`: name, file, description, edited in place, instrument, voices, what is
   in use) with its signal path drawn. The table's columns are fields: Name, Type (source: makes the sound;
   transform: filters, amp and every effect up to the output; modulation; macro), On, Summary (the main settings), Moves (what a source or a macro moves); a click on a head sorts, the count is
-  under the table. Its toolbar: a search (names, settings, what a module moves), the four types, On / Off, then Init,
+  under the table. Its toolbar: a search (names, settings, what a module moves), then Init,
   Randomize and Add effect. Every row has a switch (`lib/onoff.js`), or a lock when the module is always on. The
   effects of the rack are records: Add effect adds one after those in use, Remove in its panel takes it out
   (`lib/rack.svelte.js`). A row's cog, or a click on it, opens the record in the side panel (`SidePanel`), on

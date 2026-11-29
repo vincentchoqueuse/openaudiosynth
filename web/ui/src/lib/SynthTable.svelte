@@ -2,7 +2,7 @@
      collection: the instrument's stages in the order its signal flows (the sampler: its kit), the effect chain (the
      output filter and the crush, the effects added to the rack, the master, the saturation, the limiter), the sources
      of modulation (envelopes, LFOs, Wander, the controllers) and the eight macros. A toolbar: a search (names,
-     settings, what a module moves; the settings it finds are listed above the table, each set right there), On / Off, in the Modulation tab a Controller menu (the controllers that move nothing are no rows; it opens one), then the actions: Init and Randomize (effects are added in the chain above: EffectChain). Columns are fields: Type first (source, transform, modulation or macro: an icon on its colour; a modulator's says its kind), Name, On (a switch: onoff.js; a lock
+     settings, what a module moves; the settings it finds are listed above the table, each set right there), in the Modulation tab a Controller menu (the controllers that move nothing are no rows; it opens one), then the actions: Init and Randomize (effects are added in the chain above: EffectChain). Columns are fields: Type first (source, transform, modulation or macro: an icon on its colour; a modulator's says its kind), Name, On (a switch: onoff.js; a lock
      when the module is always on), Summary (its main settings) and Moves (what a source or a macro moves); a click on
      a head sorts. A row's cog, or a click on it, opens the record in the side panel. Under the table, the count. -->
 <script>
@@ -18,7 +18,6 @@
   import * as R from './routes.js';
   import * as M from './matrix.js';
   import { MOD_ICON } from './graphmods.js';
-  import Seg from './Seg.svelte';
   import Menu from './Menu.svelte';
   import Param from './Param.svelte';
   // audio: what makes and shapes the sound (sources, transforms); mod: what moves it (modulators, macros)
@@ -101,8 +100,7 @@
   const SORT = { cat: (r) => r.cat ?? '', name: (r) => r.title.toLowerCase(), type: (r) => ORDER[r.tag], on: (r) => (isOn(s, r) ? 0 : 1) };
   const shown = $derived.by(() => {
     const words = s.synthQuery.toLowerCase().split(/\s+/).filter(Boolean);
-    const state = (r) => s.synthState === 'all' || isOn(s, r) === (s.synthState === 'on');
-    const out = inScope.filter((r) => !r.fx && (words.length || !idle.includes(r)) && state(r) && (!words.length || words.every((w) => text(r).includes(w))));
+    const out = inScope.filter((r) => !r.fx && (words.length || !idle.includes(r)) && (!words.length || words.every((w) => text(r).includes(w))));
     if (!sort) return out;
     const f = SORT[sort.id];
     return out.map((r, i) => [r, i]).sort(([a, i], [b, j]) => (f(a) < f(b) ? -1 : f(a) > f(b) ? 1 : 0) * sort.dir || i - j).map(([r]) => r);
@@ -125,9 +123,9 @@
   // the live bars of the Modulation tab: a row's source by its index in the route sources (session.srcNow)
   const srcLabels = $derived(s.byName.route1_source?.labels ?? []);
   const srcIndex = (r) => srcLabels.indexOf(r.kind === 'macro' ? `macro${r.k + 1}` : r.src ?? '');
-  // what is off folds into one line under the table (unless a search or the On / Off filter asks for rows): a click
-  // turns a module on, or opens a modulator that has nothing to move yet
-  const folded = $derived(!s.synthQuery && s.synthState === 'all' ? shown.filter((r) => (r.kind === 'stage' || (r.kind === 'mod' && !r.ctl)) && !isOn(s, r)) : []);
+  // the Modulation tab folds what is off into one line under the table (unless a search asks for rows): a click
+  // turns a modulator on, or opens one that has nothing to move yet; the Audio tab shows every module, on or off
+  const folded = $derived(scope === 'mod' && !s.synthQuery ? shown.filter((r) => (r.kind === 'stage' || (r.kind === 'mod' && !r.ctl)) && !isOn(s, r)) : []);
   const visible = $derived(shown.filter((r) => !folded.includes(r)));
   const wake = (r) => (locked(s, r) ? s.openPanel(r.kind, r.key) : toggle(s, r));
   // the rows the panel's arrows step through: those of the table as it is shown
@@ -148,8 +146,6 @@
     <input type="search" placeholder="Search" bind:value={s.synthQuery} aria-label="Search modules and settings" spellcheck="false" />
     {#if s.synthQuery}<button class="iconbtn" onclick={() => (s.synthQuery = '')} aria-label="Clear the search" title="Clear"><Icon name="close" size={11} /></button>{/if}
   </label>
-  <Seg items={[{ id: 'all', label: 'All' }, { id: 'on', label: 'On', title: 'only what is on' }, { id: 'off', label: 'Off', title: 'only what is off' }]}
-       value={s.synthState} onpick={(id) => (s.synthState = id)} label="On or off" />
   {#if scope === 'mod' && idle.length}<Menu label="Controller" icon="plus" title="Give a controller something to move: it opens in the panel" items={idle.map((r) => ({ label: r.title, run: () => s.openPanel('mod', r.key) }))} />{/if}
   <span class="tools">
     <button class="tool" onclick={init} title="A new sound on this instrument: every setting at its default"><Icon name="init" size={13} /> Init</button>

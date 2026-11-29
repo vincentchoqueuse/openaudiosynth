@@ -71,8 +71,15 @@
                fields: [['Type', 'macro'], ['Value', `${Math.round(s.getP(`macro${k + 1}`) * 100)} %`], ['MIDI CC', String(Math.round(s.getP(`macro${k + 1}_cc`)) || 'none')],
                         ['State', t.length ? 'on' : 'off'], ['Moves', t.join(', ') || 'nothing yet']] };
     }
-    if (p.kind === 'kit') return { title: 'Kit', sub: 'kit · sampler', row: {}, wide: true, params: [],
+    if (p.kind === 'kit' && p.id === 'kit') return { title: 'Kit', sub: 'kit · sampler', row: {}, wide: true, params: [],
                                    fields: [['Type', 'source'], ['Kit', s.kitName || 'dropped files'], ['Samples', String(s.kit?.entries?.length ?? 0)]] };
+    if (p.kind === 'kit') { // one of the 16 samplers
+      const k = +p.id.slice(3), e = s.kit?.entries?.[k];
+      const params = ['note', 'tune', 'start', 'end', 'reverse', 'loop', 'decay', 'level', 'pan', 'cutoff', 'choke']
+        .map((n) => s.byName[`pad${k + 1}_${n}`]).filter(Boolean).map((d) => ({ d, label: human(d.name.replace(/^pad\d+_/, '')) }));
+      return { title: `Sampler ${k + 1}`, sub: `sampler · ${e?.name ?? 'empty'}`, row: {}, pad: k, params,
+               fields: [['Type', 'source'], ['Sample', e ? `${e.name}, ${(e.frames / 48000).toFixed(2)} s` : 'none']] };
+    }
     return null;
   });
   $effect(() => { s.panelTitle = P?.title ?? ''; });
@@ -117,7 +124,7 @@
       {#if panelTab === 'about'}<ModuleGeneral kind={s.panel.kind} row={P.row} params={P.params} fields={P.fields} />
       {:else if s.panel.kind === 'stage'}<StagePanel row={P.row} engine={P.engine} />
       {:else if s.panel.kind === 'mod'}<ModulatorPanel m={P.m} />
-      {:else if s.panel.kind === 'kit'}<KitPanel />
+      {:else if s.panel.kind === 'kit'}<KitPanel pad={P.pad ?? null} params={P.params} />
       {:else}<MacroPanel k={P.k} />{/if}
     {/key}
   </SidePanel>

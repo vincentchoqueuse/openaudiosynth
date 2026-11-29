@@ -1,5 +1,6 @@
 /* sampler.h — a drum sampler: plays the samples of a kit (core/kit.h, given by synth_part_kit), one per MIDI
- * note. The first 16 samples of the kit are pads with their own settings: speed (pitch), start and end points,
+ * note. The first 16 samples of the kit are 16 samplers, each with the note it listens to (its MIDI filter: by
+ * default its sample's note in the kit) and its own settings: speed (pitch), start and end points,
  * reverse, loop, decay, level, pan, low-pass cutoff and choke group (a closed hi-hat stops the open one);
  * further samples play with the default settings. One-shot: a pad plays to its end whatever the note-off,
  * unless it loops (it then stops at the note-off, after the release). Band-limited playback (osc/splay.h). */
@@ -30,7 +31,10 @@ enum {
     SAMPLER_PAD_N
 };
 #define SAMPLER_P(pad, k) (SAMPLER_P_PAD0 + (pad) * SAMPLER_PAD_N + (k))
-#define SAMPLER_P_COUNT SAMPLER_P(SAMPLER_PADS, 0)
+/* the note each sampler listens to (appended after the pads' settings: their ids stay): -1 its sample's note in the
+ * kit, or a MIDI note 0..127 */
+#define SAMPLER_P_NOTE(pad) (SAMPLER_P(SAMPLER_PADS, 0) + (pad))
+#define SAMPLER_P_COUNT SAMPLER_P_NOTE(SAMPLER_PADS)
 
 extern const param_desc_t sampler_params[SAMPLER_P_COUNT];
 extern const engine_ops_t sampler_engine;
@@ -63,6 +67,7 @@ typedef struct {
     int count;                         /* samples in the kit */
     sampler_sample_t smp[KIT_MAX];
     int8_t note_map[128];              /* kit entry of each note, -1 none */
+    int16_t kit_note[KIT_MAX];         /* each sample's note in the kit */
     vpoly_t poly;
     sampler_voice_t v[SAMPLER_VOICES];
 } sampler_t;

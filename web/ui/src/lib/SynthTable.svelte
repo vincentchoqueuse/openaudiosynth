@@ -22,6 +22,7 @@
   import Menu from './Menu.svelte';
   import Param from './Param.svelte';
   import { precise } from './slider.js';
+  import { noteName } from './kit.js';
   // event: the note's way to the engine (the part's input, the note effects, the voice); audio: what makes and shapes the sound (sources, transforms); mod: what moves it (envelopes, LFOs, controllers);
   // macro: the eight macros, and Wander, which moves them
   let { scope = 'audio' } = $props();
@@ -65,8 +66,16 @@
   }
   const rows = $derived.by(() => {
     const out = [];
-    if (s.engine?.name === 'sampler') out.push({ key: 'kit', kind: 'kit', title: 'Kit', tag: 'source', type: 'samples', words: 'kit pads samples',
-                                                 sum: `${s.kit?.entries?.length ?? 0} samples${s.kitName ? ` · ${s.kitName}` : ''}`, moves: '' });
+    if (s.engine?.name === 'sampler') { // 16 samplers, each on the note it listens to, then the kit's own settings
+      const entries = s.kit?.entries ?? [];
+      for (let k = 0; k < 16; k++) {
+        const e = entries[k], f = Math.round(s.getP(`pad${k + 1}_note`)), note = f >= 0 ? f : e?.note;
+        out.push({ key: 'pad' + k, kind: 'kit', title: `Sampler ${k + 1}`, tag: 'source', type: 'sampler', words: `sampler pad ${e?.name ?? ''}`, dim: !e,
+                   sum: e ? `${e.name} · ${note !== undefined ? noteName(note) : '—'}${f >= 0 ? '' : ' (kit)'} · ${s.getP(`pad${k + 1}_level`).toFixed(1)} dB` : 'empty', moves: '' });
+      }
+      out.push({ key: 'kit', kind: 'kit', title: 'Kit', tag: 'source', type: 'samples', words: 'kit samples load',
+                 sum: `${entries.length} samples${s.kitName ? ` · ${s.kitName}` : ''}`, moves: '' });
+    }
     // a stage: its class (tag), and what it is more precisely (type: filter, amp, effect...), for the search
     const stage = (r, tag, type, engine, fx = !engine) => out.push({ ...r, kind: 'stage', tag, type, engine, fx, sum: stageOn(s, r.st) ? summary(s, r, 3, engine) : '',
                                                        sumPs: summaryParams(s, r, 3, engine), moves: '' });

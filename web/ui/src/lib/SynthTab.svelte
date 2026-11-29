@@ -94,7 +94,7 @@
     };
   });
   // the side panel's two tabs: what to set, and what it is (kept from one panel to the next)
-  const PANEL_TABS = [{ id: 'params', label: 'Parameters', icon: 'sliders' }, { id: 'about', label: 'About', icon: 'summary' }];
+  const PANEL_TABS = [{ id: 'params', label: 'Parameters' }, { id: 'about', label: 'About' }];
   let panelTab = $state('params');
   const TABS = $derived([{ id: 'event', label: 'Event', icon: 'sequence', count: count.event }, { id: 'audio', label: 'Instrument', icon: 'engine', count: count.audio }, { id: 'fx', label: 'Effects', icon: 'effects', count: count.fx },
                          { id: 'mod', label: 'Modulation', icon: 'modulation', count: count.mod }, { id: 'macro', label: 'Macros', icon: 'macros', count: count.macro },

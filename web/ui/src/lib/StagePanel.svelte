@@ -18,6 +18,7 @@
   import Section from './Section.svelte';
   import { session as s } from './session.svelte.js';
   import { placeOf, labelOf } from './stages.js';
+  import { zoneHidden } from './naming.js';
   import { rack } from './rack.svelte.js';
   let { row, engine = true } = $props(); // a row of stages.js; engine: the instrument's (its own presentation)
 
@@ -31,7 +32,8 @@
   const rank = (d) => (MIX.test(d.name) ? -1 : ORDER.includes(d.name) ? ORDER.indexOf(d.name) : ORDER.length);
   const mixFirst = (ps) => ps.map((p, i) => [p, i]).sort(([a, i], [b, j]) => rank(a.d) - rank(b.d) || i - j)
     .map(([p]) => ({ ...p, label: MIX.test(p.d.name) ? 'Dry / wet' : LABEL[p.d.name] ?? p.label }));
-  const shown = $derived(mixFirst(named([...row.ps.filter(({ d }) => place(d) === 'main'), ...row.ps.filter(({ d }) => place(d) === 'more')])));
+  const shown = $derived(mixFirst(named([...row.ps.filter(({ d }) => place(d) === 'main'), ...row.ps.filter(({ d }) => place(d) === 'more')]))
+    .filter(({ d }) => !zoneHidden(d.name, s.getP))); // a key zone's notes only while its filter is on
   const moved = $derived(row.ps.some(({ d }) => Math.abs((s.values[d.id] ?? d.def) - d.def) > 1e-9));
   const reset = () => { for (const { d } of row.ps) if (Math.abs((s.values[d.id] ?? d.def) - d.def) > 1e-9) s.setValue(d, d.def); };
   // what an instrument's modulator moves: its slots of the matrix, or the stages it is wired to

@@ -1,6 +1,6 @@
 /* sampler.h — a drum sampler: plays the samples of a kit (core/kit.h, given by synth_part_kit), one per MIDI
- * note. The first 16 samples of the kit are 16 samplers, each with the note it listens to (its MIDI filter: by
- * default its sample's note in the kit) and its own settings: speed (pitch), start and end points,
+ * note. The first 16 samples of the kit are 16 samplers, each with its MIDI filter (the notes it plays on: off, its
+ * sample's note in the kit) and its own settings: speed (pitch), start and end points,
  * reverse, loop, decay, level, pan, low-pass cutoff and choke group (a closed hi-hat stops the open one);
  * further samples play with the default settings. One-shot: a pad plays to its end whatever the note-off,
  * unless it loops (it then stops at the note-off, after the release). Band-limited playback (osc/splay.h). */
@@ -31,10 +31,11 @@ enum {
     SAMPLER_PAD_N
 };
 #define SAMPLER_P(pad, k) (SAMPLER_P_PAD0 + (pad) * SAMPLER_PAD_N + (k))
-/* the note each sampler listens to (appended after the pads' settings: their ids stay): 0 its sample's note in the
- * kit, 1..128 the MIDI notes 0..127 */
-#define SAMPLER_P_NOTE(pad) (SAMPLER_P(SAMPLER_PADS, 0) + (pad))
-#define SAMPLER_P_COUNT SAMPLER_P_NOTE(SAMPLER_PADS)
+/* each sampler's MIDI filter (appended after the pads' settings: their ids stay): on/off, its lowest and highest
+ * notes; off, it plays on its sample's note in the kit */
+enum { SAMPLER_Z_ON = 0, SAMPLER_Z_LOW, SAMPLER_Z_HIGH, SAMPLER_Z_N };
+#define SAMPLER_P_ZONE(pad, f) (SAMPLER_P(SAMPLER_PADS, 0) + (pad) * SAMPLER_Z_N + (f))
+#define SAMPLER_P_COUNT SAMPLER_P_ZONE(SAMPLER_PADS, 0)
 
 extern const param_desc_t sampler_params[SAMPLER_P_COUNT];
 extern const engine_ops_t sampler_engine;

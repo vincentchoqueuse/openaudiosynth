@@ -69,9 +69,10 @@
     if (s.engine?.name === 'sampler') { // 16 samplers, each on the note it listens to, then the kit's own settings
       const entries = s.kit?.entries ?? [];
       for (let k = 0; k < 16; k++) {
-        const e = entries[k], f = Math.round(s.getP(`pad${k + 1}_note`)) - 1, note = f >= 0 ? f : e?.note; // 0: kit, 1..128: notes 0..127
+        const e = entries[k], z = s.getP(`pad${k + 1}_zone`) >= 0.5, lo = Math.round(s.getP(`pad${k + 1}_key_low`)), hi = Math.round(s.getP(`pad${k + 1}_key_high`));
+        const where = z ? (lo === hi ? noteName(lo) : `${noteName(lo)}–${noteName(hi)}`) : e ? `${noteName(e.note)} (kit)` : '—';
         out.push({ key: 'pad' + k, kind: 'kit', title: `Sampler ${k + 1}`, tag: 'source', type: 'sampler', words: `sampler pad ${e?.name ?? ''}`, dim: !e,
-                   sum: e ? `${e.name} · ${note !== undefined ? noteName(note) : '—'}${f >= 0 ? '' : ' (kit)'} · ${s.getP(`pad${k + 1}_level`).toFixed(1)} dB` : 'empty', moves: '' });
+                   sum: e ? `${e.name} · ${where} · ${s.getP(`pad${k + 1}_level`).toFixed(1)} dB` : 'empty', moves: '' });
       }
       out.push({ key: 'kit', kind: 'kit', title: 'Kit', tag: 'source', type: 'samples', words: 'kit samples load',
                  sum: `${entries.length} samples${s.kitName ? ` · ${s.kitName}` : ''}`, moves: '' });

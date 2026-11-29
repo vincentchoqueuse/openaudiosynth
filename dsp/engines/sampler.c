@@ -36,20 +36,14 @@
     PARAM(SAMPLER_P(k, SAMPLER_CHOKE), "pad" #n "_choke", "pad" #n ".choke", 0.0f, 8.0f, 0.0f, PARAM_INT, "", 0,  \
           NULL, "choke group 1..8: a pad stops the others of its group (closed hi-hat over open); 0 none")
 
-/* the note a sampler listens to: "kit" (the note its sample has in the kit), or a MIDI note */
-static const char *const note_labels[] = {
-    "kit", "C-1", "C#-1", "D-1", "D#-1", "E-1", "F-1", "F#-1", "G-1", "G#-1", "A-1", "A#-1", "B-1", "C0", "C#0",
-    "D0", "D#0", "E0", "F0", "F#0", "G0", "G#0", "A0", "A#0", "B0", "C1", "C#1", "D1", "D#1", "E1", "F1", "F#1",
-    "G1", "G#1", "A1", "A#1", "B1", "C2", "C#2", "D2", "D#2", "E2", "F2", "F#2", "G2", "G#2", "A2", "A#2", "B2",
-    "C3", "C#3", "D3", "D#3", "E3", "F3", "F#3", "G3", "G#3", "A3", "A#3", "B3", "C4", "C#4", "D4", "D#4", "E4",
-    "F4", "F#4", "G4", "G#4", "A4", "A#4", "B4", "C5", "C#5", "D5", "D#5", "E5", "F5", "F#5", "G5", "G#5", "A5",
-    "A#5", "B5", "C6", "C#6", "D6", "D#6", "E6", "F6", "F#6", "G6", "G#6", "A6", "A#6", "B6", "C7", "C#7", "D7",
-    "D#7", "E7", "F7", "F#7", "G7", "G#7", "A7", "A#7", "B7", "C8", "C#8", "D8", "D#8", "E8", "F8", "F#8", "G8",
-    "G#8", "A8", "A#8", "B8", "C9", "C#9", "D9", "D#9", "E9", "F9", "F#9", "G9", NULL};
-#define PAD_NOTE(k, n)                                                                                           \
-    PARAM(SAMPLER_P_NOTE(k), "pad" #n "_note", "pad" #n ".note", 0.0f, 128.0f, 0.0f, PARAM_INT, "", 0, note_labels, \
-          "the MIDI note this sampler listens to (its filter): kit = its sample's own note in the kit; a note played "  \
-          "plays the first sampler that listens to it")
+#define PAD_ZONE(k, n)                                                                                           \
+    PARAM(SAMPLER_P_ZONE(k, SAMPLER_Z_ON), "pad" #n "_zone", "pad" #n ".zone", 0.0f, 1.0f, 0.0f, PARAM_INT, "", 0,       \
+          param_onoff_labels, "its MIDI filter: off, it plays on its sample's note in the kit; on, on the notes "        \
+          "from its lowest to its highest (a note plays the first sampler that takes it)"),                           \
+    PARAM(SAMPLER_P_ZONE(k, SAMPLER_Z_LOW), "pad" #n "_key_low", "pad" #n ".key_low", 0.0f, 127.0f, 36.0f, PARAM_INT,  \
+          "", 0, param_note_labels, "the lowest note it plays on, its filter on"),                                      \
+    PARAM(SAMPLER_P_ZONE(k, SAMPLER_Z_HIGH), "pad" #n "_key_high", "pad" #n ".key_high", 0.0f, 127.0f, 36.0f,          \
+          PARAM_INT, "", 0, param_note_labels, "the highest note it plays on, its filter on")
 
 const param_desc_t sampler_params[SAMPLER_P_COUNT] = {
     PARAM(SAMPLER_P_VOLUME, "volume", "output.volume", -60.0f, 24.0f, 0.0f, PARAM_DB, "dB", 1, NULL, "engine volume"),
@@ -65,10 +59,10 @@ const param_desc_t sampler_params[SAMPLER_P_COUNT] = {
     PAD_PARAMS(4, 5),   PAD_PARAMS(5, 6),   PAD_PARAMS(6, 7),   PAD_PARAMS(7, 8),
     PAD_PARAMS(8, 9),   PAD_PARAMS(9, 10),  PAD_PARAMS(10, 11), PAD_PARAMS(11, 12),
     PAD_PARAMS(12, 13), PAD_PARAMS(13, 14), PAD_PARAMS(14, 15), PAD_PARAMS(15, 16),
-    PAD_NOTE(0, 1),     PAD_NOTE(1, 2),     PAD_NOTE(2, 3),     PAD_NOTE(3, 4),
-    PAD_NOTE(4, 5),     PAD_NOTE(5, 6),     PAD_NOTE(6, 7),     PAD_NOTE(7, 8),
-    PAD_NOTE(8, 9),     PAD_NOTE(9, 10),    PAD_NOTE(10, 11),   PAD_NOTE(11, 12),
-    PAD_NOTE(12, 13),   PAD_NOTE(13, 14),   PAD_NOTE(14, 15),   PAD_NOTE(15, 16),
+    PAD_ZONE(0, 1),     PAD_ZONE(1, 2),     PAD_ZONE(2, 3),     PAD_ZONE(3, 4),
+    PAD_ZONE(4, 5),     PAD_ZONE(5, 6),     PAD_ZONE(6, 7),     PAD_ZONE(7, 8),
+    PAD_ZONE(8, 9),     PAD_ZONE(9, 10),    PAD_ZONE(10, 11),   PAD_ZONE(11, 12),
+    PAD_ZONE(12, 13),   PAD_ZONE(13, 14),   PAD_ZONE(14, 15),   PAD_ZONE(15, 16),
 };
 
 /* setting k of the pad of kit entry `entry`: entries past the 16 pads use the defaults */
@@ -182,17 +176,20 @@ static void sampler_init(void *st, float sample_rate)
     }
 }
 
-/* which sample each note plays: the 16 samplers first, each on the note it listens to (its own, or its sample's in
- * the kit), then the kit's further samples on their notes; a note already taken keeps its first sampler */
+/* which sample each note plays: each sampler on the notes its filter takes (off: its sample's note in the kit), then
+ * the kit's further samples on their notes; a note already taken keeps its first sampler */
 static void map_notes(sampler_t *e)
 {
     for (int k = 0; k < 128; k++)
         e->note_map[k] = -1;
     for (int k = 0; k < e->count; k++) {
-        const int want = k < SAMPLER_PADS ? (int)e->p[SAMPLER_P_NOTE(k)] - 1 : -1; /* 0: kit, 1..128: notes 0..127 */
-        const int note = want >= 0 ? want : e->kit_note[k];
-        if (note >= 0 && note < 128 && e->note_map[note] < 0)
-            e->note_map[note] = (int8_t)k;
+        if (k < SAMPLER_PADS && (int)e->p[SAMPLER_P_ZONE(k, SAMPLER_Z_ON)]) { /* its filter: a range of notes */
+            const int lo = (int)e->p[SAMPLER_P_ZONE(k, SAMPLER_Z_LOW)], hi = (int)e->p[SAMPLER_P_ZONE(k, SAMPLER_Z_HIGH)];
+            for (int n = dsp_clampi(lo, 0, 127); n <= dsp_clampi(hi, 0, 127); n++)
+                if (e->note_map[n] < 0)
+                    e->note_map[n] = (int8_t)k;
+        } else if (e->kit_note[k] >= 0 && e->kit_note[k] < 128 && e->note_map[e->kit_note[k]] < 0)
+            e->note_map[e->kit_note[k]] = (int8_t)k;
     }
 }
 
@@ -224,8 +221,8 @@ static void sampler_set_param(void *st, int id, float norm)
     if (id < 0 || id >= SAMPLER_P_COUNT)
         return;
     e->p[id] = param_from_norm(&sampler_params[id], norm);
-    if (id >= SAMPLER_P_NOTE(0))
-        map_notes(e); /* a sampler listens to another note */
+    if (id >= SAMPLER_P_ZONE(0, 0))
+        map_notes(e); /* a sampler's filter changed */
     if (vpoly_active_count(&e->poly) == 0)
         e->vol_prev = fm_db2lin(e->p[SAMPLER_P_VOLUME]); /* silent: the next note starts at the new volume (no ramp) */
 }

@@ -75,7 +75,7 @@
                                    fields: [['Type', 'source'], ['Kit', s.kitName || 'dropped files'], ['Samples', String(s.kit?.entries?.length ?? 0)]] };
     if (p.kind === 'kit') { // one of the 16 samplers
       const k = +p.id.slice(3), e = s.kit?.entries?.[k];
-      const params = ['note', 'tune', 'start', 'end', 'reverse', 'loop', 'decay', 'level', 'pan', 'cutoff', 'choke']
+      const params = ['zone', 'key_low', 'key_high', 'tune', 'start', 'end', 'reverse', 'loop', 'decay', 'level', 'pan', 'cutoff', 'choke']
         .map((n) => s.byName[`pad${k + 1}_${n}`]).filter(Boolean).map((d) => ({ d, label: human(d.name.replace(/^pad\d+_/, '')) }));
       return { title: `Sampler ${k + 1}`, sub: `sampler · ${e?.name ?? 'empty'}`, row: {}, pad: k, params,
                fields: [['Type', 'source'], ['Sample', e ? `${e.name}, ${(e.frames / 48000).toFixed(2)} s` : 'none']] };

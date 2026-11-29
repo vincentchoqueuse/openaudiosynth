@@ -178,20 +178,24 @@ static void suite_engine(void)
     render(L, R, 4800);
     CHECK(max_abs(L, 4800) == 0.0f, "note without a sample sounds");
 
-    /* each sampler's MIDI filter: the first one (the sine) set to listen to note 40 plays there, and its kit note 36
-     * is free again (silent); back to "kit" (0), it is on 36 again */
+    /* each sampler's MIDI filter: the first one (the sine) filtered to notes 40..41 plays there, and its kit note 36
+     * is free again (silent); its filter off, it is on 36 again */
     start();
-    set(SAMPLER_P_NOTE(0), 41.0f); /* note 40 */
+    set(SAMPLER_P_ZONE(0, SAMPLER_Z_ON), 1.0f); /* its filter on notes 40..41 */
+    set(SAMPLER_P_ZONE(0, SAMPLER_Z_LOW), 40.0f);
+    set(SAMPLER_P_ZONE(0, SAMPLER_Z_HIGH), 41.0f);
     midi3(0x90, 40, 127);
     render(L, R, N / 2);
     CHECK(rms(L + 4800, 9600) > 0.05f && fabsf(estimate_freq(L + 4800, 8192, SR) - 1000.0f) < 2.0f,
           "sampler 1 filtered to note 40 does not play there (%f)", (double)rms(L + 4800, 9600));
     start();
-    set(SAMPLER_P_NOTE(0), 41.0f); /* note 40 */
+    set(SAMPLER_P_ZONE(0, SAMPLER_Z_ON), 1.0f);
+    set(SAMPLER_P_ZONE(0, SAMPLER_Z_LOW), 40.0f);
+    set(SAMPLER_P_ZONE(0, SAMPLER_Z_HIGH), 41.0f);
     midi3(0x90, 36, 127);
     render(L, R, 4800);
     CHECK(max_abs(L, 4800) == 0.0f, "sampler 1 moved to note 40 still plays on its kit note 36");
-    set(SAMPLER_P_NOTE(0), 0.0f); /* kit */
+    set(SAMPLER_P_ZONE(0, SAMPLER_Z_ON), 0.0f); /* its filter off: its kit note */
     midi3(0x90, 36, 127);
     render(L, R, N / 2);
     CHECK(rms(L + 4800, 9600) > 0.05f, "sampler 1 back on its kit note: silent");

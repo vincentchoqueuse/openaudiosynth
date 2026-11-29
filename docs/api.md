@@ -585,7 +585,7 @@ storage able to hold the state of any engine (one per part). Included by synth.c
 - types: `engine_state_t`
 
 ## `dsp/engines/sampler.h`
-a drum sampler: plays the samples of a kit (core/kit.h, given by synth_part_kit), one per MIDI note. The first 16 samples of the kit are 16 samplers, each with the note it listens to (its MIDI filter: by default its sample's note in the kit) and its own settings: speed (pitch), start and end points, reverse, loop, decay, level, pan, low-pass cutoff and choke group (a closed hi-hat stops the open one); further samples play with the default settings. One-shot: a pad plays to its end whatever the note-off, unless it loops (it then stops at the note-off, after the release). Band-limited playback (osc/splay.h).
+a drum sampler: plays the samples of a kit (core/kit.h, given by synth_part_kit), one per MIDI note. The first 16 samples of the kit are 16 samplers, each with its MIDI filter (the notes it plays on: off, its sample's note in the kit) and its own settings: speed (pitch), start and end points, reverse, loop, decay, level, pan, low-pass cutoff and choke group (a closed hi-hat stops the open one); further samples play with the default settings. One-shot: a pad plays to its end whatever the note-off, unless it loops (it then stops at the note-off, after the release). Band-limited playback (osc/splay.h).
 - types: `sampler_stage_t`, `sampler_voice_t`, `sampler_sample_t`, `sampler_t`
 - constants: `SAMPLER_VOICES` = 12, `SAMPLER_PADS` = 16, `SAMPLER_P_COUNT`
 - data: `const param_desc_t sampler_params[SAMPLER_P_COUNT]`, `const engine_ops_t sampler_engine`

@@ -4,7 +4,7 @@
      settings every sampler shares, and its samples: audio files dropped on the panel (or picked with the button)
      become a new kit. Drawn only when a setting changes; nothing moves. -->
 <script>
-  import { cap } from './naming.js';
+  import { cap, zoneHidden } from './naming.js';
   import Section from './Section.svelte';
   import Param from './Param.svelte';
   import { peaks, noteName } from './kit.js';
@@ -18,7 +18,8 @@
   const e = $derived(pad === null ? null : entries[pad] ?? null);
   const get = s.getP, set = s.setP;
   const p = (n) => `pad${pad + 1}_${n}`;
-  const note = $derived(pad === null ? null : (Math.round(get(p('note'))) > 0 ? Math.round(get(p('note'))) - 1 : e?.note)); // 0: kit
+  // the note a click plays: its filter's lowest note, or its sample's note in the kit
+  const note = $derived(pad === null ? null : get(p('zone')) >= 0.5 ? Math.round(get(p('key_low'))) : e?.note);
   const secs = (x) => (x.frames / 48000).toFixed(2) + ' s';
 
   let drag = $state(false), wave = $state(), width = $state(0), input;
@@ -88,7 +89,7 @@
     {:else}<p class="hint">No sample here: the kit has fewer than {pad + 1}. Load more in the Kit.</p>{/if}
   </Section>
   <Section icon="sliders" title="Settings" note={String(params.length)}>
-    <div class="ptable">{#each params as { d, label } (d.id)}<Param {d} label={label === 'Note' ? 'Listens to' : cap(label)} />{/each}</div>
+    <div class="ptable">{#each params.filter(({ d }) => !zoneHidden(d.name, s.getP)) as { d, label } (d.id)}<Param {d} label={label === 'Zone' ? 'MIDI filter' : cap(label)} />{/each}</div>
   </Section>
 {:else}
   <Section icon="sliders" title="Settings" note={String(KIT.length)}>

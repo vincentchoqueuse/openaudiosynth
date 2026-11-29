@@ -5,7 +5,7 @@
      Wander), Graph (its signal path on one line, from the notes to the speakers, only what is on: GraphView), Code (the
      sound's patch file: CodeView) and Info (the sound as fields: SoundGeneral). Configure on a row, or a click on a block of the signal path, opens the module in
      the side panel (SidePanel) with the same two tabs: General (what it is and does, where its signal goes, what it
-     moves and what moves it, each setting's help: ModuleGeneral) and Settings (a stage's settings, a modulator's
+     moves and what moves it, each setting's help: ModuleGeneral, its About tab) and Settings (a stage's settings, a modulator's
      editor and what it moves, a macro's targets, the sampler's kit). The panel lies over the page, and its arrows
      step through the table's rows as they are shown. -->
 <script>
@@ -93,6 +93,9 @@
       macro: s.macroNames.filter((_, k) => isOn(s, { kind: 'macro', k })).length,
     };
   });
+  // the side panel's two tabs: what to set, and what it is (kept from one panel to the next)
+  const PANEL_TABS = [{ id: 'params', label: 'Parameters', icon: 'sliders' }, { id: 'about', label: 'About', icon: 'summary' }];
+  let panelTab = $state('params');
   const TABS = $derived([{ id: 'event', label: 'Event', icon: 'sequence', count: count.event }, { id: 'audio', label: 'Instrument', icon: 'engine', count: count.audio }, { id: 'fx', label: 'Effects', icon: 'effects', count: count.fx },
                          { id: 'mod', label: 'Modulation', icon: 'modulation', count: count.mod }, { id: 'macro', label: 'Macros', icon: 'macros', count: count.macro },
                          { id: 'graph', label: 'Graph', icon: 'link' }, { id: 'code', label: 'Code', icon: 'code' }, { id: 'general', label: 'Info', icon: 'summary' }]);
@@ -109,12 +112,13 @@
 {#if P}
   <SidePanel title={P.title} sub={P.sub} wide={P.wide} onclose={s.closePanel} onprev={step(-1)} onnext={step(1)}
              onback={s.panelBack.length ? s.panelReturn : null} backTo={s.panelBack.at(-1)?.title ?? ''}>
+    {#snippet tabs()}<Tabs items={PANEL_TABS} value={panelTab} onpick={(id) => (panelTab = id)} label="Panel" />{/snippet}
     {#key s.panel.kind + s.panel.id}
-      {#snippet about()}<ModuleGeneral kind={s.panel.kind} row={P.row} params={P.params} fields={P.fields} />{/snippet}
-      {#if s.panel.kind === 'stage'}<StagePanel row={P.row} engine={P.engine} {about} />
-      {:else if s.panel.kind === 'mod'}<ModulatorPanel m={P.m} />{@render about()}
-      {:else if s.panel.kind === 'kit'}<KitPanel />{@render about()}
-      {:else}<MacroPanel k={P.k} />{@render about()}{/if}
+      {#if panelTab === 'about'}<ModuleGeneral kind={s.panel.kind} row={P.row} params={P.params} fields={P.fields} />
+      {:else if s.panel.kind === 'stage'}<StagePanel row={P.row} engine={P.engine} />
+      {:else if s.panel.kind === 'mod'}<ModulatorPanel m={P.m} />
+      {:else if s.panel.kind === 'kit'}<KitPanel />
+      {:else}<MacroPanel k={P.k} />{/if}
     {/key}
   </SidePanel>
 {/if}

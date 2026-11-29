@@ -17,7 +17,7 @@
   import { session as s } from './session.svelte.js';
   import { placeOf, labelOf } from './stages.js';
   import { rack } from './rack.svelte.js';
-  let { row, engine = true, about = null } = $props(); // a row of stages.js; engine: the instrument's (its own presentation)
+  let { row, engine = true } = $props(); // a row of stages.js; engine: the instrument's (its own presentation)
 
   const place = (d) => (engine ? placeOf(s, d) : 'main');
   const named = (ps) => ps.map(({ d, label }) => ({ d, label: engine ? labelOf(s, d, label) : label }));
@@ -50,7 +50,6 @@
   <p class="acts">{#each acts as a, i}{#if i}<span class="muted"> · </span>{/if}<button class="linkish" onclick={() => s.editPanel('stage', a.id)}>{a.label}</button>{/each}
     <span class="muted"> (its amounts are in its settings)</span></p></Section>{/if}
 <Section icon="modsrc" title="Moved by"><ModLinks params={shown} stage={row.key} /></Section>
-{@render about?.()}
 <div class="sp-foot">
   <button class="btn ghost" onclick={reset} disabled={!moved} title="Every setting of this module back to its default">Reset to defaults</button>
   {#if rack.has(row.key)}<button class="btn ghost danger" onclick={() => rack.remove(row.key)}>Remove</button>{/if}

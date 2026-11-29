@@ -144,7 +144,7 @@ section.card.plain { border: 0; background: none; box-shadow: none; padding: 0; 
   background: var(--surface); border-left: 1px solid var(--line); box-shadow: -12px 0 32px rgba(0, 0, 0, .18); animation: slidein .16s ease-out; }
 .sidepanel.wide { width: min(560px, 100vw); } /* every panel the same width (a macro, an LFO, a module) */
 @keyframes slidein { from { transform: translateX(24px); opacity: 0; } }
-.sp-head { display: flex; align-items: center; gap: 10px; padding: 14px 18px 12px; border-bottom: 1px solid var(--line); }
+.sp-head { display: flex; align-items: center; gap: 10px; box-sizing: border-box; height: var(--head-h, 44px); padding: 0 18px; } /* as high as the page's title row: the tabs below line up with the page's */
 .sp-title { flex: 1; min-width: 0; }
 .sp-title h2 { margin: 0; font-size: 14px; text-transform: none; letter-spacing: 0; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sp-sub { font-size: 11.5px; color: var(--muted); }
@@ -216,9 +216,8 @@ button.tool.select { padding: 0 10px; border-radius: 7px; gap: 6px; } /* a menu 
 .iconbtn:hover:not(:disabled) { background: var(--faint); color: var(--text); }
 .iconbtn:disabled { opacity: .3; }
 /* the side panel's tabs, its tables of settings, its footer */
-.sp-tabs { padding: 8px 18px 0; box-shadow: inset 0 -1px 0 var(--line); } /* the line across the panel, the tabs' marks on it */
+.sp-tabs { padding: 0 18px; box-shadow: inset 0 -1px 0 var(--line); } /* the line across the panel, the tabs' marks on it, level with the page's */
 .sp-tabs .tabs { margin: 0; box-shadow: none; gap: 22px; }
-.sp-tabs .tabs button { padding-top: 6px; padding-bottom: 11px; }
 .sp-foot { position: sticky; bottom: -24px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 16px -18px -24px; padding: 12px 18px 14px;
   border-top: 1px solid var(--line); background: var(--surface); font-size: 11.5px; }
 .sp-foot .btn { display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; font-size: 12px; } /* the .btn's 30 px */

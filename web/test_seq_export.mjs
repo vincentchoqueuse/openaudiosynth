@@ -7,11 +7,35 @@ import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildSong, toDoc, docText, fromDoc, fromCells, phraseToNotes, acidLine } from './ui/src/lib/seqExport.js';
+import { toMidi, fromMidi } from './ui/src/lib/midifile.js';
 
 const render = process.argv[2] ?? 'build-host/host/synth_render';
 const catalog = process.argv[3] ?? 'build-host/host/synth_catalog';
 const python = process.argv[4] ?? ['.venv/bin/python3', 'python3'].find((p) => { try { execFileSync(p, ['-c', '1']); return true; } catch { return false; } });
 const fail = (m) => { console.log('FAILED: ' + m); process.exit(1); };
+
+{ // MIDI files: a clip out and back in, the same notes; a file written by hand (format 1, a tempo track, running
+  // status, a note-on of velocity 0 as its end, two notes of one pitch overlapping) read as meant; a wrong file said
+  const clip = { name: 'demo', bpm: 128, length: 8, notes: [
+    { pitch: 48, start: 0, length: 0.5, velocity: 100 }, { pitch: 55, start: 0.5, length: 0.25, velocity: 90 },
+    { pitch: 60, start: 1, length: 1.5, velocity: 64 }, { pitch: 48, start: 1, length: 1 / 3, velocity: 127 }] };
+  const back = fromMidi(toMidi(clip));
+  const key = (n) => `${n.pitch}@${n.start}+${n.length}v${n.velocity}`;
+  const want = clip.notes.map(key).sort().join(' '), got = back.notes.map(key).sort().join(' ');
+  if (got.replace(/0\.333333/g, '1/3') !== want.replace(/0\.3333333333333333/g, '1/3')) fail(`MIDI round trip: ${got} instead of ${want}`);
+  if (back.bpm !== 128 || back.length !== 8) fail(`MIDI round trip: ${back.bpm} bpm, ${back.length} beats`);
+  const trk = (bytes) => [0x4d, 0x54, 0x72, 0x6b, 0, 0, 0, bytes.length, ...bytes];
+  const file = new Uint8Array([0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 1, 0, 2, 0, 96,
+    ...trk([0, 0xff, 0x51, 3, 0x07, 0xa1, 0x20, 0, 0xff, 0x2f, 0]), // 500000 us: 120 bpm
+    ...trk([0, 0x91, 60, 80, 0, 64, 70, 48, 60, 0, 0, 64, 0, // running status; velocity 0 ends a note
+            0, 60, 100, 24, 60, 90, 24, 0x81, 60, 0, 24, 60, 0, 0, 0xff, 0x2f, 0])]); // two Cs overlapping
+  const m = fromMidi(file);
+  const g = m.notes.map(key).join(' ');
+  if (m.bpm !== 120 || g !== '60@0+0.5v80 64@0+0.5v70 60@0.5+0.5v100 60@0.75+0.5v90') fail(`MIDI read by hand: ${m.bpm} bpm, ${g}`);
+  let said = '';
+  try { fromMidi(new Uint8Array([1, 2, 3, 4, 5])); } catch (e) { said = e.message; }
+  if (!/not a MIDI file/.test(said)) fail(`a wrong file: "${said}"`);
+}
 
 { // a random acid line: on the sixteenths, within the pool give or take an octave, accents, slides into a next note
   let seed = 7;

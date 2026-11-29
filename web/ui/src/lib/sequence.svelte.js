@@ -6,6 +6,7 @@
 import { untrack } from 'svelte';
 import { session } from './session.svelte.js';
 import { scaleRows, buildSong, docText, fromDoc, fromCells, toDoc, acidLine } from './seqExport.js';
+import { toMidi, fromMidi } from './midifile.js';
 
 const KEY = 'synth.sequence.v2', OLD_KEY = 'synth.sequencer.v1';
 export const LOOPS = [1, 2, 4, 8, 16];
@@ -217,6 +218,28 @@ class Sequence {
     } catch (e) {
       return e.message;
     }
+  };
+
+  // ---- MIDI files: the clip to a .mid, a .mid into the clip (its notes, tempo and length; the grid and scale stay) ----
+  exportMidi = () => {
+    if (!this.notes.length) { this.message = 'Nothing to export: the clip is empty'; return; }
+    const name = (this.name || session.currentPatch().name + '_clip').replace(/\W+/g, '_');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([toMidi({ ...this.snap(), name })], { type: 'audio/midi' }));
+    a.download = name + '.mid';
+    a.click();
+    this.message = `Exported ${name}.mid (${this.notes.length} notes, ${this.tempo} bpm)`;
+  };
+  importMidi = async (file) => {
+    try {
+      const m = fromMidi(await file.arrayBuffer());
+      if (!m.notes.length) { this.message = `${file.name}: no note in it`; return false; }
+      this.take({ ...this.snap(), bpm: Math.round(m.bpm), length: m.length, loop: true, notes: m.notes });
+      this.name = file.name.replace(/\.midi?$/i, '').replace(/\W+/g, '_');
+      this.loads++;
+      this.message = `Imported ${file.name}: ${m.notes.length} notes, ${m.length / 4} bars at ${Math.round(m.bpm)} bpm`;
+      return true;
+    } catch (e) { this.message = `${file.name}: ${e.message}`; return false; }
   };
 
   // ---- export: a song with the current sound inline ----

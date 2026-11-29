@@ -34,6 +34,9 @@ node web/test_wasm.mjs                      # smoke test: every patch loads and 
   (the patch's `tags`, edited in the Info tab); the search reads names, instruments, descriptions and tags.
 - **Audition** (in the Live player's bar): a phrase (a note low, middle or high, a chord, repeats, a long note)
   replays by itself on the tempo while a sound is shaped, and while the library is stepped through; the clip stops it.
+- **MIDI files** (the piano roll's Edit menu, or a .mid dropped on the roll): Import replaces the clip with the file's
+  notes, tempo and length (formats 0 and 1, every track and channel merged; Undo brings the clip back); Export writes
+  the clip as a .mid (format 0, 480 ticks a beat, its tempo) (`lib/midifile.js`).
 - **Right-click on a setting**: back to the sound's value or to the default, copy and paste a value, a modulator to
   move it (a new route) or a macro to move it.
 - **Macros**, in the Synth view's Macros tab: the sound's 8 live controls with their names (the patch's

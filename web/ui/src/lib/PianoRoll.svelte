@@ -305,7 +305,13 @@
   const run = (name) => { history.step(); cmd[name](); };
   const doOp = (fn, ...args) => () => { history.step(); q.apply(fn, target(), ...args); };
   const has = $derived(q.notes.length > 0), any = $derived(sel.size > 0);
+  // MIDI files: chosen from the Edit menu, or dropped on the roll
+  let midiInput;
+  const takeMidi = (f) => { if (f) { history.step(); q.importMidi(f); } };
   const editItems = $derived([
+    { label: 'Import a MIDI file…', run: () => midiInput.click() },
+    { label: 'Export as a MIDI file', run: q.exportMidi, disabled: !has },
+    '-',
     { label: 'Undo', kbd: '⌘Z', run: history.undo, disabled: !history.canUndo },
     { label: 'Redo', kbd: '⇧⌘Z', run: history.redo, disabled: !history.canRedo },
     '-',
@@ -419,7 +425,8 @@
 <div class="toolbar" role="toolbar" aria-label="Piano roll tools">
   <Seg items={TOOLS} value={tool} onpick={(t) => (tool = t)} label="Tool" />
   <span class="vsep" aria-hidden="true"></span>
-  <Menu label="Edit" items={editItems} title="Undo, clipboard, selection" />
+  <Menu label="Edit" items={editItems} title="MIDI files, undo, clipboard, selection" />
+  <input bind:this={midiInput} type="file" accept=".mid,.midi,audio/midi" hidden onchange={(e) => { takeMidi(e.target.files?.[0]); e.target.value = ''; }} />
   <Menu label="Pitch" items={pitchItems} title="Transpose: the selection, or every note" />
   <Menu label="Time" items={timeItems} title="Quantize, lengths, order and speed: the selection, or every note" />
   <Menu label="Velocity" items={velocityItems} title="Loudness of the notes: the selection, or every note" />
@@ -441,7 +448,9 @@
   <span class="muted">{sel.size ? `${sel.size} selected` : ''}{sel.size && q.cursor >= 0 ? ' · ' : ''}{q.cursor >= 0 ? `insert at ${Math.floor(q.cursor / 4) + 1}.${Math.floor(q.cursor % 4) + 1}` : ''}</span>
 </div>
 
-<div class="roll" style="--row:{ROW}px; --gutter:{gutter}px">
+<div class="roll" style="--row:{ROW}px; --gutter:{gutter}px"
+     ondragover={(e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); }}
+     ondrop={(e) => { const f = [...(e.dataTransfer?.files ?? [])].find((x) => /\.midi?$/i.test(x.name)); if (f) { e.preventDefault(); takeMidi(f); } }}>
   <div class="corner"></div>
   <div class="ruler" class:off={!q.loop} onpointerdown={rulerDown} ondblclick={fitAll} role="presentation" title="Click: the insertion point (where Paste lands); double-click: the whole clip in view">
     {#each bars as b}

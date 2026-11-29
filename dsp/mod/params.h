@@ -54,6 +54,30 @@ int param_label(const param_desc_t *d, const char *label);
 
 /* Labels of every on/off switch (min 0, max 1, PARAM_INT). */
 extern const char *const param_onoff_labels[];
+/* The 128 MIDI notes by name (C-1 .. G9). */
+extern const char *const param_note_labels[];
+/* A key zone of a source: on/off, its lowest and highest notes, and a fade in semitones beyond them (the four
+ * parameters of a source's MIDI filter; see keyzone_weight). */
+#define PARAM_ZONE(ID, P, R, help)                                                                                  \
+    PARAM((ID), P "_zone", R ".zone", 0.0f, 1.0f, 0.0f, PARAM_INT, "", 0, param_onoff_labels,                       \
+          help ": its MIDI filter, the notes it plays on (off: every note)"),                                         \
+    PARAM((ID) + 1, P "_key_low", R ".key_low", 0.0f, 127.0f, 0.0f, PARAM_INT, "", 0, param_note_labels,              \
+          help ": the lowest note it plays on (with its filter on)"),                                                 \
+    PARAM((ID) + 2, P "_key_high", R ".key_high", 0.0f, 127.0f, 127.0f, PARAM_INT, "", 0, param_note_labels,          \
+          help ": the highest note it plays on (with its filter on)"),                                                \
+    PARAM((ID) + 3, P "_key_fade", R ".key_fade", 0.0f, 24.0f, 0.0f, PARAM_LIN, "st", 0, NULL,                         \
+          help ": how gradually it fades out past its lowest and highest notes, in semitones (0: at once)")
+/* how much of a source a note plays: 1 inside its zone [lo, hi], falling linearly to 0 over `fade` semitones
+ * beyond it (0: none beyond), 1 everywhere when its zone is off. */
+static inline float keyzone_weight(int on, float note, float lo, float hi, float fade)
+{
+    if (!on)
+        return 1.0f;
+    const float out = note < lo ? lo - note : note > hi ? note - hi : 0.0f;
+    if (out <= 0.0f)
+        return 1.0f;
+    return fade > 0.0f && out < fade ? 1.0f - out / fade : 0.0f;
+}
 extern const char *const param_voice_mode_labels[]; /* poly, mono, legato */
 extern const char *const param_glide_mode_labels[]; /* always, legato */
 extern const char *const param_lfo_wave_labels[];   /* sine, tri, saw, square, sh */

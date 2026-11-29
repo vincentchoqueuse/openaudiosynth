@@ -82,9 +82,44 @@ static void va_parallel_aligned(void)
     CHECK(fabs(n1 - n2) < 4.0, "va parallel ladder + svf: 1043 Hz %.1f dB against 2087 Hz %.1f dB (a comb)", n1, n2);
 }
 
+/* level (rms) of va with only its sub sounding, on one note, the sub's key zone up to C2 (36) with a 6-semitone fade */
+static float sub_zone_level(int note, int zone_on)
+{
+    static float L[24000], R[24000];
+    synth_init(synth_default(), SR);
+    synth_set_engine(synth_default(), SYNTH_ENGINE_VA);
+    setp(va_params, VA_P_OSC1_LEVEL, 0.0f);
+    setp(va_params, VA_P_OSC2_LEVEL, 0.0f);
+    setp(va_params, VA_P_SUB_LEVEL, 1.0f);
+    setp(va_params, VA_P_CUTOFF, 20000.0f);
+    setp(va_params, VA_P_SUB_ZONE, (float)zone_on);
+    setp(va_params, VA_P_SUB_ZONE + 1, 0.0f);  /* lowest: C-1 */
+    setp(va_params, VA_P_SUB_ZONE + 2, 36.0f); /* highest: C2 */
+    setp(va_params, VA_P_SUB_ZONE + 3, 6.0f);  /* fade: 6 semitones */
+    midi3(0x90, (uint8_t)note, 100);
+    render(L, R, 24000);
+    return rms(L + 12000, 12000);
+}
+
+/* a source's key zone (its MIDI filter): the sub plays under C2 and not above its fade; half way through the fade,
+ * half its level; with the zone off, every note plays it */
+static void key_zones(void)
+{
+    const float low = sub_zone_level(30, 1), high = sub_zone_level(60, 1), mid = sub_zone_level(39, 1);
+    const float low_off = sub_zone_level(30, 0), high_off = sub_zone_level(60, 0);
+    printf("  sub key zone up to C2: F#1 %.4f, D#2 (half the fade) %.4f, C4 %.6f; off: %.4f, %.4f\n", (double)low,
+           (double)mid, (double)high, (double)low_off, (double)high_off);
+    CHECK(low > 0.01f && high == 0.0f, "sub zone up to C2: F#1 %.4f, C4 %.6f (silent expected)", (double)low, (double)high);
+    CHECK(fabsf(low - low_off) < 1e-6f && high_off > 0.01f, "sub zone off: not every note (%.4f, %.4f)", (double)low_off,
+          (double)high_off);
+    const float ref = sub_zone_level(39, 0);
+    CHECK(fabsf(mid / ref - 0.5f) < 0.05f, "sub zone fade: D#2 at %.3f of its level (0.5 expected)", (double)(mid / ref));
+}
+
 void suite_classic(void)
 {
     va_parallel_aligned();
+    key_zones();
     const int n = 48000 * 2;
     float *L = malloc(sizeof(float) * (size_t)n), *R = malloc(sizeof(float) * (size_t)n);
     float *L2 = malloc(sizeof(float) * (size_t)n), *R2 = malloc(sizeof(float) * (size_t)n);

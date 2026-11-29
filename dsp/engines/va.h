@@ -59,7 +59,10 @@ enum {
     VA_P_F1_MORPH, VA_P_F1_FEEDBACK, VA_P_F1_FOLLOW,
     /* sub oscillator: osc 1's pitch, one or two octaves down (last, so the identifiers above stay) */
     VA_P_SUB_LEVEL, VA_P_SUB_OCT, VA_P_SUB_WAVE,
-    VA_P_COUNT
+    /* each source's key zone, its MIDI filter (appended): on, lowest note, highest note, fade (PARAM_ZONE) */
+    VA_P_OSC1_ZONE, VA_P_OSC2_ZONE = VA_P_OSC1_ZONE + 4, VA_P_NOISE_ZONE = VA_P_OSC2_ZONE + 4,
+    VA_P_SUB_ZONE = VA_P_NOISE_ZONE + 4,
+    VA_P_COUNT = VA_P_SUB_ZONE + 4
 };
 extern const param_desc_t va_params[VA_P_COUNT];
 extern const engine_ops_t va_engine;
@@ -69,6 +72,7 @@ typedef struct {
     float gain_prev; /* voice gain at the previous block (ramp) */
     float penv;      /* pitch envelope level, 1 at the attack, decays to 0 */
     float pitch;     /* current pitch in semitones (glides toward the note) */
+    float zone[4], zone_prev[4]; /* how much of osc 1, osc 2, noise, sub the note plays (key zones), now and last block */
     float pan_l, pan_r;
     osc_t osc[2];     /* an oscillator alone (unison 1) */
     osc_t sub;        /* the sub oscillator */

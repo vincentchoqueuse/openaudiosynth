@@ -122,6 +122,10 @@ const param_desc_t va_params[VA_P_COUNT] = {
           "sub oscillator: one octave (-1) or two (-2) under osc 1"),
     PARAM(VA_P_SUB_WAVE, "sub_wave", "sub.waveform", 0.0f, 3.0f, 2.0f, PARAM_INT, "", 0, osc_wave_labels,
           "sub oscillator waveform: pulse (a square) the classic hollow sub, sine the roundest, tri between, saw the brightest"),
+    PARAM_ZONE(VA_P_OSC1_ZONE, "osc1", "osc1", "osc 1"),
+    PARAM_ZONE(VA_P_OSC2_ZONE, "osc2", "osc2", "osc 2"),
+    PARAM_ZONE(VA_P_NOISE_ZONE, "noise", "noise", "the noise"),
+    PARAM_ZONE(VA_P_SUB_ZONE, "sub", "sub", "the sub (only under the bass notes, say: its filter on, up to C2)"),
 };
 
 static const vpoly_ops_t va_poly_ops;
@@ -157,6 +161,8 @@ static void va_init(void *st, float sample_rate)
         v->velgain = 0.0f;
         v->penv = 0.0f;
         v->pitch = 60.0f;
+        for (int k = 0; k < 4; k++)
+            v->zone[k] = v->zone_prev[k] = 1.0f; /* every source plays every note until a zone says otherwise */
         osc_init(&v->osc[0], sample_rate);
         osc_init(&v->osc[1], sample_rate);
         osc_init(&v->sub, sample_rate);
@@ -182,6 +188,19 @@ static void va_init(void *st, float sample_rate)
 }
 
 /* ---------------- vpoly callbacks ---------------- */
+
+/* how much of each source (osc 1, osc 2, noise, sub) the note plays, from their key zones (their MIDI filters); a
+ * new strike takes it at once, a legato note glides to it over the block */
+static void zones(const va_t *e, va_voice_t *v, int note, int hard)
+{
+    static const int zp[4] = {VA_P_OSC1_ZONE, VA_P_OSC2_ZONE, VA_P_NOISE_ZONE, VA_P_SUB_ZONE};
+    for (int k = 0; k < 4; k++) {
+        const float *z = &e->p[zp[k]];
+        v->zone[k] = keyzone_weight((int)z[0], (float)note, z[1], z[2], z[3]);
+        if (hard)
+            v->zone_prev[k] = v->zone[k];
+    }
+}
 
 static void voice_start(void *eng, int vi, int note, float vel, int hard)
 {
@@ -218,6 +237,7 @@ static void voice_start(void *eng, int vi, int note, float vel, int hard)
         }
     }
     v->vel = vel;
+    zones(e, v, note, hard);
     v->penv = 1.0f; /* the pitch envelope restarts on every strike */
     /* glide: from the previous note if allowed, otherwise jump straight to the new one */
     const int glide = e->p[VA_P_GLIDE] > 0.0f &&
@@ -237,6 +257,7 @@ static void voice_legato(void *eng, int vi, int note, float vel)
 {
     va_t *e = eng;
     (void)vel;
+    zones(e, &e->v[vi], note, 0);
     if (e->p[VA_P_GLIDE] <= 0.0f)
         e->v[vi].pitch = (float)note;
     e->last_note = (float)note;
@@ -353,6 +374,10 @@ static DSP_FAST_CODE void voice_render(va_t *e, int vi, const va_block_t *b, flo
     const float *p = e->p;
     float x[SYNTH_BLOCK], t[SYNTH_BLOCK], env[SYNTH_BLOCK];
     const int note = vpoly_note(&e->poly, vi);
+    /* each source's level for this voice: the block's, times how much of it the note's key zone plays */
+    float l0[4], l1[4];
+    for (int k = 0; k < 4; k++)
+        l0[k] = b->lvl0[k] * v->zone_prev[k], l1[k] = b->lvl1[k] * v->zone[k];
     /* portamento: constant-time exponential glide toward the note (tau = glide / 3) */
     if (p[VA_P_GLIDE] > 0.0f)
         v->pitch += ((float)note - v->pitch) * voice_glide_coef(p[VA_P_GLIDE], n, e->sr);
@@ -403,7 +428,7 @@ static DSP_FAST_CODE void voice_render(va_t *e, int vi, const va_block_t *b, flo
     static const int uni_id[2] = {VA_P_OSC1_UNI_DETUNE, VA_P_OSC2_UNI_DETUNE};
     int stereo = 0;
     for (int k = 0; k < 2; k++) {
-        const int heard = b->lvl0[k] > 0.0f || b->lvl1[k] > 0.0f;
+        const int heard = l0[k] > 0.0f || l1[k] > 0.0f;
         if (uni[k] >= 2) {
             const float *u = &p[uni_id[k]]; /* detune, blend, width */
             unison_set(&v->uni[k], freq[k], wave[k], b->pw[k], uni[k], u[0], u[1], u[2], p[VA_P_UNI_MOTION],
@@ -458,7 +483,7 @@ static DSP_FAST_CODE void voice_render(va_t *e, int vi, const va_block_t *b, flo
         osc_process_pair(&v->osc[0], &v->osc[1], t, tp, sync, pm_t != 1 ? 2.0f * p[VA_P_PM_OSC2] : 0.0f,
                          pm_t != 0 ? 0.45f * p[VA_P_PM_OSC2] : 0.0f, n);
     for (int k = 0; k < 2; k++) {
-        if (!(b->lvl0[k] > 0.0f || b->lvl1[k] > 0.0f))
+        if (!(l0[k] > 0.0f || l1[k] > 0.0f))
             continue;
         const int spread = stereo && width[k] > 0.0f; /* this unison's voices go left and right */
         if (!pair) {
@@ -470,24 +495,24 @@ static DSP_FAST_CODE void voice_render(va_t *e, int vi, const va_block_t *b, flo
             for (int i = 0; i < n; i++)
                 t[i] = tp[i];
         }
-        dsp_ramp_mac(x, t, b->lvl0[k], b->lvl1[k], n);
+        dsp_ramp_mac(x, t, l0[k], l1[k], n);
         if (stereo)
-            dsp_ramp_mac(xr, spread ? tr : t, b->lvl0[k], b->lvl1[k], n);
+            dsp_ramp_mac(xr, spread ? tr : t, l0[k], l1[k], n);
     }
-    if (b->lvl0[3] > 0.0f || b->lvl1[3] > 0.0f) { /* the sub: osc 1's pitch (without its poly-mod), an octave or two down */
+    if (l0[3] > 0.0f || l1[3] > 0.0f) { /* the sub: osc 1's pitch (without its poly-mod), an octave or two down */
         osc_set_wave(&v->sub, (osc_wave_t)(int)p[VA_P_SUB_WAVE]);
         osc_set(&v->sub, fm_mtof(base + 12.0f * (p[VA_P_OSC1_OCT] + p[VA_P_SUB_OCT]) + p[VA_P_OSC1_SEMI] +
                                  0.01f * (p[VA_P_OSC1_DETUNE] + det[1] + an[0])), 0.5f);
         osc_process(&v->sub, t, n);
-        dsp_ramp_mac(x, t, b->lvl0[3], b->lvl1[3], n);
+        dsp_ramp_mac(x, t, l0[3], l1[3], n);
         if (stereo)
-            dsp_ramp_mac(xr, t, b->lvl0[3], b->lvl1[3], n);
+            dsp_ramp_mac(xr, t, l0[3], l1[3], n);
     }
-    if (b->lvl0[2] > 0.0f || b->lvl1[2] > 0.0f) {
+    if (l0[2] > 0.0f || l1[2] > 0.0f) {
         noise_process(&v->noise, t, n);
-        dsp_ramp_mac(x, t, b->lvl0[2], b->lvl1[2], n);
+        dsp_ramp_mac(x, t, l0[2], l1[2], n);
         if (stereo)
-            dsp_ramp_mac(xr, t, b->lvl0[2], b->lvl1[2], n);
+            dsp_ramp_mac(xr, t, l0[2], l1[2], n);
     }
 
     const int parallel = mode2 > 0 && (int)p[VA_P_FILTER_ROUTING] == 1;
@@ -511,6 +536,8 @@ static DSP_FAST_CODE void voice_render(va_t *e, int vi, const va_block_t *b, flo
         voice_out(&e->poly, vi, x, n, v->pan_l, v->pan_r, L, R, &e->poly.nan_count);
     }
     v->gain_prev = g1;
+    for (int k = 0; k < 4; k++)
+        v->zone_prev[k] = v->zone[k];
     vpoly_end_block(&e->poly, vi, adsr_active(&v->amp));
 }
 
@@ -560,7 +587,7 @@ static const engine_stage_t va_stages[] = {
     {"osc1", "Osc 1", "source", "osc1_ unison_ polymod_", "", NULL, "osc1_level", 0.0f, 1.0f},
     {"osc2", "Osc 2", "source", "osc2_", "", NULL, "osc2_level", 0.0f, 0.6f},
     {"sub", "Sub", "source", "sub_", "", NULL, "sub_level", 0.0f, 0.5f},
-    {"noise", "Noise", "source", "noise_level", "", NULL, "noise_level", 0.0f, 0.2f},
+    {"noise", "Noise", "source", "noise_level noise_zone noise_key_", "", NULL, "noise_level", 0.0f, 0.2f},
     {"filter1", "Filter", "filter", "filter_mode cutoff resonance keytrack vel_cutoff filter_character filter_morph filter_feedback filter_follow oversample", "osc1 osc2 sub noise",
      NULL, NULL, 0.0f, 0.0f},
     {"filter2", "Filter 2", "filter", "filter2_ filter_routing", "filter1", NULL, "filter2_mode", 0.0f, 1.0f},

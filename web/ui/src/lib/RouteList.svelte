@@ -12,15 +12,15 @@
   import { human } from './naming.js';
   import * as R from './routes.js';
   import * as M from './matrix.js';
+  import { movableOptions } from './stages.js';
   let { src = null, kinds = [], msrc = null } = $props(); // the source's name in the route lists ("mlfo1", "velocity"...), 'part' / 'voice'; its name in the matrix
 
   const rows = $derived(src ? kinds.flatMap((kind) => R.keys(kind).map((k) => R.get(s, k)).filter((x) => x.src && x.srcLabel === src)) : []);
   const slots = $derived(msrc ? M.from(s, msrc) : []);
-  const engineDst = $derived(s.macroTargets.engine.map((d) => ({ value: d.id + 1, label: human(d.name) })));
-  const fxDst = $derived(s.macroTargets.fx.map((d) => ({ value: d.id + 1, label: human(d.name) })));
+  const partDst = $derived(movableOptions(s, 1)); // by module: a menu in two levels
   const dstOptions = (x) => (x.kind === 'voice'
     ? (s.byName.vroute1_destination?.labels ?? []).map((l, i) => ({ value: i, label: human(l) }))
-    : [{ heading: s.engine?.name ?? 'instrument' }, ...engineDst, { heading: 'master and effects' }, ...fxDst]);
+    : partDst);
   const viaOptions = $derived(R.srcLabels(s, 'part').map((l, i) => ({ value: i, label: i ? `× ${R.srcName(l)}` : '—' })));
   const toPos = (a) => Math.sign(a) * Math.sqrt(Math.abs(a));
   const toAmount = (p) => Math.round(p * Math.abs(p) * 1000) / 1000;

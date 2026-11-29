@@ -3,9 +3,9 @@
      macro at 0 and at 1, sliders over the setting's travel read in its units; "+ Add" under them takes one of the 32
      slots the macros share (session.macroMaps). Routes that read the macro as a source are shown too. -->
 <script>
+  import { movableOptions } from './stages.js';
   import Section from './Section.svelte';
   import { fromNorm, toNorm, format } from './synth.js';
-  import { human } from './naming.js';
   import { session as s } from './session.svelte.js';
   import Select from './Select.svelte';
   import Param from './Param.svelte';
@@ -18,8 +18,7 @@
 
   const rows = $derived(s.macroMaps.filter((r) => r.macro === k && r.dst));
   const free = $derived(s.macroMaps.find((r) => !r.dst) ?? s.macroMaps.find((r) => !(r.macro >= 0 && r.dst))); // an empty slot first: a detached one is kept for its macro's switch
-  const settings = $derived([{ heading: s.engine?.name ?? 'instrument' }, ...s.macroTargets.engine.map((d) => ({ value: d.id, label: human(d.name) })),
-                             { heading: 'master and effects' }, ...s.macroTargets.fx.map((d) => ({ value: d.id, label: human(d.name) }))]);
+  const settings = $derived(movableOptions(s)); // by module: a menu in two levels
   function retarget(r, id) { // a new setting starts where it is now, going a third of its travel up
     const now = toNorm(s.paramById(id), s.values[id] ?? s.paramById(id).def);
     s.setP(`map${r.slot}_destination`, id + 1);

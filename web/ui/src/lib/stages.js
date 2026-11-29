@@ -1,7 +1,7 @@
 // stages.js — the stages of the sound as rows: the instrument's (from its stage descriptors, in the order its signal
 // flows) and the effect chain's (dsp/synth.c synth_fx_stages), each with its parameters, a role, a one-line summary
 // of its main settings and its on / off switch. Shared by the tables of the Synth view and the side panel.
-import { byStage, grouped } from './naming.js';
+import { byStage, grouped, human } from './naming.js';
 import { format } from './synth.js';
 import { PART_PARAM, MOD_PARAM } from './synth.js';
 import { ENGINE_UI } from './engineui.js';
@@ -30,6 +30,16 @@ export function eventStages(s) {
 }
 // a stage of any, by key
 export const stageByKey = (s, key) => [...engineStages(s), ...fxStages(s), ...eventStages(s)].find((x) => x.key === key);
+
+// the settings a route or a macro can move, by module in the order of the sound (the instrument's stages, then the
+// effects): [{value: d.id + off, label, group}], for a two-level menu (Select.svelte)
+export function movableOptions(s, off = 0) {
+  const ok = new Set([...s.macroTargets.engine, ...s.macroTargets.fx].map((d) => d.id)), out = [], seen = new Set();
+  for (const r of [...engineStages(s), ...fxStages(s)])
+    for (const { d, label } of r.ps) if (ok.has(d.id) && !seen.has(d.id)) { seen.add(d.id); out.push({ value: d.id + off, label, group: r.title }); }
+  for (const id of ok) if (!seen.has(id)) { const d = s.paramById(id); out.push({ value: id + off, label: human(d.name), group: 'Other' }); }
+  return out;
+}
 
 // how an engine presents a parameter (engineui.js): 'main', 'more' or 'hide', and its label
 export const placeOf = (s, d) => ENGINE_UI[s.engine?.name]?.place?.(d, s) ?? 'main';

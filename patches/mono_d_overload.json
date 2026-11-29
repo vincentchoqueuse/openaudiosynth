@@ -3,7 +3,7 @@
   "engine": "mono",
   "name": "mono_d_overload",
   "description": "The feedback trick: the output sent back into the mixer through the external input. Three sawtooths, the mixer already driven, feedback up: the bass thickens, compresses and growls, and the filter contour snarls on each note.",
-  "tags": ["aggressive"],
+  "tags": ["aggressive", "sustained", "bass"],
   "osc1": {"octave": "16", "waveform": "saw", "level": 0.9},
   "osc2": {"octave": "16", "waveform": "saw", "detune": 0.1, "level": 0.9},
   "osc3": {"octave": "32", "waveform": "square", "detune": -0.06, "level": 0.8},

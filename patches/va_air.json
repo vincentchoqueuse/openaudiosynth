@@ -3,7 +3,7 @@
   "engine": "va",
   "name": "va_air",
   "description": "Breathing tape-hiss texture: band-passed noise whose centre wanders slowly.",
-  "tags": ["evolving", "tape"],
+  "tags": ["tape", "slow-attack", "long-release", "noisy", "bright"],
   "osc1": {"level": 0},
   "osc2": {"level": 0},
   "noise": {"level": 1.0},

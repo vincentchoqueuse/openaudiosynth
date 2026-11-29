@@ -3,7 +3,7 @@
   "engine": "mono",
   "name": "mono_d_brass",
   "description": "Synth brass: two sawtooths, a slow-opening contour on the ladder, multiple triggering. With the mod wheel up, the reissue's filter-contour modulation (source A = filter contour) makes each note scoop up into pitch as the filter opens.",
-  "tags": ["brass"],
+  "tags": ["brass", "slow-attack"],
   "osc1": {"octave": "8", "waveform": "saw", "level": 0.8},
   "osc2": {"octave": "8", "waveform": "saw", "detune": 0.06, "level": 0.8},
   "osc3": {"level": 0},

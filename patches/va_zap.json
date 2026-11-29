@@ -3,6 +3,7 @@
   "engine": "va",
   "name": "va_zap",
   "description": "IDM blip / zap: saw + fifth with a falling pitch sweep, resonant filter, random stereo position per hit, thrown into a tempo-synced ping-pong echo (3/16 at 92 bpm).",
+  "tags": ["pluck", "bright", "high"],
   "osc1": {"waveform": "saw"},
   "osc2": {"waveform": "pulse", "semitone": 7, "level": 0.5},
   "filter": {"cutoff": 2800, "resonance": 6, "envelope_amount": 0, "keytrack": 0},

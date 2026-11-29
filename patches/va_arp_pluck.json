@@ -3,7 +3,7 @@
   "engine": "va",
   "name": "va_arp_pluck",
   "description": "Arpeggiated pluck: chords held under the arpeggiator (up over two octaves, sixteenths, short gate) through the A minor scale, a little random velocity; a saw and a pulse through a resonant low-pass snapped shut, a dotted-eighth echo. Its demo holds four chords, one a bar.",
-  "tags": ["pluck", "arp"],
+  "tags": ["arp", "evolving"],
   "osc1": {
     "waveform": "saw"
   },

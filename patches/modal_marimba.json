@@ -3,6 +3,7 @@
   "engine": "modal",
   "name": "modal_marimba",
   "description": "Marimba: tuned bar (overtones at 4x and 10x), soft rubber mallet, short woody decay.",
+  "tags": ["pluck", "dark"],
   "resonator": {
     "model": "marimba",
     "modes": 6,

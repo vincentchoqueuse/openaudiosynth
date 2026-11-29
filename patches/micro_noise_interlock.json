@@ -3,7 +3,7 @@
   "engine": "micro",
   "name": "micro_noise_interlock",
   "description": "The gated 49 Hz tone with its contrast: a high-passed digital noise (stepped at 14 kHz) on the inverse steps, a 40 ms tick on each, slightly to the right. Tone and noise interlock with sample-exact edges.",
-  "tags": ["texture"],
+  "tags": ["evolving"],
   "micro": {
     "pitch_mode": "fixed",
     "freq": 49,

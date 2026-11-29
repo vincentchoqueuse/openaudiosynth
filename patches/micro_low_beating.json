@@ -3,7 +3,7 @@
   "engine": "micro",
   "name": "micro_low_beating",
   "description": "Interference as rhythm: two low sines 3 Hz apart restart together on every bar, so the swell falls on the same samples each time; a second pair higher up, split left and right, beats at another rate.",
-  "tags": ["texture"],
+  "tags": ["sustained", "dark"],
   "micro": {
     "pitch_mode": "fixed",
     "freq": 196,

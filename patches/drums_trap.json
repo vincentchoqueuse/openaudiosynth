@@ -3,7 +3,7 @@
   "engine": "drums",
   "name": "drums_trap",
   "description": "Trap kit: a short punchy kick doubled by a melodic bass drum (notes under the drum map) that slides between held notes, a tight snare with a layered clap on the third beat, crisp hats on eighths with sixteenth- and thirty-second-triplet rolls and a final thirty-second roll, open hats choked by the next closed one.",
-  "tags": ["bass", "drums", "bright"],
+  "tags": ["drums", "pluck", "evolving", "dark"],
   "drum": {
     "kit": "trap",
     "drive": 0.15,

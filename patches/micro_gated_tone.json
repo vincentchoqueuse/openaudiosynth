@@ -3,7 +3,7 @@
   "engine": "micro",
   "name": "micro_gated_tone",
   "description": "A held low sine at 49 Hz with a faint 12 kHz overtone, cut by a 16-step gate pattern on sixteenth notes with 0.3 ms edges: a rhythm carved out of a continuous tone.",
-  "tags": ["texture"],
+  "tags": ["evolving"],
   "micro": {
     "pitch_mode": "fixed",
     "freq": 49,

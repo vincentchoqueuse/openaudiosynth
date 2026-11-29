@@ -3,7 +3,7 @@
   "engine": "micro",
   "name": "micro_low_pulse",
   "description": "Weight alone: a 45 Hz sine hit on every beat, each hit the same samples: two octaves of fall in 30 ms, 80 ms held, a curved decay, a little drive so it exists on small speakers.",
-  "tags": ["texture"],
+  "tags": ["evolving", "bass"],
   "osc1": {"level": -60},
   "amp": {"sustain": 1, "velocity": 0},
   "micro": {

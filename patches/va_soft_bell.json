@@ -3,7 +3,7 @@
   "engine": "va",
   "name": "va_soft_bell",
   "description": "Soft glassy bell: sine plus a quiet triangle a twelfth above, slow free decay, slight detune shimmer.",
-  "tags": ["bell", "bright"],
+  "tags": ["bell", "pluck", "high"],
   "osc1": {"waveform": "sine"},
   "osc2": {"waveform": "tri", "octave": 1, "semitone": 7, "level": 0.25},
   "filter": {"cutoff": 7000, "resonance": 0.7, "envelope_amount": 0, "keytrack": 0},

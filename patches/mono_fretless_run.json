@@ -3,7 +3,7 @@
   "engine": "mono",
   "name": "mono_fretless_run",
   "description": "A nimble, singing bass for fast runs: two triangles and a soft sawtooth an octave down, a short contour, legato notes that slide into each other like a fretless neck; at 170 BPM.",
-  "tags": ["bass"],
+  "tags": ["slow-attack", "bass"],
   "osc1": {"octave": "8", "waveform": "tri", "level": 0.9},
   "osc2": {"octave": "8", "waveform": "tri", "detune": 0.06, "level": 0.6},
   "osc3": {"octave": "16", "waveform": "saw", "level": 0.3},

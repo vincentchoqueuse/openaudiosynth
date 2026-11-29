@@ -3,7 +3,7 @@
   "engine": "micro",
   "name": "micro_high_tone",
   "description": "Very high pure tones (a keyed sine around 10 to 15 kHz) in short exact blips, stuttered by a free-running gate at 40 steps a second; thin, piercing, precise.",
-  "tags": ["texture"],
+  "tags": ["pluck", "dark", "high"],
   "micro": {
     "phase": 0,
     "decay_curve": 0.2,

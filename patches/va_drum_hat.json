@@ -3,7 +3,7 @@
   "engine": "va",
   "name": "va_drum_hat",
   "description": "Closed hi-hat: high-passed noise, very short; velocity matters (ghost notes with '?'). Play F#5.",
-  "tags": ["drums"],
+  "tags": ["drums", "percussive", "noisy", "bright", "high"],
   "osc1": {"level": 0},
   "osc2": {"level": 0},
   "noise": {"level": 1},

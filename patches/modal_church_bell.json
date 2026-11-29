@@ -3,7 +3,7 @@
   "engine": "modal",
   "name": "modal_church_bell",
   "description": "Church bell: hum an octave below, minor-third tierce, long ring with shimmering, slightly detuned partials; hard clapper.",
-  "tags": ["bell", "drums", "bright"],
+  "tags": ["bell", "drums", "long-release", "bass"],
   "resonator": {
     "model": "bell",
     "modes": 16,

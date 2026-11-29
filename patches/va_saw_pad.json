@@ -3,7 +3,7 @@
   "engine": "va",
   "name": "va_saw_pad",
   "description": "Two saws with three desynchronized per-voice detune LFOs (osc 2, osc 1, whole voice) in irrational rate ratios; a very slow LFO 1 speeds some up while slowing others and swells their depth (LFO of LFO). Slow swell, soft low-pass.",
-  "tags": ["pad"],
+  "tags": ["slow-attack", "long-release"],
   "osc1": {"waveform": "saw"},
   "osc2": {"waveform": "saw", "detune": 0, "level": 1.0},
   "filter": {"cutoff": 850, "resonance": 1.3, "envelope_amount": 1.0, "keytrack": 0.4, "velocity": 0},

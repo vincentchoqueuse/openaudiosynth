@@ -3,6 +3,7 @@
   "engine": "va",
   "name": "va_rave_hoover",
   "description": "Early-90s rave hoover: a wide unison of 7 detuned saws over a pulse an octave down with moving width, the pitch swooping down onto every note, notes gliding into each other, a heavy chorus.",
+  "tags": ["bright", "bass"],
   "osc1": {"waveform": "saw", "unison_voices": 7, "unison_detune": 45, "unison_blend": 0.85, "unison_width": 0.7},
   "osc2": {"waveform": "pulse", "octave": -1, "pulse_width": 0.3, "level": 0.7},
   "filter": {"cutoff": 5000, "resonance": 1.0, "envelope_amount": 0.8},

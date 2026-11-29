@@ -55,6 +55,10 @@ play engine="va": build
 golden: build
     .venv/bin/python tools/golden.py --render build-host/host/synth_render --update
 
+# tag every sound from what it sounds like (tools/autotag.py): `just autotag` shows the changes, `just autotag --write` writes them
+autotag *args: build
+    .venv/bin/python tools/autotag.py {{args}}
+
 # build the wasm engine (the dev server serves it from build-wasm)
 wasm:
     cmake --build --preset wasm -j

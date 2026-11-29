@@ -3,7 +3,7 @@
   "engine": "modal",
   "name": "modal_piano_dream",
   "description": "A piano remembered: the ambient grand through a worn tape, into a long reverb whose tail rises a fifth and an octave (shimmer on the fifth), the echoes and the space drifting by themselves. Play few notes and leave room.",
-  "tags": ["piano", "bright", "tape"],
+  "tags": ["piano", "tape", "long-release"],
   "resonator": {
     "model": "string",
     "modes": 32,

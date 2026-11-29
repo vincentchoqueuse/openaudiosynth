@@ -3,7 +3,7 @@
   "engine": "modal",
   "name": "modal_piano_cold",
   "description": "Cold melancholic piano for ambient: a soft-but-defined hammer on stiff strings, wide unison beating and an even double decay, half pedal (2 s release); each note wavers slightly in pitch like worn tape (slow per-note LFO plus a random offset), and the echoes wobble. Meant to sit far back in a long plate.",
-  "tags": ["piano", "strings", "cold", "tape"],
+  "tags": ["piano", "strings", "cold", "tape", "long-release", "dark"],
   "resonator": {
     "model": "string",
     "modes": 32,

@@ -3,7 +3,7 @@
   "engine": "wt",
   "name": "wt_insomnie",
   "description": "Late-90s trance pluck, made from the glassy pluck: a harmonics table an octave down in two detuned voices over a PWM table and a direct sub, its position and the filter snapped shut by a short envelope (velocity adds brightness), driven, through a fast ping-pong delay and a bright room.",
-  "tags": ["pluck", "bell", "bright"],
+  "tags": ["bell", "pluck"],
   "osc1": {
     "wavetable": "harmonics",
     "position": 0.762,

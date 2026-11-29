@@ -3,7 +3,7 @@
   "engine": "fm6",
   "name": "fm6_bass",
   "description": "Original FM bass: a 1:1 modulator with a fast-decaying index (the classic plucky FM bass 'thock'), plus a feedback saw stack for growl.",
-  "tags": ["bass", "pluck", "aggressive"],
+  "tags": ["aggressive", "dark", "bass"],
   "fm": {
     "op1": {
       "rate1": 99,

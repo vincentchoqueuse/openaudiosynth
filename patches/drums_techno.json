@@ -3,7 +3,7 @@
   "engine": "drums",
   "name": "drums_techno",
   "description": "Classic techno groove on the hybrid kit (mid-80s analog/sample machine): a punchy kick on every beat, the clap on 2 and 4, open hats on the off-beats and closed hats between them, a crash at the top, a few rim shots. Ride the open hat's decay and the kick's length.",
-  "tags": ["drums"],
+  "tags": ["drums", "pluck", "evolving", "dark"],
   "drum": {
     "kit": "hybrid",
     "drive": 0.25,

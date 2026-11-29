@@ -3,7 +3,7 @@
   "engine": "modal",
   "name": "modal_piano_felt",
   "description": "Felt piano: a layer of felt between hammers and strings - very soft, dark, intimate attack with audible mechanism noise, short damped ring; warm, dark reverb. The close-miked felt-piano sound of modern ambient piano records.",
-  "tags": ["piano", "strings", "dark", "warm"],
+  "tags": ["piano", "strings", "warm", "dark"],
   "resonator": {
     "model": "string",
     "modes": 32,

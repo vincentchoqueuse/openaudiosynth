@@ -3,7 +3,7 @@
   "engine": "micro",
   "name": "micro_low_line",
   "description": "A bass line that is only weight: whatever key is played lands between 41 and 82 Hz, starts from the top of its sine (its own click), holds, and stops on the sample.",
-  "tags": ["bass"],
+  "tags": ["pluck", "dark", "bass"],
   "osc1": {"level": -60},
   "amp": {"attack": 0.001, "decay": 0.05, "sustain": 0, "velocity": 0.3},
   "micro": {

@@ -3,7 +3,7 @@
   "engine": "fm6",
   "name": "fm6_house_organ",
   "description": "90s house organ: a bright, percussive FM organ playing the classic syncopated octave bass line, pumping on every beat (a tempo-synced LFO on the volume).",
-  "tags": ["bass", "keys", "bright"],
+  "tags": ["keys", "dark"],
   "fm": {
     "op1": {
       "rate1": 99,

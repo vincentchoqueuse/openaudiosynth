@@ -3,7 +3,7 @@
   "engine": "drone",
   "name": "drone_cathedral",
   "description": "Cathedral: a full chord of partials, little movement, in a very long and wide reverb; an organ held in stone.",
-  "tags": ["keys", "drone"],
+  "tags": ["keys", "drone", "slow-attack", "long-release", "bright"],
   "drone": {
     "temperature": 0.4,
     "density": 0.9,

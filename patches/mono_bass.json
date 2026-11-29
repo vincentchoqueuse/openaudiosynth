@@ -3,7 +3,7 @@
   "engine": "mono",
   "name": "mono_bass",
   "description": "Fat classic monosynth bass: two saws at 16' slightly detuned + square at 32', mixer pushed into the ladder, plucky contour.",
-  "tags": ["bass", "pluck"],
+  "tags": ["sustained", "bass"],
   "osc1": {"octave": "16", "waveform": "saw"},
   "osc2": {"octave": "16", "waveform": "saw", "detune": 0.08},
   "osc3": {"octave": "32", "waveform": "square", "level": 0.5},

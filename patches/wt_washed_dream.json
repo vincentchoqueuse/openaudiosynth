@@ -3,7 +3,7 @@
   "engine": "wt",
   "name": "wt_washed_dream",
   "description": "Washed lo-fi ambient: a soft, detuned wavetable pad that fades in over seconds, a dark low-pass breathing with two slow LFOs, ensemble chorus and a long, wide reverb; major-ninth and minor-eleventh chords that melt into each other.",
-  "tags": ["pad", "dark", "tape"],
+  "tags": ["tape", "slow-attack", "long-release", "bass"],
   "osc1": {"wavetable": "basic", "position": 0.12, "level": 0.7, "unison_voices": 4, "unison_detune": 12},
   "osc2": {
     "wavetable": "harmonics",

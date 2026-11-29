@@ -41,7 +41,9 @@ values are clamped with a warning. Parameters, their roles, ranges and units: `d
   `host/kit_demo.c`). The patch's `padN_*` parameters set each pad (speed, start and end points, reverse,
   loop, decay, level, pan, cutoff, choke group).
 - `tags` (optional): words to find the sound by in the library, lowercase (`["bass", "dark"]`): its kind (bass, pad,
-  lead, pluck, drums…) and its character (dark, bright, warm, evolving…). They do not change the sound.
+  lead, pluck, drums…) and its character (dark, bright, warm, evolving…). They do not change the sound. `just autotag --write` measures part of them on
+  each sound (tools/autotag.py: percussive, pluck, slow-attack, sustained, long-release, evolving, noisy, bright, dark,
+  bass, high) and keeps the others, given by hand.
 - `macros` (optional): the sound's live controls, up to 8. Macro *k* of the array is the part's `macro`*k*
   (0..1: a knob, a CC through a controller map, the hub). Each moves its **targets** from a value (macro at 0) to
   another (macro at 1), in the target's own units and along its curve (a cutoff moves exponentially):

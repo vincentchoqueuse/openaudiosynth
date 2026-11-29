@@ -3,7 +3,7 @@
   "engine": "micro",
   "name": "micro_low_pole",
   "description": "A pole: the low sine alone, started from its top so the hit carries its own click, three octaves of fall in 12 ms, 30 ms held, gone in 180.",
-  "tags": ["texture"],
+  "tags": ["pluck", "dark", "bass"],
   "osc1": {"level": -60},
   "micro": {
     "env_mode": "one_shot",

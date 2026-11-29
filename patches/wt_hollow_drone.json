@@ -3,7 +3,7 @@
   "engine": "wt",
   "name": "wt_hollow_drone",
   "description": "Hollow glacial drone: a resonant table mirror-warped with a faint vowel an octave up, through a negative (hollow, odd-harmonic) comb; each note's comb glides up and down about an octave and a half over ~20 s on its own MSEG, timbre breathing on its own LFO, notes scattered in the stereo field. Very slow, very cold, very deep.",
-  "tags": ["drone", "cold"],
+  "tags": ["drone", "cold", "slow-attack", "long-release", "bright", "bass"],
   "osc1": {
     "wavetable": "resonant",
     "position": 0.5,

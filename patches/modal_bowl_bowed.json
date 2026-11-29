@@ -3,7 +3,7 @@
   "engine": "modal",
   "name": "modal_bowl_bowed",
   "description": "Bowed singing bowl / glass harmonica: continuous noise excitation, slow bow attack, endless drone that blooms; light ensemble chorus.",
-  "tags": ["bell", "drone"],
+  "tags": ["bell", "drone", "long-release", "evolving", "bass"],
   "resonator": {
     "model": "bowl",
     "modes": 10,

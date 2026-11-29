@@ -3,7 +3,7 @@
   "engine": "fm6",
   "name": "fm6_brass",
   "description": "Original FM brass: modulators open more slowly than carriers (algorithm 22), so each note brightens after the attack; slight pitch envelope rise.",
-  "tags": ["brass", "bright", "evolving"],
+  "tags": ["brass", "dark"],
   "fm": {
     "op1": {
       "rate1": 70,

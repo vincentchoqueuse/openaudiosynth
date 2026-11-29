@@ -3,7 +3,7 @@
   "engine": "modal",
   "name": "modal_kalimba",
   "description": "Kalimba / music-box tine: free bar struck near the end (position), bright metal attack, medium ring; with a ping-pong tape echo.",
-  "tags": ["bright", "tape"],
+  "tags": ["tape", "pluck", "dark"],
   "resonator": {
     "model": "bar",
     "modes": 8,

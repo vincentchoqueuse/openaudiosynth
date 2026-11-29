@@ -3,7 +3,7 @@
   "engine": "micro",
   "name": "micro_data_ratchet",
   "description": "Data rolls: each note is a 2.6 kHz tone repeated eight times on 1/32 notes, each hit 2 dB quieter, very short and exact; the rolls fall on the beat's offbeats.",
-  "tags": ["texture"],
+  "tags": ["pluck", "high"],
   "micro": {
     "pitch_mode": "fixed",
     "freq": 2600,

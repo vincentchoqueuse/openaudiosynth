@@ -3,7 +3,7 @@
   "engine": "micro",
   "name": "micro_beating_pair",
   "description": "Two pure sines one and a half hertz apart, one in each ear: the beating happens between the ears. Keyed, slow 40 ms fades, held tones; the second sine follows the key at an exact offset in Hz.",
-  "tags": ["texture"],
+  "tags": ["dark", "high"],
   "amp": {"attack": 0.04, "decay": 0.1, "sustain": 1, "release": 0.8, "velocity": 0},
   "micro": {"attack_curve": -0.3, "decay_curve": 0.3, "osc2_mode": "hz", "osc2_offset": 1.5, "osc2_split": "on"},
   "osc2": {"level": 0},

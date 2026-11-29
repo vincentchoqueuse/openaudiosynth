@@ -3,7 +3,7 @@
   "engine": "wt",
   "name": "wt_growl_bass",
   "description": "Talking growl bass: phase-modulation table swept by a tempo-like LFO on position and cutoff, sub underneath, driven 24 dB ladder.",
-  "tags": ["bass", "choir", "aggressive"],
+  "tags": ["choir", "aggressive", "sustained", "evolving", "bright", "bass"],
   "osc1": {"wavetable": "growl", "position": 0.6, "level": 0.9, "unison_voices": 2, "unison_detune": 8},
   "sub": {"level": 0.35},
   "filter": {"type": "lp24", "cutoff": 2600, "resonance": 0.45, "drive": 0.5, "keytrack": 0.5},

@@ -3,7 +3,7 @@
   "engine": "mono",
   "name": "mono_acid_classic",
   "description": "The classic acid line: saw, high resonance, medium envelope, accents and slides; ride the cutoff. On the monosynth: one oscillator into the ladder, a short filter contour, slides only between tied notes (glide_mode legato), accents by velocity.",
-  "tags": ["acid"],
+  "tags": ["acid", "sustained", "bass"],
   "osc1": {"octave": "8", "waveform": "saw", "level": 0.8},
   "osc2": {"level": 0},
   "osc3": {"level": 0},

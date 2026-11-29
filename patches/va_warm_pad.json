@@ -3,7 +3,7 @@
   "engine": "va",
   "name": "va_warm_pad",
   "description": "Slow, wide, detuned two-saw pad; the filter opens over two seconds and breathes with a slow LFO.",
-  "tags": ["pad", "warm"],
+  "tags": ["warm", "slow-attack", "evolving"],
   "osc2": {"detune": 11, "level": 0.9},
   "filter": {"cutoff": 500, "resonance": 1.5, "envelope_amount": 2},
   "amp": {"attack": 0.6, "decay": 1, "sustain": 0.9, "release": 1.8},

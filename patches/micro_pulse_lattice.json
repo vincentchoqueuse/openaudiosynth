@@ -3,7 +3,7 @@
   "engine": "micro",
   "name": "micro_pulse_lattice",
   "description": "A lattice of pulses: a held 2 kHz tone on the grid cut by a 16-step pulse, a second sine an octave up cut by a 15-step one, white noise opened by a 13-step one on the offbeat and the low layer by a 7-step one; the four lengths drift apart and meet again only after a long cycle, every edge on its sample. Hold one key.",
-  "tags": ["texture"],
+  "tags": ["evolving", "bright"],
   "micro": {
     "pitch_mode": "fixed",
     "freq": 2000,

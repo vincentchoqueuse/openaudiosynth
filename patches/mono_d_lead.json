@@ -3,7 +3,7 @@
   "engine": "mono",
   "name": "mono_d_lead",
   "description": "The singing lead: two sawtooths and a square an octave apart, the ladder half open with the contour opening it further, full keyboard control, decay switch on, a slow glide and legato playing; the mod wheel adds the LFO vibrato.",
-  "tags": ["lead"],
+  "tags": ["lead", "slow-attack", "long-release"],
   "osc1": {"octave": "8", "waveform": "saw", "level": 0.8},
   "osc2": {"octave": "8", "waveform": "saw", "detune": 0.09, "level": 0.7},
   "osc3": {"octave": "16", "waveform": "square", "detune": -0.04, "level": 0.5},

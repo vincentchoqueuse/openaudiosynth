@@ -3,7 +3,7 @@
   "engine": "va",
   "name": "va_acid_bass",
   "description": "Squelchy resonant bass: saw + sub pulse, short filter envelope, accents open the filter.",
-  "tags": ["bass", "acid"],
+  "tags": ["acid", "sustained", "bass"],
   "osc1": {"waveform": "saw"},
   "osc2": {"waveform": "pulse", "octave": -1, "detune": 0, "pulse_width": 0.3, "level": 0.5},
   "filter": {"cutoff": 220, "resonance": 8, "envelope_amount": 4.5, "keytrack": 0.3, "velocity": 2},

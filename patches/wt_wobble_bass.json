@@ -3,7 +3,7 @@
   "engine": "wt",
   "name": "wt_wobble_bass",
   "description": "Bass-music wobble: a growling wavetable with a sub through a resonant low-pass, its cutoff swept by an LFO locked to the tempo (an eighth); macro 1 doubles the wobble's speed.",
-  "tags": ["bass", "aggressive"],
+  "tags": ["aggressive", "evolving", "bass"],
   "osc1": {"wavetable": "growl", "position": 0.35, "level": 0.85, "unison_voices": 2, "unison_detune": 10},
   "sub": {"level": 0.6},
   "filter": {"type": "lp24", "cutoff": 350, "resonance": 0.45, "drive": 0.4, "keytrack": 0.2},

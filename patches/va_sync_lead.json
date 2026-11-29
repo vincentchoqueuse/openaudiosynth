@@ -3,7 +3,7 @@
   "engine": "va",
   "name": "va_sync_lead",
   "description": "The sync lead: osc 1 hard-synced to osc 2, the filter envelope poly-modulates osc 1 frequency, so each note screams down from bright to warm.",
-  "tags": ["lead", "bright", "warm"],
+  "tags": ["lead", "warm", "sustained"],
   "osc1": {
     "waveform": "saw",
     "octave": 1,

@@ -3,7 +3,7 @@
   "engine": "sampler",
   "name": "sampler_lofi_flip",
   "description": "Hybrid demo kit played slower (three semitones down) through dark low-passes: dusty kick cut short by its end point, snare played backwards into the beat, closed hat chokes the open one. Lo-fi hip-hop.",
-  "tags": ["drums", "dark", "tape"],
+  "tags": ["drums", "tape", "pluck", "bright", "bass"],
   "kit": "synth_hybrid",
   "output": {"volume": -6.2},
   "voice": {"transpose": -3},

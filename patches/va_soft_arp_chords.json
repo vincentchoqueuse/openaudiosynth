@@ -3,7 +3,7 @@
   "engine": "va",
   "name": "va_soft_arp_chords",
   "description": "Soft round chords: a saw an octave down under a triangle a little flat, a dark 24 dB filter near 300 Hz opened by a long envelope, soft attack, long release, chorus and a hall; long notes in B minor. Started from a fit against a reference cut, then tuned by ear; pairs with va_high_chime.",
-  "tags": ["arp", "dark"],
+  "tags": ["arp", "slow-attack", "bass"],
   "osc1": {"waveform": "saw", "octave": -1, "semitone": 0, "pulse_width": 0.5, "level": 0.8, "sync": "off"},
   "osc2": {"waveform": "tri", "octave": 0, "semitone": 0, "detune": -19.1, "pulse_width": 0.5, "level": 0.7},
   "noise": {"level": 0},

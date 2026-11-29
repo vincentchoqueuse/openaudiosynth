@@ -3,6 +3,7 @@
   "engine": "fm6",
   "name": "fm6_metal_shards",
   "description": "Metallic shards: six operators on inharmonic ratios with feedback, envelopes that fall to nothing at once, a slight crush; an irregular rhythm in sevens over a narrow cluster of pitches, accents that never fall in the same place.",
+  "tags": ["pluck"],
   "fm": {
     "op1": {
       "rate1": 99,

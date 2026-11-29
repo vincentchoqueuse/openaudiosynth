@@ -3,6 +3,7 @@
   "engine": "fm6",
   "name": "fm6_marimba",
   "description": "Original FM marimba: a 1:4 modulator gives the woody tuned-bar overtone and dies fast; the carrier decays quickly, faster for high notes.",
+  "tags": ["pluck", "evolving", "dark"],
   "fm": {
     "op1": {
       "rate1": 99,

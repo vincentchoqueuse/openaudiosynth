@@ -3,7 +3,7 @@
   "engine": "drone",
   "name": "drone_abyss",
   "description": "Abyss: very low and dark, few partials, a deep body, almost no air; a pressure more than a note.",
-  "tags": ["drone", "dark"],
+  "tags": ["drone", "long-release", "bass"],
   "drone": {
     "temperature": 0.8,
     "density": 0.2,

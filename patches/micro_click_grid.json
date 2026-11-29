@@ -3,7 +3,7 @@
   "engine": "micro",
   "name": "micro_click_grid",
   "description": "A grid of microsound ticks: every hit is exactly two cycles of a 3 kHz sine with a band-passed noise click of 2 ms on top; one shot, velocity sets the level, hard digital edges, no space.",
-  "tags": ["texture"],
+  "tags": ["pluck", "bright"],
   "micro": {
     "pitch_mode": "fixed",
     "freq": 3000,

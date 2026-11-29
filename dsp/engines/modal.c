@@ -109,6 +109,12 @@ const param_desc_t modal_params[MODAL_P_COUNT] = {
           "strings per note with unison on: piano = as a piano (one in the low bass, two in the low middle, three "
           "above), or 1, 2, 3 everywhere; with three, the in-phase motion dies fast (the attack) and the two others "
           "stay (the long aftersound), beating against each other"),
+    PARAM(MODAL_P_HAMMER, "hammer", "exciter.hammer", 0.0f, 1.0f, 0.0f, PARAM_LIN, "", 0, NULL,
+          "a piano's felt hammer: its contact gets shorter the harder the key is struck (the felt stiffens: brighter, "
+          "a sharper attack) and the higher the note (lighter hammers), on top of the hardness; 0 = a fixed contact"),
+    PARAM(MODAL_P_SOUNDBOARD, "soundboard", "resonator.soundboard", 0.0f, 1.0f, 0.0f, PARAM_LIN, "", 1, NULL,
+          "the body under the strings: a set of damped resonances (90 Hz-2.8 kHz) every note drives, the wood and "
+          "the case of a piano, a little width; 0 = the strings alone, 0.3-0.5 a piano"),
 };
 
 /* ---------------- coefficients ---------------- */
@@ -227,6 +233,8 @@ static int retune_coeffs(modal_t *e, modal_voice_t *v, int note)
     return 1;
 }
 
+static void body_init(modal_t *e);
+
 /* ---------------- vpoly callbacks ---------------- */
 
 static void voice_start(void *eng, int vi, int note, float vel, int hard)
@@ -252,8 +260,13 @@ static void voice_start(void *eng, int vi, int note, float vel, int hard)
         v->rng = dsp_seed((uint32_t)note * 7919u + (uint32_t)vi);
     }
     v->released = 0;
-    /* strike: raised-cosine pulse of unit area, 5 ms (felt) .. 0.15 ms (metal) */
-    const float contact = 0.005f + (0.00015f - 0.005f) * hardness;
+    /* strike: raised-cosine pulse of unit area, 5 ms (felt) .. 0.15 ms (metal); a piano's hammer (hammer > 0): the
+     * contact shortens as v^-0.43 with the velocity (the felt's force law F ~ x^2.5) and halves every two octaves up */
+    const float hk = e->p[MODAL_P_HAMMER];
+    const float hscale = hk > 0.0f ? fm_exp2(hk * (-0.43f * fm_log2(dsp_maxf(v->vel, 0.05f) / 0.7f) -
+                                                    ((float)note - 60.0f) * (1.0f / 24.0f)))
+                                   : 1.0f;
+    const float contact = dsp_clampf((0.005f + (0.00015f - 0.005f) * hardness) * hscale, 0.0001f, 0.008f);
     v->strike_len = (int)(contact * e->sr) + 2;
     v->strike_pos = 0;
     v->strike_amp = 2.0f * v->vel / (float)v->strike_len; /* area = 2 x velocity: ~-18 dBFS per voice */
@@ -291,6 +304,7 @@ static void modal_init(void *st, float sample_rate)
     e->version = 1;
     e->bend = 0.0f;
     e->vol_prev = fm_db2lin(e->p[MODAL_P_VOLUME]); /* the volume glides in partmod; here, a ramp per block */
+    body_init(e);
     e->rng = dsp_seed(0x30DA1u);
     vpoly_init(&e->poly, MODAL_VOICES, sample_rate, &modal_poly_ops, e);
     for (int i = 0; i < MODAL_VOICES; i++) {
@@ -467,6 +481,24 @@ static DSP_FAST_CODE void voice_render(modal_t *e, int vi, float vol0, float vol
     vpoly_end_block(&e->poly, vi, sounding);
 }
 
+/* the soundboard's modes: fixed frequencies spread from 90 Hz to 2.8 kHz a little unevenly (a real board's are),
+ * damped (40-130 ms), each with a gain that keeps its peak near 2 and falls slowly with the frequency */
+static void body_init(modal_t *e)
+{
+    static const float spread[MODAL_BODY_MODES] = {0.0f, 0.37f, -0.21f, 0.18f, -0.33f, 0.29f, -0.12f, 0.41f,
+                                                   -0.27f, 0.09f, -0.38f, 0.23f, -0.06f, 0.34f, -0.19f, 0.14f};
+    for (int k = 0; k < MODAL_BODY_MODES; k++) {
+        const float x = ((float)k + 0.5f * spread[k]) / (float)(MODAL_BODY_MODES - 1);
+        const float f = 90.0f * fm_exp2(x * 4.96f); /* 90 Hz .. 2.8 kHz */
+        const float t60 = 0.13f - 0.09f * x;
+        reso_clear(&e->body[k]);
+        reso_tune(&e->body[k], f, t60, e->sr);
+        const float r = fm_exp2(-FM_LOG2_1000 / (t60 * e->sr));
+        e->body_g[k] = 2.0f * (1.0f - r) * (1.0f - 0.5f * x) * 0.35f;
+    }
+    e->board_prev = 0.0f;
+}
+
 static DSP_FAST_CODE void modal_render(void *st, float *L, float *R)
 {
     modal_t *e = st;
@@ -475,12 +507,28 @@ static DSP_FAST_CODE void modal_render(void *st, float *L, float *R)
     for (int vi = 0; vi < MODAL_VOICES; vi++)
         if (vpoly_active(&e->poly, vi))
             voice_render(e, vi, vol0, vol1, L, R);
+    /* the soundboard: its modes driven by the voices' sum, the even ones on the left, the odd ones on the right */
+    const float b0 = e->board_prev, b1 = e->p[MODAL_P_SOUNDBOARD];
+    e->board_prev = b1;
+    if (b0 <= 0.0f && b1 <= 0.0f)
+        return;
+    float m[SYNTH_BLOCK], bl[SYNTH_BLOCK] = {0.0f}, br[SYNTH_BLOCK] = {0.0f};
+    for (int i = 0; i < SYNTH_BLOCK; i++)
+        m[i] = 0.5f * (L[i] + R[i]);
+    for (int k = 0; k < MODAL_BODY_MODES; k++)
+        reso_drive(&e->body[k], m, e->body_g[k], k & 1 ? br : bl, SYNTH_BLOCK);
+    const float d = (b1 - b0) / (float)SYNTH_BLOCK;
+    for (int i = 0; i < SYNTH_BLOCK; i++) {
+        const float w = b0 + d * (float)(i + 1);
+        L[i] += w * bl[i];
+        R[i] += w * br[i];
+    }
 }
 
 /* the signal chain for interfaces (engine_stage_t): sources, then filter and amp, modulators below */
 static const engine_stage_t modal_stages[] = {
-    {"exciter", "Exciter", "source", "hardness position noise bow bow_attack vel_brightness", "", NULL, NULL, 0.0f, 0.0f},
-    {"resonator", "Resonator", "filter", "model modes stretch inharmonicity inharmonicity_keytrack decay damping brightness decay_keytrack tension unison strings aftersound",
+    {"exciter", "Exciter", "source", "hardness hammer position noise bow bow_attack vel_brightness", "", NULL, NULL, 0.0f, 0.0f},
+    {"resonator", "Resonator", "filter", "model modes stretch inharmonicity inharmonicity_keytrack decay damping brightness decay_keytrack tension unison strings aftersound soundboard",
      "exciter", NULL, NULL, 0.0f, 0.0f},
     {"amp", "Amp", "amp", "release volume pan_spread", "resonator", NULL, NULL, 0.0f, 0.0f},
     {"motion", "Motion", "mod", "variation", "", "resonator", NULL, 0.0f, 0.0f},

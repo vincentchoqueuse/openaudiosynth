@@ -15,10 +15,11 @@
     "inharmonicity": 0.0006,
     "inharmonicity_keytrack": 1,
     "strings": "piano",
+    "soundboard": 0.35,
     "unison": 0.8,
     "decay_keytrack": 0.9
   },
-  "exciter": {"position": 0.125, "hardness": 0.08, "noise": 0.09, "velocity_brightness": 0.5},
+  "exciter": {"hammer": 0.8, "position": 0.125, "hardness": 0.08, "noise": 0.09, "velocity_brightness": 0.5},
   "output": {"volume": 11.2},
   "voice": {"pan_spread": 0.35},
   "fx": {"reverb": {"mix": 0.35, "decay": 0.86, "damping": 3500, "predelay": 0.03}}

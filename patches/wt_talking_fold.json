@@ -11,7 +11,7 @@
   "voice": {"mode": "legato", "glide": 0.06, "pan_spread": 0.0},
   "output": {"volume": 16.4},
   "fx": {
-    "drive": {"mode": "fold", "amount": 10, "tone": 9000, "mix": 1},
+    "drive": {"mode": "fold", "amount": 10, "tone": 9000, "mix": 1, "level": -5.9},
     "reverb": {"mix": 0.07}
   },
   "mlfo1": {"sync": "1/8t", "waveform": "tri"},

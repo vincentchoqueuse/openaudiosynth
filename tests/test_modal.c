@@ -132,6 +132,69 @@ static void piano_keyboard(float *L, float *R)
           (double)contrast[1], (double)contrast[0]);
 }
 
+/* spectral centroid (Hz) of x */
+static float centroid(const float *x, int n)
+{
+    double num = 0.0, den = 0.0;
+    for (int k = 1; k < 400; k++) { /* 0 .. 8 kHz in 20 Hz steps, a DFT at each */
+        const double f = 20.0 * k, w = 6.283185307179586 * f / (double)SR;
+        double a = 0.0, b = 0.0;
+        for (int i = 0; i < n; i++)
+            a += (double)x[i] * cos(w * (double)i), b += (double)x[i] * sin(w * (double)i);
+        num += f * sqrt(a * a + b * b), den += sqrt(a * a + b * b);
+    }
+    return (float)(num / den);
+}
+
+/* the piano's hammer and soundboard: without the hammer, a soft and a hard blow have the same brightness (the
+ * velocity's own brightness off); with it, the hard one is clearly brighter (a shorter contact). The soundboard
+ * gives a centred note some width (left and right apart) and stays bounded. */
+static void piano_body(float *L, float *R)
+{
+    float ratio[2];
+    for (int h = 0; h < 2; h++) {
+        float c[2];
+        for (int k = 0; k < 2; k++) {
+            synth_init(synth_default(), SR);
+            synth_set_engine(synth_default(), SYNTH_ENGINE_MODAL);
+            set_m(MODAL_P_MODEL, 1.0f);
+            set_m(MODAL_P_MODES, 32.0f);
+            set_m(MODAL_P_VARIATION, 0.0f);
+            set_m(MODAL_P_NOISE, 0.0f);
+            set_m(MODAL_P_SPREAD, 0.0f);
+            set_m(MODAL_P_VEL_BRIGHT, 0.0f);
+            set_m(MODAL_P_BRIGHTNESS, 0.9f);
+            set_m(MODAL_P_HARDNESS, 0.3f);
+            set_m(MODAL_P_HAMMER, (float)h);
+            midi3(0x90, 48, k ? 127 : 30);
+            render(L, R, 4800);
+            c[k] = centroid(L, 2400);
+        }
+        ratio[h] = c[1] / c[0];
+    }
+    printf("  hammer: hard / soft blow centroid x%.2f without it, x%.2f with it\n", (double)ratio[0], (double)ratio[1]);
+    CHECK(fabsf(ratio[0] - 1.0f) < 0.05f && ratio[1] > 1.15f, "hammer: brightness ratio %.2f without, %.2f with",
+          (double)ratio[0], (double)ratio[1]);
+
+    float side[2];
+    for (int b = 0; b < 2; b++) {
+        synth_init(synth_default(), SR);
+        synth_set_engine(synth_default(), SYNTH_ENGINE_MODAL);
+        set_m(MODAL_P_MODEL, 1.0f);
+        set_m(MODAL_P_SPREAD, 0.0f);
+        set_m(MODAL_P_SOUNDBOARD, b ? 0.5f : 0.0f);
+        midi3(0x90, 48, 110);
+        render(L, R, 24000);
+        double d = 0.0, t = 0.0;
+        for (int i = 0; i < 24000; i++)
+            d += (double)(L[i] - R[i]) * (double)(L[i] - R[i]), t += (double)(L[i] + R[i]) * (double)(L[i] + R[i]);
+        side[b] = (float)(10.0 * log10(d / t + 1e-30));
+        CHECK(all_finite_bounded(L, 24000, 1.0f) && all_finite_bounded(R, 24000, 1.0f), "soundboard %d: NaN or > 0 dBFS", b);
+    }
+    printf("  soundboard: side re mid %.1f dB without, %.1f dB with\n", (double)side[0], (double)side[1]);
+    CHECK(side[0] < -100.0f && side[1] > -40.0f, "soundboard width: %.1f dB without, %.1f with", (double)side[0], (double)side[1]);
+}
+
 void suite_modal(void)
 {
     const int n = 48000 * 4;
@@ -139,6 +202,7 @@ void suite_modal(void)
     float *L2 = malloc(sizeof(float) * (size_t)n), *R2 = malloc(sizeof(float) * (size_t)n);
 
     piano_keyboard(L, R);
+    piano_body(L, R);
 
     /* pitch of a single mode = note frequency */
     single_mode(3.0f);

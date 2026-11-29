@@ -9,7 +9,10 @@
  * G. Weinreich, "Coupled piano strings" (JASA 1977) for the unison beating and double decay (the strings' in-phase
  * motion drives the bridge and dies fast, the others stay: prompt sound then aftersound); H. Fletcher, "Normal vibration
  * frequencies of a stiff piano string" (JASA 1964) and H. A. Conklin, "Design and tone in the mechanoacoustic piano"
- * (JASA 1996) for the stiffness B along the keyboard. */
+ * (JASA 1996) for the stiffness B along the keyboard; D. Hall, "Piano string excitation" (JASA 1986-87), A. Stulov
+ * (JASA 1995) and A. Askenfelt & E. Jansson (JASA 1990) for the felt hammer (contact time ~ v^-0.43, shorter in the
+ * treble); B. Bank, S. Zambon & F. Fontana, "A modal-based real-time piano synthesizer" (IEEE TASLP 2010) for the
+ * soundboard as a set of damped body modes under the strings. */
 #ifndef ENGINE_MODAL_H
 #define ENGINE_MODAL_H
 
@@ -33,8 +36,12 @@ enum {
     /* a piano along its keyboard (appended): the stiffness following the note as measured on pianos, and the number of
      * strings per note (0: as a piano, by register) */
     MODAL_P_INHARM_KEYTRACK, MODAL_P_STRINGS,
+    /* the hammer of a piano (its contact shorter when played harder and higher up), and the soundboard: the body's
+     * own resonances under every note (appended) */
+    MODAL_P_HAMMER, MODAL_P_SOUNDBOARD,
     MODAL_P_COUNT
 };
+#define MODAL_BODY_MODES 16
 
 /* A piano's string stiffness along its keyboard, relative to its value at C4 (note 60): log10 B rises about
  * 0.039 a semitone above C3 (thinner, stiffer plain strings: x25 at C7), stays close below it and climbs again a
@@ -81,6 +88,8 @@ typedef struct {
     uint32_t rng;
     vpoly_t poly;
     modal_voice_t v[MODAL_VOICES];
+    reso_t body[MODAL_BODY_MODES]; /* the soundboard's modes, driven by the voices' sum */
+    float body_g[MODAL_BODY_MODES], board_prev;
 } modal_t;
 
 #endif /* ENGINE_MODAL_H */

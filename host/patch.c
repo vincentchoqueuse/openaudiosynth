@@ -195,7 +195,8 @@ static void list_module(const engine_ops_t *e, const char *key, char *err, size_
 static int set_one(patch_t *p, const char *key, const json_t *m, char *err, size_t errlen, char *warn, size_t warnlen);
 
 /* an older wt patch's distortion per voice ("fx.distortion.*"): the effect rack's Drive now (its mode, drive, tone and
- * mix; switched on all wet unless a mix says otherwise, "off" leaves it out; its place before the filter is gone).
+ * mix; switched on all wet unless a mix says otherwise, its level 9 dB down as it now works on the mix of the voices;
+ * "off" leaves it out; its place before the filter is gone).
  * 1: taken, 0: not such a key, -1: an error */
 static int legacy_distortion(patch_t *p, const char *key, const json_t *m, char *err, size_t errlen, char *warn,
                              size_t warnlen)
@@ -215,6 +216,9 @@ static int legacy_distortion(patch_t *p, const char *key, const json_t *m, char 
             for (int i = 0; i < p->n; i++)
                 given |= p->ids[i] == mix.id;
         if (!given && catalog_lookup(p->engine, "fx.drive.mix", &mix) == 0 && patch_put(p, mix.id, mix.desc, 1.0f, err, errlen))
+            return -1;
+        catalog_param_t lev; /* the Drive levels a voice's peak, the old one each voice: on the mix, 9 dB lower */
+        if (catalog_lookup(p->engine, "fx.drive.level", &lev) == 0 && patch_put(p, lev.id, lev.desc, -8.94f, err, errlen))
             return -1;
         return set_one(p, "fx.drive.mode", m, err, errlen, warn, warnlen) ? -1 : 1;
     }

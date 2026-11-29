@@ -669,6 +669,8 @@ modal synthesis: banks of up to 32 resonators per note, struck (hammer/mallet + 
 | `tension` | 0 .. 1 | 0 | yes | `resonator.tension` | string nonlinearity: a loud note stretches the string and raises its tension, mostly through the low partials: every partial starts sharp and glides down together as the note decays (the fundamental's envelope drives the others' pitch). 0 = linear; 0.3-0.6 = piano (a few cents), 1 = gong-like |
 | `inharmonicity_keytrack` | 0 .. 1 | 0 |  | `resonator.inharmonicity_keytrack` | the stiffness follows the keyboard as on a piano: inharmonicity is its value at C4, rising about 25 times up to C7 (glassy, bell-like trebles) and a little again in the low bass; 0 = the same everywhere, 1 = a piano |
 | `strings` | piano, 1, 2, 3 | 2 |  | `resonator.strings` | strings per note with unison on: piano = as a piano (one in the low bass, two in the low middle, three above), or 1, 2, 3 everywhere; with three, the in-phase motion dies fast (the attack) and the two others stay (the long aftersound), beating against each other |
+| `hammer` | 0 .. 1 | 0 |  | `exciter.hammer` | a piano's felt hammer: its contact gets shorter the harder the key is struck (the felt stiffens: brighter, a sharper attack) and the higher the note (lighter hammers), on top of the hardness; 0 = a fixed contact |
+| `soundboard` | 0 .. 1 | 0 | yes | `resonator.soundboard` | the body under the strings: a set of damped resonances (90 Hz-2.8 kHz) every note drives, the wood and the case of a piano, a little width; 0 = the strings alone, 0.3-0.5 a piano |
 
 ## Engine `drums` (16 voices)
 

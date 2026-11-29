@@ -1,15 +1,25 @@
 <!-- Analyse.svelte — the Analyse view: what comes out, measured, and set against a reference recording when one is
-     loaded (Ref… in the top bar). The spectrum, 20 Hz .. 20 kHz on a log axis, the synth filled in the accent and the
+     loaded here (Load a reference…: it loops with the clip, Hearing or the ` key switches between it and the synth). The spectrum, 20 Hz .. 20 kHz on a log axis, the synth filled in the accent and the
      reference drawn over it (Live: peaks falling; Average: about two seconds), the waveform (triggered on a rising
      zero crossing, its gain automatic), the levels (peak held, RMS, crest factor, headroom to 0 dBFS) and the energy
-     in six bands, each with the reference's and the difference. Both are tapped before the A/B switch
+     in six bands, each with the reference's and the difference. Both are tapped before the switch
      (synth.js synthTap, refTap), so the synth is measured while the reference is heard; the reference sounds with
      the clip, or alone while it is heard. -->
 <script>
   import Section from './Section.svelte';
   import Seg from './Seg.svelte';
   import { session as s } from './session.svelte.js';
+  import Menu from './Menu.svelte';
   import { remembered, remember } from './prefs.js';
+  let refInput;
+  const refItems = $derived(s.ref ? [
+    { heading: s.ref.name },
+    { label: `Louder (+3 dB, now ${s.refGain.toFixed(1)})`, run: () => s.setRefGain(s.refGain + 3) },
+    { label: 'Softer (−3 dB)', run: () => s.setRefGain(s.refGain - 3) },
+    '-',
+    { label: 'Load another…', run: () => refInput.click() },
+    { label: 'Remove the reference', run: s.clearRef },
+  ] : []);
 
   const FLOOR = -110, TOP = -10, LO = 20, HI = 20000;
   const BANDS = [['Sub', 20, 80], ['Low', 80, 250], ['Low mid', 250, 800], ['Mid', 800, 2500], ['High', 2500, 8000], ['Air', 8000, 20000]];
@@ -142,11 +152,14 @@
        value={mode} onpick={(v) => (mode = v)} label="Spectrum" />
   <span class="legend"><i class="sw syn"></i>Synth</span>
   {#if s.ref}
-    <span class="legend"><i class="sw ref"></i>{s.ref.name}{#if !playing}<span class="muted"> · not playing: play the clip, or hear it (Ref)</span>{/if}</span>
+    <span class="legend"><i class="sw ref"></i>{s.ref.name}{#if !playing}<span class="muted"> · not playing: play the clip, or hear it</span>{/if}</span>
     <span class="spacer"></span>
     <button class="tool" onclick={s.toggleRef} aria-pressed={s.refListen} title="Which one is heard (the ` key too); both are measured">Hearing: {s.refListen ? 'reference' : 'synth'}</button>
     <button class="tool" onclick={s.matchRef} title="Bring the reference to the synth's level (play the synth meanwhile)">Match level</button>
-  {:else}<span class="muted hint0">No reference: Ref… in the top bar loads a recording to compare with.</span>{/if}
+    <Menu label="Reference" icon="down" compact align="right" items={refItems} title="The reference: level, another file, remove" />
+  {:else}<span class="spacer"></span><button class="tool" onclick={() => refInput.click()} title="A recording to compare with: it loops with the clip, and the ` key switches between it and the synth">Load a reference…</button>{/if}
+  <input bind:this={refInput} type="file" accept="audio/*,.wav,.aif,.aiff,.mp3,.flac,.ogg" hidden
+         onchange={(e) => { const f = e.target.files?.[0]; if (f) s.loadRef(f); e.target.value = ''; }} />
 </div>
 
 <Section icon="analyse" title="Spectrum" note="20 Hz – 20 kHz · dBFS"><div class="panel big"><canvas bind:this={spec}></canvas></div></Section>

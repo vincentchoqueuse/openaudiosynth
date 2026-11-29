@@ -23,7 +23,7 @@ node web/test_wasm.mjs                      # smoke test: every patch loads and 
 - **Save to library** (development server only): writes the current sound into `patches/` (name checked, no
   silent overwrite), from which the board's presets are generated: `just build`, then `just flash`.
 - Every engine parameter, grouped by name prefix (`osc1_` → *Osc 1*); tabs for effects, part and modulation.
-  Double-click a label or slider to reset it; changed parameters are highlighted; the help text is the tooltip. Sliders are exact to set (`lib/slider.js`): Shift while dragging is ten times finer, the arrows step 1 % (Shift 0.1 %, Page Up / Down 10 %), a double-click on the value types it. The top bar walks the library (previous / next), shows a dot when the sound is edited, and A/B switches between the sound as loaded and the edit.
+  Double-click a label or slider to reset it; changed parameters are highlighted; the help text is the tooltip. Sliders are exact to set (`lib/slider.js`): Shift while dragging is ten times finer, the arrows step 1 % (Shift 0.1 %, Page Up / Down 10 %), a double-click on the value types it. The top bar walks the library (previous / next), shows a dot when the sound is edited (a click reverts it).
 - **Signal chain** (always in view, above the editors): a display-only view of the engine's stages and the effect bus along the signal,
   modulators below with dashed links to what they act on (the active part routes too); a stage that is off is
   drawn dashed. Below it, the parameters are grouped by stage, and a stage that can be switched off has an on/off

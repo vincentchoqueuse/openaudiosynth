@@ -83,7 +83,7 @@ class History {
       const id = +key, d = s.paramById(id);
       if (d && (engineChanged || s.values[id] !== v)) s.setValue(d, v);
     }
-    if (p.b) s.baseline = p.b; // what "edited" and A/B compare with comes back with the sound
+    if (p.b) s.baseline = p.b; // what "edited" compares with comes back with the sound
     s.current = p.cur;
     s.info = s.patches.find((x) => x.file === p.cur) ?? null;
     s.macroNames = p.m;

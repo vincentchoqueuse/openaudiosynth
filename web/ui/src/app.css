@@ -314,12 +314,6 @@ aside { grid-area: side; background: var(--side); display: flex; flex-direction:
 .topbar .name { padding: 0 6px; text-align: center; }
 .topbar .moved { flex: none; width: 8px; height: 8px; padding: 0; border-radius: 50%; background: var(--accent); cursor: pointer; }
 .topbar .moved:hover { box-shadow: 0 0 0 3px var(--accent-soft); } /* settings moved since the sound was loaded */
-.topbar .refmenu { margin-left: 4px; }
-.topbar .refmenu .opener { box-sizing: border-box; height: 22px; width: 22px; padding: 0; border-radius: 6px; display: inline-grid; place-items: center; }
-.topbar .ab { box-sizing: border-box; height: 22px; display: inline-flex; align-items: center; margin-left: 8px; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; color: var(--muted); font-size: 11px; white-space: nowrap; }
-.topbar .ab:hover:not(:disabled) { border-color: var(--accent); color: var(--text); }
-.topbar .ab.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff); }
-.topbar .ab:disabled { opacity: .4; }
 .topbar .name { font-weight: 600; font-size: 13.5px; color: var(--text); letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .topbar .name.flash { animation: flash .9s ease-out; } /* a sound just loaded */
 .topbar .meter { display: inline-flex; align-items: center; gap: 8px; font-size: 11px; }
@@ -447,7 +441,7 @@ footer { grid-area: foot; border-top: 1px solid var(--line); padding: 3px 32px 1
   .topbar .tb-mid { flex: 1 1 0; }
   .topbar .tb-mid .name { text-align: left; }
   .topbar .tb-right { flex: none; gap: 8px; }
-  .topbar .meter, .topbar .vsep, .topbar .volume, .topbar .ab { display: none; }
+  .topbar .meter, .topbar .vsep, .topbar .volume { display: none; }
   .pills.lg button { width: auto; padding: 5px 12px; }
   footer { padding: 3px 16px 10px; }
 }

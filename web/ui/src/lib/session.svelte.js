@@ -144,9 +144,6 @@ class Session {
   label = $derived(this.info ? this.nameOf(this.info) : this.current ? this.title : `New ${this.engine?.name ?? ''} sound`);
   // the library in the order it is listed (instruments, then their sounds): what Previous / Next walk through
   ordered = $derived(this.patches.map((p, i) => [p, i]).sort(([a, i], [b, j]) => engineRank(a.engine) - engineRank(b.engine) || a.engine.localeCompare(b.engine) || i - j).map(([p]) => p));
-  // A/B: while the sound as loaded is heard (B), the edited values (A) wait here; null: the edit is heard
-  edited = $state(null);
-  canCompare = $derived(!!this.edited || this.changedCount > 0);
 
   #toastTimer = null;
   #loadSeq = 0; // the latest patch load wins
@@ -529,7 +526,6 @@ class Session {
   };
 
   exportPatch = () => {
-    if (this.edited) this.compare(); // the edit is what is exported, not the loaded sound heard meanwhile
     const p = this.currentPatch(), name = p.name;
     const text = dumps(p);
     navigator.clipboard?.writeText(text).catch(() => {});
@@ -543,7 +539,6 @@ class Session {
   // ---- save into patches/ (development): the board's presets are generated from there; the sequencer's clip is
   // saved as the sound's demo (clips/<name>.json) ----
   openSave = () => {
-    if (this.edited) this.compare();
     const p = this.currentPatch();
     this.saving = { name: p.name, description: p.description, exists: false, error: '' };
   };
@@ -595,20 +590,6 @@ class Session {
     if (!n) return;
     const i = list.findIndex((p) => p.file === this.current);
     await this.loadPatch(list[i < 0 ? (dir > 0 ? 0 : n - 1) : (i + dir + n) % n]);
-  };
-  // A/B: hear the sound as it was loaded, then the edit again. The values go straight to the synth (no macro
-  // follows them: both states are whole). Moving a setting while the loaded sound is heard starts a new edit from
-  // it (TopBar drops the one waiting; Undo brings it back).
-  compare = () => {
-    const to = this.edited ?? this.baseline;
-    const waiting = this.edited ? null : { ...this.values };
-    for (const d of [...this.engine.params, ...this.shared]) {
-      const v = to[d.id] ?? d.def;
-      if (Math.abs((this.values[d.id] ?? d.def) - v) < 1e-9) continue;
-      this.values[d.id] = v;
-      this.synth.setParam(d.id, toNorm(d, v));
-    }
-    this.edited = waiting;
   };
   revert = async () => {
     if (this.info) await this.loadPatch(this.info);

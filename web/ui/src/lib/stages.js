@@ -13,7 +13,9 @@ const RANK = { source: 0, filter: 1, amp: 2, mod: 3, voice: 4 };
 export function engineStages(s) {
   const e = s.engine;
   if (!e) return [];
-  if (!e.stages?.length) return grouped(e.params).map(([title, ps]) => ({ key: 'g:' + title, title, ps, st: null }));
+  if (!e.stages?.length) // grouped by name: the sampler's "pad1_..." are its samplers ("Sampler 1"), its others its kit
+    return grouped(e.params).map(([title, ps]) => ({ key: 'g:' + title, ps, st: null,
+      title: e.name === 'sampler' ? title.replace(/^Pad (\d+)$/, 'Sampler $1').replace(/^Main$/, 'Kit') : title }));
   return byStage(e.stages, e.params).map(([title, ps, st], i) => ({ key: st?.id ?? 'g:' + title, title, ps, st, i }))
     .sort((a, b) => (RANK[a.st?.kind] ?? 5) - (RANK[b.st?.kind] ?? 5) || a.i - b.i);
 }

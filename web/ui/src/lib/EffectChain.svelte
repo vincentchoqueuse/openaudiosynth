@@ -34,6 +34,7 @@
     const taken = new Set(used), out = [];
     for (let k = 0; k < places.length; k++) {
       if (places[k]) { out.push(places[k]); continue; }
+      if (chosen[k] === '') { out.push(''); continue; } // None picked: an empty place
       const want = chosen[k] && !taken.has(chosen[k]) && s.rack.includes(chosen[k]) ? chosen[k] : FILL.find((x) => !taken.has(x) && s.rack.includes(x));
       if (want) taken.add(want);
       out.push(want ?? '');
@@ -41,7 +42,7 @@
     return out;
   });
   const title = (id) => all.find((r) => r.key === id)?.title ?? id;
-  const optionsFor = (id, free) => [...(free ? [] : [{ value: '', label: 'None' }]),
+  const optionsFor = (id, free) => [{ value: '', label: 'None' },
     ...[...(id ? [id] : []), ...rack.free().filter((x) => x !== id && !(free && filled.includes(x)))].map((x) => ({ value: x, label: title(x) }))];
   // a free place switched on: its effect joins the chain there (after those in use), on
   const turnOn = (r) => { rack.add(r.id); chosen = {}; };
@@ -50,13 +51,13 @@
     ...before.map(stage),
     ...places.map((id, k) => (id ? { ...stage(all.find((r) => r.key === id)), place: k, id }
       : filled[k] ? { ...stage(all.find((r) => r.key === filled[k])), place: k, id: filled[k], free: true, dim: true } /* there, off */
-      : { key: 'place:' + k, place: k, id: '', open: false, dim: true })),
+      : { key: 'place:' + k, place: k, id: '', open: false, dim: true, empty: true })),
     ...after.map(stage),
   ]);
 
   function pick(k, id) {
     const was = places[k];
-    if (!was) { chosen = { ...chosen, [k]: id }; return; } // a free place: another effect there, still off
+    if (!was) { chosen = { ...chosen, [k]: id }; return; } // a free place: another effect there (or None), still off
     if (id === was) return;
     if (!id) rack.remove(was);
     else if (was) rack.replace(was, id);

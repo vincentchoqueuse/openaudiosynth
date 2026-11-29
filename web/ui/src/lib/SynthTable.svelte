@@ -14,7 +14,8 @@
   import { engineStages, fxStages, eventStages, summary, summaryParams, stageOn, ROLE } from './stages.js';
   import Scrub from './Scrub.svelte';
   import { rack } from './rack.svelte.js';
-  import { modRows, inUse as modInUse } from './mods.js';
+  import { modRows, inUse as modInUse, modPlaces, setModPlace } from './mods.js';
+  import Select from './Select.svelte';
   import { human } from './naming.js';
   import * as R from './routes.js';
   import * as M from './matrix.js';
@@ -83,7 +84,7 @@
                                                        sumPs: summaryParams(s, r, 3, engine), moves: '' });
     // the instrument's matrix is no row: each of its slots is with its source and on what it moves (matrix.js)
     for (const r of eventStages(s)) stage(r, 'event', r.key === 'input' ? 'input' : 'note effect', false, false); // the note's way in
-    for (const r of engineStages(s)) if (!(r.key === 'matrix' && M.hasMatrix(s))) stage(r, CLASS[r.st?.kind] ?? 'source', (ROLE[r.st?.kind] ?? 'stage').toLowerCase(), true);
+    for (const r of engineStages(s)) if (!(r.key === 'matrix' && M.hasMatrix(s)) && s.engine?.name !== 'sampler') stage(r, CLASS[r.st?.kind] ?? 'source', (ROLE[r.st?.kind] ?? 'stage').toLowerCase(), true);
     const slotsOf = (src) => (src ? M.from(s, src).map((x) => M.dstName(x.dst)) : []);
     for (const r of out) if (r.tag === 'modulation') { r.cat = s.engine?.name ?? 'Instrument'; 
       const src = M.srcOfStage(s, r.key), label = (id) => s.engine.stages.find((x) => x.id === id)?.label ?? id;
@@ -92,7 +93,12 @@
     fx.forEach((r, i) => { if (i < first && !inRack(r.key)) stage(r, 'transform', 'effect', false); });
     for (const id of rack.used()) stage(fx.find((r) => r.key === id), 'transform', 'effect', false);
     fx.forEach((r, i) => { if (i > first && !inRack(r.key)) stage(r, 'transform', 'output', false); });
-    for (const m of modRows()) {
+    // the sound's eight places of modulators, in their order, a None place empty; then the controllers
+    const mods = modRows(), placed = (s.modsGen, modPlaces());
+    const ordered = [...placed.map((key, k) => (key ? { ...mods.find((m) => m.key === key), place: k } : { key: 'mplace:' + k, place: k, none: true })),
+                     ...mods.filter((m) => !m.key.startsWith('mod'))];
+    for (const m of ordered) {
+      if (m.none) { out.push({ key: m.key, kind: 'mod', place: m.place, none: true, title: 'None', tag: 'modulation', type: 'none', cat: '', sum: '', moves: '', dim: true, open: false }); continue; }
       const moves = m.key === 'wander' ? (s.getP('wander') > 0 ? 'the macros' : '')
         : [...movesOf(m).map((x) => R.dstName(s, x)), ...(m.ctl ? slotsOf(M.srcOfCtl(s, m.src)) : [])].join(', ');
       out.push({ ...m, title: m.label, kind: 'mod', tag: 'modulation', type: m.type.toLowerCase(), sum: modLine(m), moves, dim: m.ctl && !moves,
@@ -120,6 +126,7 @@
   // sequencers, the note's envelope and LFO) are always there, switched off while they move nothing; a controller is a
   // row only while it moves something (a setting's "mod" button puts one to work), unless a search asks for it
   const idle = $derived((s.modsGen, s.values, inScope.filter((r) => r.kind === 'mod' && r.ctl && !modInUse(r))));
+  const placeOptions = $derived([{ value: '', label: 'None' }, ...modRows().filter((m) => m.key.startsWith('mod')).map((m) => ({ value: m.key, label: m.label.replace(/^Global /, '').replace(/^env/, 'Env').replace(/^Step seq/, 'Seq') }))]);
   // the search: every word of the query in the row's name, tag, type, its settings' names, its summary or what it moves
   const text = (r) => [r.title, r.tag, r.type, r.sum, r.moves, r.words ?? '', ...(r.ps ?? []).map(({ d, label }) => `${label} ${human(d.name)}`)].join(' ').toLowerCase();
   let sort = $state(null); // {id, dir}: a head clicked; null: the order of the signal
@@ -185,7 +192,12 @@
 <DataTable label="Modules of the sound" {columns} rows={shown} selected={s.panel?.id ?? null} onopen={(r) => s.openPanel(r.kind, r.key)}
            empty="Nothing matches." bind:sort {foot}>
   {#snippet cell(r, c)}
-    {#if c.id === 'name'}<span class="strong">{r.title}</span>
+    {#if c.id === 'name' && r.place !== undefined}
+      <span class="mplace"><span class="num mono">{r.place + 1}</span>
+        <Select value={r.none ? '' : r.key} options={placeOptions} label="Modulator in place {r.place + 1}" onchange={(v) => setModPlace(r.place, v)} /></span>
+    {:else if c.id === 'name'}<span class="strong">{r.title}</span>
+    {:else if r.none}{#if c.id === 'type'}<span class="ticon cls-modulation ghost" aria-hidden="true"><Icon name="modsrc" size={14} /></span>
+      {:else if c.id === 'sum'}<span class="muted">empty: choose a modulator</span>{/if}
     {:else if c.id === 'type'}<span class="ticon cls-{r.tag}" title="{r.tag} · {r.type}" aria-label={r.tag}><Icon name={iconOf(r)} size={14} /></span>
     {:else if c.id === 'on'}
       {#if locked(s, r) && isOn(s, r)}<span class="lock" title="always on"><Icon name="lock" size={13} /></span>
@@ -213,6 +225,10 @@
 </DataTable>
 
 <style>
+  .mplace { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .mplace :global(.select) { flex: 1; min-width: 0; max-width: 200px; }
+  .mplace .num { color: var(--muted); font-size: 11px; width: 14px; }
+  .ghost { opacity: .4; }
   .goes { display: flex; flex-wrap: wrap; gap: 4px; }
   .go { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border: 1px solid var(--line); border-radius: 10px;
     color: var(--muted); font-size: 11px; white-space: nowrap; }

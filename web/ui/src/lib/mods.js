@@ -48,3 +48,24 @@ export function removeMod(m) {
   addedNow().delete(m.key);
   s.modsGen++;
 }
+
+// ---- the sound's eight places of modulators: which modulator each shows ('' None), by default the eight in order;
+// another sound starts again from the default ----
+let places = { gen: -1, keys: [] };
+const pool = () => MODS.map((_, i) => 'mod' + i);
+export function modPlaces() {
+  if (places.gen !== s.patchGen) places = { gen: s.patchGen, keys: pool() };
+  return places.keys;
+}
+// place k shows modulator `key` ('' None): one shown elsewhere swaps with it; the one leaving for None goes back to its
+// defaults (what it moved let go)
+export function setModPlace(k, key) {
+  const keys = [...modPlaces()], was = keys[k];
+  if (was === key) return;
+  const j = key ? keys.indexOf(key) : -1;
+  if (j >= 0) keys[j] = was;
+  else if (was) { const m = modRows().find((r) => r.key === was); if (m) removeMod(m); }
+  keys[k] = key;
+  places = { gen: s.patchGen, keys };
+  s.modsGen++;
+}

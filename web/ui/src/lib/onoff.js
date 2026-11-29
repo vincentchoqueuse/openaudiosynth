@@ -13,6 +13,7 @@ const routesOf = (s, r) => r.kinds.flatMap((kind) => R.keys(kind).map((k) => R.g
 const mapsOf = (s, k) => s.macroMaps.filter((m) => m.dst && m.macro === k);
 
 export function isOn(s, r) {
+  if (r.none) return false; // an empty place of the modulators
   if (r.kind === 'stage') return stageOn(s, r.st);
   if (r.kind === 'mod') return r.key === 'wander' ? s.getP('wander') > 0 : routesOf(s, r).some(R.active);
   if (r.kind === 'macro') return mapsOf(s, r.k).length > 0;
@@ -20,6 +21,7 @@ export function isOn(s, r) {
 }
 // can it be switched? not a stage that is always there, not a source or a macro off with nothing kept to bring back
 export function locked(s, r) {
+  if (r.none) return true;
   if (r.kind === 'stage') return !r.st?.enable;
   if (r.kind === 'kit' || r.kind === 'slot') return true;
   if (isOn(s, r) || r.key === 'wander') return false;

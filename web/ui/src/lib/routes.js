@@ -2,6 +2,7 @@
 // destination: any live setting of the instrument, the master or the effects, amount, via) and 'v1'..'v4' each
 // note's (source, one of the note's destinations, amount). Shared by the Modulation page's tables and the side panel.
 import { human } from './naming.js';
+import { toNorm, fromNorm, format } from './synth.js';
 
 const LABEL = { mlfo1: 'Global LFO 1', mlfo2: 'Global LFO 2', mseg1: 'Global env 1', mseg2: 'Global env 2', vmseg: 'Note env', vlfo: 'Note LFO',
   mod_wheel: 'Mod wheel', pitch_bend: 'Pitch bend', wander: 'Wander' };
@@ -60,4 +61,49 @@ export function addFrom(s, kind, srcName_) {
   const i = srcLabels(s, kind).indexOf(srcName_);
   if (i > 0) setSource(s, k, i);
   return k;
+}
+
+// ---- what a modulation does, said plainly: the sources that swing either way (LFOs, bend, key, random, wander)
+// move a setting around its value; the others (envelopes, macros, wheel, velocity...) move it one way from it ----
+export const bipolar = (label) => /^(mlfo|vlfo|pitch_bend|note|random|wander)/.test(label ?? '');
+// a route's amount in words and in the setting's own values: "up to 4.80 kHz", "swings 600 Hz – 2.40 kHz",
+// saying when it runs into an end of the setting (the rest of its travel is lost)
+export function say(s, x) {
+  if (!x.amount) return 'nothing yet';
+  const bi = bipolar(x.srcLabel), a = x.amount;
+  if (x.kind === 'voice') {
+    const u = inUnits(s, { ...x, amount: Math.abs(a) }).replace(/^\+/, '');
+    return bi ? `swings ± ${u}` : `${a > 0 ? 'up' : 'down'} by ${u}`;
+  }
+  const d = s.paramById(x.dst - 1);
+  if (!d || d.labels) return inUnits(s, x);
+  const b = toNorm(d, s.values[d.id] ?? d.def), at = (n) => format(d, fromNorm(d, Math.min(1, Math.max(0, n))));
+  if (bi) {
+    const lo = b - Math.abs(a), hi = b + Math.abs(a);
+    return `swings ${at(lo)} – ${at(hi)}${lo < -1e-6 || hi > 1 + 1e-6 ? ', cut at an end' : ''}`;
+  }
+  const e = b + a;
+  return `${a > 0 ? 'up' : 'down'} to ${at(e)}${e > 1 + 1e-6 ? ', cut at its top' : e < -1e-6 ? ', cut at its bottom' : ''}`;
+}
+// every setting moved by a route or a macro: id -> {lo, hi, live} in its normalized range (0..1, the slider's), the
+// travel the modulation can take it over from where it is set, and where it is now (live: null when unknown)
+export function bands(s) {
+  const out = {};
+  const at = (d) => (out[d.id] ??= { base: toNorm(d, s.values[d.id] ?? d.def), lo: 0, hi: 0, live: 0 });
+  for (const key of keys('part')) {
+    const x = get(s, key), d = x.src && x.amount ? s.paramById(x.dst - 1) : null;
+    if (!d || d.labels) continue;
+    const b = at(d), a = x.amount, lo = bipolar(x.srcLabel) ? -Math.abs(a) : Math.min(0, a);
+    b.lo += lo, b.hi += lo < 0 && !bipolar(x.srcLabel) ? 0 : Math.abs(a);
+    b.live += a * (s.srcNow[x.src] ?? 0) * (x.via ? s.srcNow[x.via] ?? 0 : 1);
+  }
+  for (const m of s.macroMaps) {
+    if (m.macro < 0 || !m.dst || m.dst.labels) continue;
+    const b = at(m.dst), v = s.getP(`macro${m.macro + 1}`);
+    b.lo += Math.min(m.from, m.to) - b.base, b.hi += Math.max(m.from, m.to) - b.base;
+    b.live += m.from + v * (m.to - m.from) - b.base;
+  }
+  const clamp = (n) => Math.min(1, Math.max(0, n));
+  for (const b of Object.values(out)) Object.assign(b, { lo: clamp(b.base + b.lo), hi: clamp(b.base + b.hi), live: clamp(b.base + b.live) });
+  return out;
 }

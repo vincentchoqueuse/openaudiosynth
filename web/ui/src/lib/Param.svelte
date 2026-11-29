@@ -23,6 +23,8 @@
   const onchange = (v) => (given_set ?? ((x) => session.setValue(d, x)))(v);
   const norm = $derived(toNorm(d, value));
   const changed = $derived(Math.abs(value - base) > 1e-6);
+  // moved by a route or a macro: the travel it can take (a band over the slider) and where it is now (a dot)
+  const band = $derived(given === undefined ? session.modBands[d.id] : undefined);
   const idx = $derived(Math.round(value - d.min));
   // a choice of waveforms: drawn buttons
   const waves = $derived(!!d.labels && /(^|_)wave$/.test(d.name) && d.labels.every(isWave));
@@ -68,9 +70,13 @@
   {:else if d.labels}
     <Select {label} value={idx} onchange={(i) => onchange(d.min + i)} options={d.labels.map((l, i) => ({ value: i, label: l }))} />
   {:else}
-    <input type="range" aria-label={label} aria-valuetext={format(d, value)} min="0" max="1" step="0.001" value={norm} style="--p:{norm * 100}%"
-           use:precise={{ value: () => norm, set: (n) => onchange(fromNorm(d, n)), step: d.curve === 'int' ? 1 / (d.max - d.min || 1) : undefined }}
-           ondblclick={() => onchange(base)} />
+    <span class="rng" title={band ? `modulated from ${format(d, fromNorm(d, band.lo))} to ${format(d, fromNorm(d, band.hi))}, now ${format(d, fromNorm(d, band.live))}` : undefined}>
+      <input type="range" aria-label={label} aria-valuetext={format(d, value)} min="0" max="1" step="0.001" value={norm} style="--p:{norm * 100}%"
+             use:precise={{ value: () => norm, set: (n) => onchange(fromNorm(d, n)), step: d.curve === 'int' ? 1 / (d.max - d.min || 1) : undefined }}
+             ondblclick={() => onchange(base)} />
+      {#if band}<span class="mband" style="left:{band.lo * 100}%; width:{Math.max(0.5, (band.hi - band.lo) * 100)}%" aria-hidden="true"></span>
+        <span class="mdot" style="left:{band.live * 100}%" aria-hidden="true"></span>{/if}
+    </span>
     {#if typing}
       <input class="val mono" type="text" value={format(d, value)} aria-label="{label}: type a value" use:focus onkeydown={typed} onblur={() => (typing = false)} />
     {:else}

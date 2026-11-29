@@ -60,7 +60,8 @@
           <td><input type="range" class="bipolar" min="-1" max="1" step="0.002" value={toPos(x.amount)}
                      style="--lo:{50 + Math.min(0, toPos(x.amount)) * 50}%; --hi:{50 + Math.max(0, toPos(x.amount)) * 50}%"
                      oninput={(e) => s.setP(P(x, 'amount'), toAmount(+e.target.value))} ondblclick={() => s.setP(P(x, 'amount'), 0)}
-                     aria-label="Amount" title="double-click: 0" /></td>
+                     aria-label="Amount" title="double-click: 0" />
+            <small class="say">{R.say(s, x)}</small></td>
           <td class="mono muted num">{R.inUnits(s, x)}</td>
           <td><button class="iconbtn" onclick={edit} disabled={!edit} aria-label="Open the source" title="Open the source (Back returns here)"><Icon name="next" size={13} /></button></td>
           <td><button class="iconbtn" onclick={() => R.clear(s, x.key)} aria-label="Remove this link" title="Remove"><Icon name="close" size={12} /></button></td>
@@ -93,3 +94,7 @@
   </table>
 {:else}<p class="hint">Nothing moves it yet.</p>{/if}
 {#if movable.length}<AddButton items={[{ label: 'A route from a global LFO', run: add, disabled: !R.free(s, 'part') }]} />{/if}
+
+<style>
+  .say { display: block; margin-top: -2px; color: var(--warn); font-size: 11px; line-height: 1.3; }
+</style>

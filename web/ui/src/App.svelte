@@ -51,6 +51,12 @@
     const [r, g, b] = [0, 2, 4].map((i) => parseInt(h[1].slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
     return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4 ? '#0e1013' : '#fff';
   });
+  // the synth reads the route sources for the page only while a route moves something (the lanes' dots)
+  $effect(() => {
+    const on = s.started && s.modulated;
+    s.synth.send({ type: 'probe', on });
+    if (!on) s.srcNow = [];
+  });
   let attached = false; // the sequence comes back from this browser's storage once audio runs
   $effect(() => { if (s.started && !attached) { attached = true; sequence.attach(); history.attach(); } });
 

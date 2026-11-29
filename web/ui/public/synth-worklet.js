@@ -84,6 +84,7 @@ class SynthProcessor extends AudioWorkletProcessor {
       case 'partParam': w.w_part_param(m.part, m.id, m.norm); break;
       case 'engine': w.w_set_engine(m.id); break;
       case 'stop': w.w_stop(); break;
+      case 'probe': this.probe = !!m.on; break; // read the route sources for the page (only while a route moves something)
       case 'patch': {
         const rc = this.withString(m.json, (p) => w.w_patch(p));
         const values = [];
@@ -172,7 +173,7 @@ class SynthProcessor extends AudioWorkletProcessor {
         if (on || this.msegOn) this.port.postMessage({ type: 'mseg', pos: e });
         this.msegOn = on;
       }
-      if (this.w.w_source && this.tick % 16 === 0) { // what each route source gives now, for the Modulation table's bars
+      if (this.w.w_source && this.probe && this.tick % 16 === 0) { // what each route source gives now, while a route moves something
         this.src ??= new Float32Array(24);
         let on = false;
         for (let i = 1; i < 24; i++) { this.src[i] = this.w.w_source(i); on ||= this.src[i] !== 0; }

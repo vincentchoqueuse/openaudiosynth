@@ -1,6 +1,6 @@
 // onoff.js — the switch of every row of the Synth table. A stage or an effect: its own enabling setting (one with
 // none, the amp or the master, is always on). A source of modulation: on while one of its routes moves something;
-// off mutes its routes, their amounts kept to come back. Wander: its amount. A macro: on while it moves something;
+// off mutes its routes, their ranges kept to come back. Wander: its amount. A macro: on while it moves something;
 // off detaches its settings, kept to come back. What is kept lasts while the sound is the same (another sound
 // forgets it). locked: a switch that cannot be turned (always on, or off with nothing to turn on).
 import { stageOn, toggleStage } from './stages.js';
@@ -14,7 +14,7 @@ const mapsOf = (s, k) => s.macroMaps.filter((m) => m.dst && m.macro === k);
 
 export function isOn(s, r) {
   if (r.kind === 'stage') return stageOn(s, r.st);
-  if (r.kind === 'mod') return r.key === 'wander' ? s.getP('wander') > 0 : routesOf(s, r).some((x) => x.amount !== 0);
+  if (r.kind === 'mod') return r.key === 'wander' ? s.getP('wander') > 0 : routesOf(s, r).some(R.active);
   if (r.kind === 'macro') return mapsOf(s, r.k).length > 0;
   return r.kind === 'kit';
 }
@@ -30,11 +30,11 @@ export function toggle(s, r) {
   if (r.kind === 'stage') return toggleStage(s, r.st);
   if (r.key === 'wander') return toggleStage(s, WANDER);
   if (r.kind === 'mod') {
-    if (isOn(s, r)) { // mute: every route of it at 0, its amounts kept
-      const xs = routesOf(s, r).filter((x) => x.amount !== 0);
-      mem[r.key] = xs.map((x) => [x.key, x.amount]);
-      for (const x of xs) s.setP(`${x.pre}${x.r}_amount`, 0);
-    } else for (const [key, a] of mem[r.key] ?? []) { const x = R.get(s, key); if (x.srcLabel === r.src) s.setP(`${x.pre}${x.r}_amount`, a); }
+    if (isOn(s, r)) { // mute: every range of it closed (to = from), its ranges kept
+      const xs = routesOf(s, r).filter(R.active);
+      mem[r.key] = xs.map((x) => [x.key, x.from, x.to]);
+      for (const x of xs) R.setRange(s, x, x.from, x.from);
+    } else for (const [key, f, t] of mem[r.key] ?? []) { const x = R.get(s, key); if (x.srcLabel === r.src) R.setRange(s, x, f, t); }
     return;
   }
   if (r.kind === 'macro') {

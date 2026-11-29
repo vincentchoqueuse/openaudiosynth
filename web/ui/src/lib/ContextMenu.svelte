@@ -1,5 +1,5 @@
 <!-- ContextMenu.svelte — the menu a right-click opens on a setting (paramMenu.js), at the pointer, in the look of
-     every menu of the page (Menu.svelte): items {label, run, disabled?}, headings {heading} and separators ('-').
+     every menu of the page (Menu.svelte): items {label, run, disabled?, color?: a dot before it}, headings {heading} and separators ('-').
      Closed by a choice, a click outside, Escape or a scroll; kept inside the window. -->
 <script>
   import { session as s } from './session.svelte.js';
@@ -32,7 +32,7 @@
     {#each m.items as it}
       {#if it === '-'}<hr />
       {:else if it.heading}<div class="heading">{it.heading}</div>
-      {:else}<button role="menuitem" disabled={it.disabled} onclick={() => choose(it)}>{it.label}</button>{/if}
+      {:else}<button role="menuitem" disabled={it.disabled} onclick={() => choose(it)}>{#if it.color}<span class="sw" style="background:{it.color}"></span>{/if}{it.label}</button>{/if}
     {/each}
   </div>
 {/if}
@@ -44,6 +44,7 @@
     background: none; font-size: 12.5px; color: var(--text); white-space: nowrap; }
   .ctx button:hover:not(:disabled), .ctx button:focus-visible { background: var(--faint); outline: none; }
   .ctx button:disabled { color: var(--muted); opacity: .6; }
+  .ctx .sw { width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; flex: none; }
   .ctx hr { border: 0; border-top: 1px solid var(--line); margin: 4px 2px; }
   .ctx .heading { padding: 7px 10px 3px; font: 10.5px var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
 </style>

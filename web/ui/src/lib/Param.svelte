@@ -6,7 +6,11 @@
      label or the slider puts that value back. The descriptor's help text is the tooltip.
      A slider is exact to set (slider.js): Shift while dragging is ten times finer, the arrows step it, and a
      double-click on the value types it (Enter sets it, Escape leaves it). A right-click opens what can be done with it
-     (paramMenu.js: back to the sound's value or the default, copy and paste, a modulator or a macro to move it). -->
+     (paramMenu.js: back to the sound's value or the default, copy and paste, a modulator or a macro to move it).
+     A setting that can move live has a "mod" button at the end of its row: it picks a modulator, and the row turns
+     from a slider into its lanes, one per modulator in its color (RangeBar: the range it moves the setting over,
+     the sound's value marked, a dot where it is now); the chip at the end of a lane swaps its ends, removes it (the
+     last one gone, the slider is back) or adds another. -->
 <script>
   import { fromNorm, toNorm, format } from './synth.js';
   import { isWave, waveIcon } from './waves.js';
@@ -17,7 +21,9 @@
   import { session } from './session.svelte.js';
   import { precise, parseValue } from './slider.js';
   import { MASKS } from './engineui.js';
-  import { paramMenu } from './paramMenu.js';
+  import { paramMenu, modMenu, laneMenu, setLane, movable } from './paramMenu.js';
+  import RangeBar from './RangeBar.svelte';
+  import * as R from './routes.js';
   // the value, the sound's value and the setter default to the session's: pass them only for something else
   let { d, label, value: given, base: givenBase, onchange: given_set } = $props();
   const value = $derived(given ?? session.values[d.id] ?? d.def);
@@ -25,8 +31,14 @@
   const onchange = (v) => (given_set ?? ((x) => session.setValue(d, x)))(v);
   const norm = $derived(toNorm(d, value));
   const changed = $derived(Math.abs(value - base) > 1e-6);
-  // moved by a route or a macro: the travel it can take (a band over the slider) and where it is now (a dot)
-  const band = $derived(given === undefined ? session.modBands[d.id] : undefined);
+  // moved by routes or macros: its lanes (routes.js), and whether a modulator can move it (the "mod" button)
+  const mod = $derived(given === undefined ? session.modLanes[d.id] : undefined);
+  const canMod = $derived(given === undefined && movable(session, d));
+  const menu = (e, title, items) => { const r = e.currentTarget.getBoundingClientRect(); session.ctxMenu = { x: r.left, y: r.bottom + 4, title, items }; };
+  const at = (n) => format(d, fromNorm(d, Math.min(1, Math.max(0, n))));
+  const ends = (l) => `${at(l.from)} → ${at(l.to)}`;
+  const bare = (t) => (/kHz$/.test(t) ? t.replace(/\s*kHz$/, 'k') : t.replace(/\s*[a-zµ%°]+$/i, '')); // "1.78 kHz" -> "1.78k", "500 ms" -> "500"
+  const short = (l) => `${bare(at(l.from))}–${bare(at(l.to))}`;
   const idx = $derived(Math.round(value - d.min));
   // a choice of waveforms: drawn buttons
   const waves = $derived(!!d.labels && /(^|_)wave$/.test(d.name) && d.labels.every(isWave));
@@ -72,18 +84,28 @@
     <div class="cell"><Seg items={d.labels.map((l, i) => ({ id: i, label: l }))} value={idx} onpick={(i) => onchange(d.min + i)} wide {label} /></div>
   {:else if d.labels}
     <Select {label} value={idx} onchange={(i) => onchange(d.min + i)} options={d.labels.map((l, i) => ({ value: i, label: l }))} />
+  {:else if mod?.lanes.length}
+    <div class="lanes">
+      {#each mod.lanes as l, i (l.type + (l.key ?? l.slot))}
+        <RangeBar from={l.from} to={l.to} color={l.color} base={mod.base} live={i === 0 ? mod.live : null} label="{label} · {R.srcName(l.src)}"
+                  text={at} onchange={(f, t) => setLane(session, l, f, t)} />
+        <span class="val lane" title="{R.srcName(l.src)}: {ends(l)}">{short(l)}</span>
+        <button class="chip" style="--c:{l.color}" title="{R.srcName(l.src)}: swap, remove, add another" aria-label="{R.srcName(l.src)} on {label}"
+                onclick={(e) => menu(e, label, laneMenu(session, d, l))}>{l.type === 'macro' ? `M ${l.src.slice(5)}` : R.srcShort(l.src)}</button>
+      {/each}
+    </div>
   {:else}
-    <span class="rng" title={band ? `modulated from ${format(d, fromNorm(d, band.lo))} to ${format(d, fromNorm(d, band.hi))}, now ${format(d, fromNorm(d, band.live))}` : undefined}>
+    <span class="rng">
       <input type="range" aria-label={label} aria-valuetext={format(d, value)} min="0" max="1" step="0.001" value={norm} style="--p:{norm * 100}%"
              use:precise={{ value: () => norm, set: (n) => onchange(fromNorm(d, n)), step: d.curve === 'int' ? 1 / (d.max - d.min || 1) : undefined }}
              ondblclick={() => onchange(base)} />
-      {#if band}<span class="mband" style="left:{band.lo * 100}%; width:{Math.max(0.5, (band.hi - band.lo) * 100)}%" aria-hidden="true"></span>
-        <span class="mdot" style="left:{band.live * 100}%" aria-hidden="true"></span>{/if}
     </span>
     {#if typing}
       <input class="val mono" type="text" value={format(d, value)} aria-label="{label}: type a value" use:focus onkeydown={typed} onblur={() => (typing = false)} />
     {:else}
       <span class="val editable" role="button" tabindex="-1" title="double-click: type a value" ondblclick={() => (typing = true)}>{format(d, value)}</span>
     {/if}
+    {#if canMod}<button class="modbtn" title="Move it with an envelope, an LFO, a macro…" aria-label="Modulate {label}"
+                        onclick={(e) => menu(e, label, modMenu(session, d))}>mod</button>{/if}
   {/if}
 </div>

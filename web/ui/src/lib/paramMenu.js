@@ -1,25 +1,23 @@
-// paramMenu.js — what a right-click offers on a setting, the same everywhere: back to the sound's value, to the
-// default, copy and paste a value (between settings: as a position of their ranges), then, for a setting that can be
-// moved live, a modulator to move it (a new route, at a quarter of its range) and a macro to move it (a target of
-// the macro, over a third of its range, placed so that the sound does not change).
+// paramMenu.js — what can be done with a setting, the same everywhere. paramMenu: its right-click menu (back to the
+// sound's value, to the default, copy and paste a value between settings as a position of their ranges, then the
+// modulators that can move it). modMenu: what the "mod" button at the end of its row offers (a modulator to move
+// it: an envelope, an LFO, a macro, a controller). laneMenu: what the chip of one of its lanes offers (swap its two
+// ends, remove it, another modulator). A route starts with a range of a quarter of the setting's travel
+// (routes.startRange); a macro over a third of it, placed so that the sound does not change.
 import { toNorm, fromNorm, format } from './synth.js';
 import { human } from './naming.js';
 import * as R from './routes.js';
 
 let clip = null; // the value copied: {norm, text}
 
-// the modulators a route can take, by their route source name
-const SOURCES = [['mlfo1', 'Global LFO 1'], ['mlfo2', 'Global LFO 2'], ['mseg1', 'Global env 1'], ['mseg2', 'Global env 2'],
-  ['mod_wheel', 'Mod wheel'], ['velocity', 'Velocity'], ['aftertouch', 'Aftertouch'], ['random', 'Random per note']];
+// the modulators that can move a setting, by their route source name
+const SOURCES = [['mseg1', 'Global env 1'], ['mseg2', 'Global env 2'], ['mlfo1', 'Global LFO 1'], ['mlfo2', 'Global LFO 2'],
+  ['mod_wheel', 'Mod wheel'], ['velocity', 'Velocity'], ['aftertouch', 'Aftertouch'], ['note', 'Key tracking'], ['random', 'Random per note']];
 
 // a route from source `src` (its name) to setting d; false when every route is in use
 function modulate(s, d, src) {
-  const k = R.addFrom(s, 'part', src);
-  if (!k) { s.say('Every route of the sound is in use (8): remove one first.'); return false; }
-  const { r } = R.parse(k);
-  s.setP(`route${r}_destination`, d.id + 1);
-  s.setP(`route${r}_amount`, 0.25);
-  s.say(`${R.srcName(src)} now moves ${human(d.name)}: set how much in its row (Moved by).`);
+  if (!R.addTo(s, d, src)) { s.say('Every route of the sound is in use (8): remove one first.'); return false; }
+  s.say(`${R.srcName(src)} now moves ${human(d.name)}: drag the two ends of its range.`);
   return true;
 }
 
@@ -37,6 +35,38 @@ function toMacro(s, d, k) {
   s.say(`${s.macroName(k)} now moves ${human(d.name)}.`);
 }
 
+// can a modulator move it? a live setting of the instrument or of the effects, not a choice
+export const movable = (s, d) => !d.labels && [...s.macroTargets.engine, ...s.macroTargets.fx].some((x) => x.id === d.id);
+
+// the modulators, as menu items: envelopes, LFOs and controllers (a route), then the macros
+export function modMenu(s, d) {
+  const srcs = R.srcLabels(s, 'part');
+  return [{ heading: 'Move it with' },
+    ...SOURCES.filter(([n]) => srcs.includes(n)).map(([n, label]) => ({ label, color: R.srcColor(n), run: () => modulate(s, d, n) })),
+    { heading: 'A macro' },
+    ...s.macroNames.map((name, k) => ({ label: name ? `Macro ${k + 1} · ${name}` : `Macro ${k + 1}`, color: R.srcColor('macro1'), run: () => toMacro(s, d, k) }))];
+}
+
+// a lane's ends set (normalized): a route's range, or a macro target's (within the setting)
+export function setLane(s, lane, from, to) {
+  if (lane.type === 'route') return R.setRange(s, R.get(s, lane.key), from, to);
+  const c = (v) => Math.min(1, Math.max(0, v));
+  s.setP(`map${lane.slot}_from`, c(from));
+  s.setP(`map${lane.slot}_to`, c(to));
+}
+export function removeLane(s, lane) {
+  if (lane.type === 'route') return R.clear(s, lane.key);
+  s.setP(`map${lane.slot}_macro`, 0);
+  s.setP(`map${lane.slot}_destination`, 0);
+}
+export function laneMenu(s, d, lane) {
+  const name = lane.type === 'macro' ? s.macroName(+lane.src.slice(5) - 1) : R.srcName(lane.src);
+  return [{ heading: name },
+    { label: 'Swap the two ends (the other way)', run: () => setLane(s, lane, lane.to, lane.from) },
+    { label: `Remove ${name} from it`, run: () => removeLane(s, lane) },
+    '-', ...modMenu(s, d).map((it) => (it.heading === 'Move it with' ? { heading: 'Add another' } : it))];
+}
+
 export function paramMenu(s, d, base) {
   const value = s.values[d.id] ?? d.def;
   const items = [
@@ -46,12 +76,5 @@ export function paramMenu(s, d, base) {
     { label: 'Copy the value', run: () => { clip = { norm: toNorm(d, value), text: format(d, value) }; } },
     { label: clip ? `Paste (${clip.text})` : 'Paste', run: () => s.setValue(d, fromNorm(d, clip.norm)), disabled: !clip },
   ];
-  const live = [...s.macroTargets.engine, ...s.macroTargets.fx].some((x) => x.id === d.id);
-  if (!live || d.labels) return items;
-  const srcs = R.srcLabels(s, 'part');
-  items.push('-', { heading: 'Modulate by' },
-    ...SOURCES.filter(([n]) => srcs.includes(n)).map(([n, label]) => ({ label, run: () => modulate(s, d, n) })),
-    { heading: 'Move with a macro' },
-    ...s.macroNames.map((name, k) => ({ label: name ? `Macro ${k + 1} · ${name}` : `Macro ${k + 1}`, run: () => toMacro(s, d, k) })));
-  return items;
+  return movable(s, d) ? [...items, '-', ...modMenu(s, d)] : items;
 }

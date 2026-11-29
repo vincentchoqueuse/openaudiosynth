@@ -59,7 +59,7 @@ export function modsByStage(s) {
   const rows = modRows();
   for (const key of R.keys('part')) {
     const x = R.get(s, key);
-    if (!x.src || !x.amount) continue;
+    if (!R.active(x)) continue;
     const d = s.paramById(x.dst - 1);
     const row = rows.find((r) => r.src === x.srcLabel);
     add(d && stageOf(s, d.name), { kind: kindOfSrc(x.srcLabel), label: R.srcName(x.srcLabel), open: () => row && s.openPanel('mod', row.key) });

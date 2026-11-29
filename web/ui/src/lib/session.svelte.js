@@ -4,6 +4,8 @@
 // Components import `session` and call its actions instead of passing a dozen props down. Values are in
 // physical units; the synth gets them normalized (synth.js).
 import { PATCH_VERSION, putRole, dumps } from './patchjson.js';
+// a range end (normalized, maybe past the ends) in its setting's units, as host/patch.c reads it back
+const unitsOf = (d, n) => (d.curve === 'exp' && d.min > 0 ? d.min * Math.pow(d.max / d.min, n) : d.min + n * (d.max - d.min));
 import { Synth, fromNorm, toNorm } from './synth.js';
 import { parseKit, filesToKit } from './kit.js';
 import { engineColor, engineRank, DEFAULT_MACROS, DEFAULT_MACRO_SENDS, BARE } from './engines.js';
@@ -11,7 +13,7 @@ import { human, unclaimed } from './naming.js';
 import { urlParams } from './urlparams.js';
 import { remembered, remember } from './prefs.js';
 import { engineStages, fxStages, stageOn } from './stages.js';
-import { keys as routeKeys, inUse as routeInUse, clear as clearRoute, bands as modBandsOf } from './routes.js';
+import { keys as routeKeys, inUse as routeInUse, clear as clearRoute, lanes as modLanesOf, get as routeGet, active as routeActive, dstParam as routeDst } from './routes.js';
 
 const FIRST_SOUND = 'wt_drifting_glass'; // what a first visit opens on
 
@@ -67,8 +69,10 @@ class Session {
   cpu = $state(0); // share of the audio time spent rendering, 0..1 (the worklet measures it)
   ctxMenu = $state(null); // the right-click menu open: {x, y, title, items} (ContextMenu.svelte)
   srcNow = $state.raw([]); // what each route source gives now, by its index in the route sources' labels (synth_probe_source)
-  // each setting a route or a macro moves: the travel it can take and where it is now (routes.js bands), for its slider
-  modBands = $derived(this.engine ? modBandsOf(this) : {});
+  // a route of the whole sound moves something: only then does the synth read its sources for the page (App.svelte)
+  modulated = $derived(!!this.engine && routeKeys('part').some((k) => routeActive(routeGet(this, k))));
+  // each setting a route or a macro moves: its lanes (one per modulator, its range) and where it is now (routes.js)
+  modLanes = $derived(this.engine ? modLanesOf(this) : {});
   msegPos = $state([-1, -1, -1]); // where the part's envelopes and the newest note's are, 0..1 (-1: idle)
   // a phone: the page leaves out what is for a desk (the Code view, MIDI CC settings)
   phone = $state(typeof matchMedia === 'function' && matchMedia('(max-width: 760px)').matches);
@@ -460,6 +464,8 @@ class Session {
     const engine = this.engine, getP = this.getP;
     const label = (d, v) => {
       if (/^route\d+_destination$/.test(d.name)) return this.#mapTarget(Math.round(v) - 1)?.role ?? 0; // by role (the engine's or an effect's)
+      const r = d.name.match(/^route(\d+)_(from|to)$/); // a range end: in the units of the route's destination
+      if (r) { const t = routeDst(this, routeGet(this, 'p' + r[1])); return t ? +unitsOf(t, v).toPrecision(6) : 0; }
       return d.labels ? d.labels[Math.round(v - d.min)] : +v.toPrecision(5);
     };
     // envelope points beyond the point count are leftovers of an earlier, longer shape: not part of the sound
@@ -468,9 +474,12 @@ class Session {
       return m && +m[2] > Math.round(getP(m[1] + '_points'));
     };
     const settings = {}; // by module (the parameters' roles), in the catalog's order
-    for (const d of [...engine.params, ...this.shared])
-      if (Math.abs((this.values[d.id] ?? d.def) - d.def) > 1e-6 && !unusedPoint(d.name) && !/^(map\d+_|macro\d+(_cc)?$)/.test(d.name))
-        putRole(settings, d.role, label(d, this.values[d.id]));
+    for (const d of [...engine.params, ...this.shared]) {
+      const end = d.name.match(/^route(\d+)_(from|to)$/); // a range: both its ends, when the route moves something
+      if (end ? !routeActive(routeGet(this, 'p' + end[1])) : (Math.abs((this.values[d.id] ?? d.def) - d.def) <= 1e-6 || unusedPoint(d.name) || /^(map\d+_|macro\d+(_cc)?$)/.test(d.name)))
+        continue;
+      putRole(settings, d.role, label(d, this.values[d.id] ?? d.def));
+    }
     // the macros as the readable "macros" section (docs/patch_format.md): name, value, targets in their units
     const macros = [];
     for (let k = 0; k < 8; k++) {

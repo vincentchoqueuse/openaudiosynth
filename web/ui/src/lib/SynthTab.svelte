@@ -9,6 +9,7 @@
      editor and what it moves, a macro's targets, the sampler's kit). The panel lies over the page, and its arrows
      step through the table's rows as they are shown. -->
 <script>
+  import { untrack } from 'svelte';
   import KitPanel from './KitPanel.svelte';
   import SoundGeneral from './SoundGeneral.svelte';
   import GraphView from './GraphView.svelte';
@@ -84,6 +85,13 @@
   });
   $effect(() => { s.panelTitle = P?.title ?? ''; });
   $effect(() => { if (s.panel && !P) s.closePanel(); }); // its item is gone (another instrument, an effect taken out)
+  // another instrument: what the panel showed belongs to the one before, it closes
+  let lastEngine = null;
+  $effect(() => {
+    const e = s.engine?.name ?? null;
+    if (lastEngine !== null && e !== lastEngine) untrack(() => s.closePanel());
+    lastEngine = e;
+  });
   const step = (d) => {
     const i = s.tableRows.findIndex((r) => r.key === s.panel?.id), r = i >= 0 ? s.tableRows[i + d] : null;
     return r ? () => s.openPanel(r.kind, r.key) : null;

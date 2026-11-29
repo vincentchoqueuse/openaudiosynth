@@ -65,11 +65,12 @@
     {:else if c.id === 'on'}
       {#if r.st}
         {#if locked(s, r) && isOn(s, r)}<span class="lock" title="always on"><Icon name="lock" size={13} /></span>
+        {:else if r.id}<Switch on={rack.isOn(r.id)} onchange={() => rack.toggle(r.id)} name="{r.title} on/off" />
         {:else}<Switch on={isOn(s, r)} disabled={locked(s, r)} onchange={() => toggle(s, r)} name="{r.title} on/off" />{/if}
       {/if}
     {:else if c.id === 'sum'}
       {#if !r.st}<span class="muted">empty: choose an effect</span>
-      {:else if isOn(s, r)}<span class="sums">{#each r.sumPs as p, i (p.d.id)}{#if i}<span class="dot" aria-hidden="true">·</span>{/if}<Scrub d={p.d} label={p.label} />{/each}</span>
+      {:else if r.id ? rack.isOn(r.id) : isOn(s, r)}<span class="sums">{#each r.sumPs as p, i (p.d.id)}{#if i}<span class="dot" aria-hidden="true">·</span>{/if}<Scrub d={p.d} label={p.label} />{/each}</span>
       {:else}<span class="off">off</span>{/if}
     {:else if c.id === 'order' && r.id}
       <span class="order">

@@ -7,11 +7,12 @@ import { fxStages, stageOn, toggleStage } from './stages.js';
 
 class Rack {
   loaded = $state({});
+  off = $state({}); // effects switched off with their switch (their mix kept to come back); a mix at 0 alone is not off
   emptied = $state({});
   #gen = -1;
   // called from an effect of the table: another sound forgets, then what is on or moved by a macro comes in
   sync() {
-    if (this.#gen !== s.patchGen) { this.#gen = s.patchGen; this.loaded = {}; this.emptied = {}; }
+    if (this.#gen !== s.patchGen) { this.#gen = s.patchGen; this.loaded = {}; this.emptied = {}; this.off = {}; }
     for (const r of fxStages(s)) {
       if (!s.rack.includes(r.key) || this.loaded[r.key]) continue;
       if (stageOn(s, r.st)) { this.loaded[r.key] = true; delete this.emptied[r.key]; }
@@ -19,6 +20,14 @@ class Rack {
     }
   }
   has = (id) => !!this.loaded[id];
+  // an effect of the chain is on unless switched off (its dry / wet may be at 0 % and it is still on); its switch
+  // takes the mix to 0 and back
+  isOn = (id) => !!this.loaded[id] && !this.off[id];
+  toggle(id) {
+    const st = fxStages(s).find((r) => r.key === id)?.st;
+    if (this.isOn(id)) { this.off = { ...this.off, [id]: true }; if (st && stageOn(s, st)) toggleStage(s, st); }
+    else { const o = { ...this.off }; delete o[id]; this.off = o; if (st && !stageOn(s, st)) toggleStage(s, st); }
+  }
   used = () => s.rack.filter((id) => this.loaded[id]);
   free = () => s.rack.filter((id) => !this.loaded[id]);
   add(id) {

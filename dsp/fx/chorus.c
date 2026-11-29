@@ -54,7 +54,7 @@ DSP_FAST_CODE void chorus_process(chorus_t *c, const float *inL, const float *in
     const float m0 = c->mix_prev, dm = (c->mix - c->mix_prev) / (float)n;
     c->mix_prev = c->mix;
     if (c->mode == CHORUS_OFF && m0 <= 0.0f) {
-        for (int i = 0; i < n; i++) {
+        for (int i = 0; inL != outL && i < n; i++) { /* in place (the rack): nothing to do at all */
             outL[i] = inL[i];
             outR[i] = inR[i];
         }

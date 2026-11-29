@@ -289,6 +289,21 @@ int main(int argc, char **argv)
         pl->process(pl, &pr);
         EXPECT(params->get_value(pl, cutoff, &v) && fabs(v - 300.0) < 1e-3, "the later state wins (%g)", v);
     }
+    { /* a route's range comes back with both its ends, one of them at its default (20 Hz: 0 of the cutoff's range) */
+        static const char r_state[] = "{\"version\": 2, \"engine\": \"va\", \"name\": \"r\", \"route1\": {\"source\": "
+                                      "\"mlfo1\", \"destination\": \"filter.cutoff\", \"from\": 20, \"to\": 2000}}";
+        mem_t mr = {(char *)r_state, sizeof r_state - 1, 0};
+        clap_istream_t isr = {&mr, mem_read};
+        EXPECT(state->load(pl, &isr), "a state with a route");
+        mem_t mo = {0};
+        clap_ostream_t osr = {&mo, mem_write};
+        EXPECT(state->save(pl, &osr) && mo.buf && strstr(mo.buf, "\"from\": 20") && strstr(mo.buf, "\"to\": 2000"),
+               "a route's range saved without one of its ends: %s", mo.buf ? mo.buf : "(none)");
+        mo.pos = 0;
+        clap_istream_t iso = {&mo, mem_read};
+        EXPECT(state->load(pl, &iso), "a saved route does not load back");
+        free(mo.buf);
+    }
     free(m.buf);
 
     pl->stop_processing(pl);

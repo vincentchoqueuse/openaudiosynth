@@ -74,6 +74,11 @@ typedef struct {
  * n = 0. */
 void patch_write_settings(void (*put)(void *ctx, const char *text), void *ctx, patch_setting_t *s, int n, int indent);
 
+/* After patch_set_params on a patch already read (a song track's "params"): the routes' ranges it gave ("from" and
+ * "to" in their destination's units, an older "amount") turned into their values. patch_load and patch_parse do it
+ * themselves. */
+int patch_resolve_routes(patch_t *p, char *err, size_t errlen);
+
 /* A route's destination (its value: a synth parameter id + 1) as a descriptor, the engine's or the master's and the
  * effects', or NULL; and a range end between its normalized value and its units, without clamping (a range may
  * reach past the ends of its setting: the part beyond is cut where it plays). */

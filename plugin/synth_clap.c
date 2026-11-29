@@ -37,6 +37,7 @@
 #include "catalog.h"
 #include "engines/engine.h"
 #include "global_params.h"
+#include "mod/partmod.h"
 #include "kitfile.h"
 #include "mod/partmod.h"
 #include "patch.h"
@@ -46,7 +47,7 @@
 #define KIT_ID 99998u
 #define MAX_KITS 64
 #define SHARED_BASE 100000u
-#define MAX_SHARED 512
+#define MAX_SHARED 768 /* every shared parameter (global, part, modulation): checked below */
 
 typedef struct {
     int engine;
@@ -91,6 +92,8 @@ static const values_t *main_view(const plug_t *p)
 
 /* ---------------- parameter table ---------------- */
 
+_Static_assert(SYNTH_GLOBAL_COUNT + SYNTH_PART_COUNT + PM_COUNT <= MAX_SHARED,
+               "MAX_SHARED too small: the plugin would drop the last shared parameters (raise it)");
 static int shared_count(void) { return catalog_shared_count() < MAX_SHARED ? catalog_shared_count() : MAX_SHARED; }
 
 static int exposed_shared(const param_desc_t *d, int sid)
@@ -649,6 +652,24 @@ static void value_text(char out[64], const engine_ops_t *en, const param_desc_t 
 
 static void put_text(void *ctx, const char *text) { add(ctx, "%s", text); }
 
+/* route r's setting `field` ("source", "destination", "from", "to") among the shared values, or -1 */
+static float route_value(const float *shared, int r, const char *field)
+{
+    char name[32];
+    snprintf(name, sizeof name, "route%d_%s", r, field);
+    for (int j = 0; j < shared_count(); j++) {
+        int sj;
+        if (!strcmp(catalog_shared(j, &sj)->name, name))
+            return shared[j];
+    }
+    return -1.0f;
+}
+/* the descriptor of route r's destination, or NULL */
+static const param_desc_t *route_dest_of(const engine_ops_t *en, const float *shared, int r)
+{
+    return patch_route_dest(en, (int)(route_value(shared, r, "destination") + 0.5f));
+}
+
 static bool state_save(const clap_plugin_t *pl, const clap_ostream_t *stream)
 {
     /* a snapshot: the audio thread may change values (automation) while this runs; the patch format holds one
@@ -675,23 +696,16 @@ static bool state_save(const clap_plugin_t *pl, const clap_ostream_t *stream)
     for (int k = 0; set && k < shared_count() && n < PATCH_MAX_PARAMS; k++) {
         int sid;
         const param_desc_t *d = catalog_shared(k, &sid);
-        if (v->shared[k] == d->def)
-            continue;
-        set[n].role = d->role;
         int r = 0;
         char tail[8] = "";
         if (sscanf(d->name, "route%d_%7s", &r, tail) == 2 && (!strcmp(tail, "from") || !strcmp(tail, "to"))) {
-            /* a route's range end: in its destination's units, as the patches write it */
-            char dn[32];
-            snprintf(dn, sizeof dn, "route%d_destination", r);
-            const param_desc_t *g = NULL;
-            for (int j = 0; j < shared_count() && !g; j++) {
-                int sj;
-                if (!strcmp(catalog_shared(j, &sj)->name, dn))
-                    g = patch_route_dest(en, (int)(v->shared[j] + 0.5f));
-            }
-            if (!g)
-                continue; /* no destination: the range means nothing */
+            /* a route's range end: both ends of a route that moves something (either may be at its default, 0), in
+             * its destination's units, as the patches write it */
+            const param_desc_t *g = route_dest_of(en, v->shared, r);
+            if (!g || route_value(v->shared, r, "from") == route_value(v->shared, r, "to") ||
+                route_value(v->shared, r, "source") < 0.5f)
+                continue; /* no destination, no source or an empty range: it moves nothing */
+            set[n].role = d->role;
             snprintf(set[n].value, sizeof set[n].value, "%.9g", (double)patch_route_units(g, v->shared[k]));
             for (char *c = set[n].value; *c; c++)
                 if (*c == ',')
@@ -699,6 +713,9 @@ static bool state_save(const clap_plugin_t *pl, const clap_ostream_t *stream)
             n++;
             continue;
         }
+        if (v->shared[k] == d->def)
+            continue;
+        set[n].role = d->role;
         value_text(set[n++].value, en, d, v->shared[k]);
     }
     if (set && n) {

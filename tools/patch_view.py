@@ -213,8 +213,10 @@ def matrix(rows):
         via = f", scaled by {s['via']}" if s.get("via", "none") != "none" else ""
         if "amount" in s and s["amount"]:  # an engine's own matrix slot
             out.append(f"{s['source']} -> {s['destination']}  x {s['amount']:+.2f}{via}")
-        elif s.get("from", 0) != s.get("to", 0):  # a route: a range of its destination (normalized)
-            out.append(f"{s['source']} -> {s['destination']}  {s['from']:.2f} .. {s['to']:.2f}{via}")
+        elif s.get("from", 0) != s.get("to", 0):  # a route: a range of its destination, in the destination's units
+            dst = next((d for _, d, _, _ in rows if d.get("role") == s["destination"]), {})
+            unit = f" {dst['unit']}" if dst.get("unit") else ""
+            out.append(f"{s['source']} -> {s['destination']}  {s['from']:g} .. {s['to']:g}{unit}{via}")
     return out
 
 

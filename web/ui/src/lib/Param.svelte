@@ -10,7 +10,8 @@
      A setting that can move live has a "mod" button at the end of its row: it picks a modulator, and the row turns
      from a slider into its lanes, one per modulator in its color (RangeBar: the range it moves the setting over,
      the sound's value marked, a dot where it is now); the chip at the end of a lane swaps its ends, removes it (the
-     last one gone, the slider is back) or adds another. -->
+     last one gone, the slider is back) or adds another; a double-click on a lane's values types the setting's own
+     value (the mark: what several modulators add their moves to). -->
 <script>
   import { fromNorm, toNorm, format } from './synth.js';
   import { isWave, waveIcon } from './waves.js';
@@ -89,7 +90,12 @@
       {#each mod.lanes as l, i (l.type + (l.key ?? l.slot))}
         <RangeBar from={l.from} to={l.to} color={l.color} base={mod.base} live={i === 0 ? mod.live : null} label="{label} · {R.srcName(l.src)}"
                   text={at} onchange={(f, t) => setLane(session, l, f, t)} />
-        <span class="val lane" title="{R.srcName(l.src)}: {ends(l)}">{short(l)}</span>
+        {#if typing && i === 0}
+          <input class="val mono" type="text" value={format(d, value)} aria-label="{label}: type its own value" use:focus onkeydown={typed} onblur={() => (typing = false)} />
+        {:else}
+          <span class="val lane editable" role="button" tabindex="-1" title="{R.srcName(l.src)}: {ends(l)} · the setting's own value {format(d, value)} (the mark) · double-click: type it"
+                ondblclick={() => (typing = true)}>{short(l)}</span>
+        {/if}
         <button class="chip" style="--c:{l.color}" title="{R.srcName(l.src)}: swap, remove, add another" aria-label="{R.srcName(l.src)} on {label}"
                 onclick={(e) => menu(e, label, laneMenu(session, d, l))}>{l.type === 'macro' ? `M ${l.src.slice(5)}` : R.srcShort(l.src)}</button>
       {/each}

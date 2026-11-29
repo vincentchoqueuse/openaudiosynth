@@ -112,6 +112,15 @@ static int put_mod(patch_t *p, int index, float v, char *err, size_t errlen)
  * range; an older patch's "amount" (a move of amount x the source from the destination's value) as the range that
  * plays the same: from the value to value + amount for a source 0..1, value - amount to value + amount for a
  * bipolar one. */
+static int resolve_routes(patch_t *p, char *err, size_t errlen);
+int patch_resolve_routes(patch_t *p, char *err, size_t errlen)
+{
+    const int rc = resolve_routes(p, err, errlen);
+    memset(p->route_has, 0, sizeof p->route_has); /* resolved: a later set of settings starts its own */
+    memset(p->legacy_has, 0, sizeof p->legacy_has);
+    return rc;
+}
+
 static int resolve_routes(patch_t *p, char *err, size_t errlen)
 {
     for (int r = 0; r < 8; r++) {
@@ -540,7 +549,7 @@ static int patch_read(const json_t *root, patch_t *p, char *err, size_t errlen, 
     char path[128] = "";
     if (set_tree(p, root, path, sizeof path, 1, err, errlen, warn, warnlen) != 0)
         goto out;
-    if (resolve_routes(p, err, errlen) != 0)
+    if (patch_resolve_routes(p, err, errlen) != 0)
         goto out;
     if (patch_set_macros(p, json_get(root, "macros"), err, errlen) != 0)
         goto out;

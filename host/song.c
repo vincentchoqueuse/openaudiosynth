@@ -164,7 +164,8 @@ int song_track(const json_t *t, int ti, const song_info_t *info, patch_t *p, cha
     char perr[1024], pwarn[512];
     const int loaded = pp->type == JSON_OBJ ? patch_from_object(pp, p, perr, sizeof perr, pwarn, sizeof pwarn)
                                             : patch_load(pp->str, p, perr, sizeof perr, pwarn, sizeof pwarn);
-    if (loaded != 0 || patch_set_params(p, json_get(t, "params"), perr, sizeof perr, pwarn, sizeof pwarn) != 0) {
+    if (loaded != 0 || patch_set_params(p, json_get(t, "params"), perr, sizeof perr, pwarn, sizeof pwarn) != 0 ||
+        patch_resolve_routes(p, perr, sizeof perr) != 0) {
         snprintf(err, errlen, "track %d (%s): %s", ti, pp->type == JSON_STR ? pp->str : "inline patch", perr);
         free(grid);
         return -1;

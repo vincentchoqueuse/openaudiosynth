@@ -18,7 +18,7 @@
   import { human } from './naming.js';
   import * as R from './routes.js';
   import * as M from './matrix.js';
-  import { MOD_ICON } from './graphmods.js';
+  import { MOD_ICON, stageOf } from './graphmods.js';
   import Menu from './Menu.svelte';
   import Param from './Param.svelte';
   import { precise } from './slider.js';
@@ -43,6 +43,7 @@
   const CLASS = { source: 'source', voice: 'event', filter: 'transform', amp: 'transform', mod: 'modulation' };
 
   const fx = $derived(fxStages(s));
+  const allStages = $derived([...(s.engine?.stages ?? []), ...(s.fxStages ?? [])]);
   const inRack = (id) => s.rack.includes(id);
   $effect(() => rack.sync());
   // Init: a new sound on the same instrument; Randomize: every setting of the instrument somewhere else
@@ -87,10 +88,19 @@
                  cat: m.ctl ? 'Controller' : 'Sound' });
     }
     s.macroNames.forEach((name, k) => {
-      const targets = s.macroMaps.filter((r) => r.macro === k && r.dst).map((r) => human(r.dst.name));
+      const maps = s.macroMaps.filter((r) => r.macro === k && r.dst), targets = maps.map((r) => human(r.dst.name));
+      // the modules it moves, each once: a button that opens it (its settings moved in its tooltip)
+      const goes = [];
+      for (const m of maps) {
+        const own = allStages.find((x) => x.kind !== 'voice' && x.params.split(' ').some((t) => (t.endsWith('_') ? m.dst.name.startsWith(t) : m.dst.name === t)));
+        const id = own?.id ?? stageOf(s, m.dst.name), st = own ?? allStages.find((x) => x.id === id);
+        if (!st) continue;
+        const g = goes.find((x) => x.id === id) ?? (goes.push({ id, label: st.label, icon: st.kind === 'mod' ? MOD_ICON[/env/i.test(st.label) ? 'env' : 'lfo'] : TYPE_ICON[CLASS[st.kind] ?? 'transform'] ?? 'transform', what: [] }), goes[goes.length - 1]);
+        g.what.push(human(m.dst.name));
+      }
       out.push({ key: 'm' + k, k, kind: 'macro', title: s.macroName(k), tag: 'macro', type: 'control', cat: 'Macro', sum: `${Math.round(s.getP(`macro${k + 1}`) * 100)} %`,
                  sumPs: s.byName[`macro${k + 1}`] ? [{ d: s.byName[`macro${k + 1}`], label: '' }] : null,
-                 moves: targets.join(', '), dim: !name && !targets.length });
+                 moves: targets.join(', '), goes, dim: !name && !targets.length });
     });
     return out;
   });
@@ -184,11 +194,18 @@
     {:else if c.id === 'sum'}
       {#if r.sumPs?.length && (isOn(s, r) || r.kind === 'macro')}<span class="sums">{#each r.sumPs as p, i (p.d.id)}{#if i}<span class="dot" aria-hidden="true">·</span>{/if}<Scrub d={p.d} label={p.label} />{/each}</span>
       {:else}<span class:off={!isOn(s, r)}>{isOn(s, r) || r.kind !== 'stage' ? r.sum : 'off'}</span>{/if}
+    {:else if c.id === 'moves' && r.goes?.length}<span class="goes">{#each r.goes as g (g.id)}<button class="go" onclick={() => s.openPanel('stage', g.id)}
+        title="Open {g.label}: {g.what.join(', ')}" aria-label="Open {g.label} ({g.what.join(', ')})"><Icon name={g.icon} size={12} />{g.label}{#if g.what.length > 1}<span class="n">{g.what.length}</span>{/if}</button>{/each}</span>
     {:else}{r.moves}{/if}
   {/snippet}
 </DataTable>
 
 <style>
+  .goes { display: flex; flex-wrap: wrap; gap: 4px; }
+  .go { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border: 1px solid var(--line); border-radius: 10px;
+    color: var(--muted); font-size: 11px; white-space: nowrap; }
+  .go:hover, .go:focus-visible { color: var(--text); border-color: var(--muted); outline: none; }
+  .go .n { font-size: 10px; opacity: .7; }
   .mslider { display: flex; align-items: center; gap: 10px; }
   .mslider input { flex: 1; min-width: 80px; max-width: 260px; }
   .mslider .mono { width: 3.5em; text-align: right; font-size: 12px; }

@@ -79,8 +79,20 @@
     const i = s.tableRows.findIndex((r) => r.key === s.panel?.id), r = i >= 0 ? s.tableRows[i + d] : null;
     return r ? () => s.openPanel(r.kind, r.key) : null;
   };
-  const TABS = [{ id: 'audio', label: 'Instrument' }, { id: 'fx', label: 'Effects' }, { id: 'mod', label: 'Modulation' }, { id: 'macro', label: 'Macros' },
-                { id: 'graph', label: 'Graph' }, { id: 'code', label: 'Code' }, { id: 'general', label: 'Info' }];
+  // each tab with its icon, and for the first four how many of their modules are on
+  const count = $derived.by(() => {
+    const eng = engineStages(s), on = (r) => isOn(s, { ...r, kind: 'stage' });
+    return {
+      audio: eng.filter((r) => r.st?.kind !== 'mod' && on(r)).length,
+      fx: fxStages(s).filter((r) => s.rack.includes(r.key) && on(r)).length,
+      mod: eng.filter((r) => r.st?.kind === 'mod' && on(r)).length
+        + modRows().filter((m) => m.key !== 'wander' && isOn(s, { ...m, kind: 'mod' })).length,
+      macro: s.macroNames.filter((_, k) => isOn(s, { kind: 'macro', k })).length,
+    };
+  });
+  const TABS = $derived([{ id: 'audio', label: 'Instrument', icon: 'engine', count: count.audio }, { id: 'fx', label: 'Effects', icon: 'effects', count: count.fx },
+                         { id: 'mod', label: 'Modulation', icon: 'modulation', count: count.mod }, { id: 'macro', label: 'Macros', icon: 'macros', count: count.macro },
+                         { id: 'graph', label: 'Graph', icon: 'link' }, { id: 'code', label: 'Code', icon: 'code' }, { id: 'general', label: 'Info', icon: 'summary' }]);
 </script>
 
 <Tabs items={TABS} value={s.synthTab} onpick={(id) => (s.synthTab = id)} label="Sound" />

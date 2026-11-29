@@ -5,6 +5,7 @@
  * synth_global_param and synth_part_param_info. */
 #include "global_params.h"
 #include "fx/rack.h"
+#include "mod/notefx.h"
 #include "mod/partmod.h"
 #include "mod/tempo.h"
 
@@ -24,6 +25,17 @@ const engine_stage_t synth_fx_stages[] = {
     {"master", "Master", "fx", "master", "limiter", NULL, NULL, 0.0f, 0.0f}, /* after the rack: the output level */
 };
 const int synth_fx_stage_count = (int)(sizeof synth_fx_stages / sizeof synth_fx_stages[0]);
+
+/* the way of a note, before the engine: the part's input (channel, keys, transposition), then the note effects in
+ * their order (dsp/mod/notefx.h) */
+const engine_stage_t synth_event_stages[] = {
+    {"input", "Input", "event", "part_channel part_key_lo part_key_hi part_transpose part_mpe part_mpe_bend", "", NULL, NULL, 0.0f, 0.0f},
+    {"chord", "Chord", "event", "chord", "input", NULL, "chord", 0.0f, 4.0f},
+    {"scale", "Scale", "event", "scale scale_root", "chord", NULL, "scale", 0.0f, 2.0f},
+    {"arp", "Arpeggiator", "event", "arp arp_", "scale", NULL, "arp", 0.0f, 1.0f},
+    {"random", "Random", "event", "random random_", "arp", NULL, "random", 0.0f, 1.0f},
+};
+const int synth_event_stage_count = (int)(sizeof synth_event_stages / sizeof synth_event_stages[0]);
 
 static const param_desc_t master_desc =
     PARAM(SYNTH_PARAM_MASTER_DB, "master", "master.level", -60.0f, 6.0f, 0.0f, PARAM_DB, "dB", 0, NULL,
@@ -134,6 +146,34 @@ static const param_desc_t part_desc[SYNTH_PART_COUNT] = {
           "stays global. Pressure and slide are per-voice modulation sources"),
     PARAM(SYNTH_PART_MPE_BEND, "part_mpe_bend", "part.mpe_bend", 0.0f, 96.0f, 48.0f, PARAM_INT, "st", 0, NULL,
           "per-note pitch-bend range of an MPE controller"),
+    PARAM(SYNTH_PART_CHORD, "chord", "event.chord.type", 0.0f, (float)(NOTEFX_CHORD_COUNT - 1), 0.0f, PARAM_INT, "", 0,
+          notefx_chord_labels,
+          "notes added to each key: octave, fifth, power (fifth and octave), a chord (major, minor, sus, sevenths), or "
+          "triad / seventh: the chord of the scale on that note"),
+    PARAM(SYNTH_PART_SCALE, "scale", "event.scale.type", 0.0f, (float)(NOTEFX_SCALE_COUNT - 1), 0.0f, PARAM_INT, "", 0,
+          notefx_scale_labels, "every note brought to the nearest note of this scale (off: as played)"),
+    PARAM(SYNTH_PART_SCALE_ROOT, "scale_root", "event.scale.root", 0.0f, 11.0f, 0.0f, PARAM_INT, "", 0, root_labels,
+          "the tonic of the scale"),
+    PARAM(SYNTH_PART_ARP, "arp", "event.arp.mode", 0.0f, (float)(NOTEFX_ARP_COUNT - 1), 0.0f, PARAM_INT, "", 0,
+          notefx_arp_labels,
+          "arpeggiator: the notes held played one at a time, low to high (up), high to low (down), both (updown), in the "
+          "order played, or at random"),
+    PARAM(SYNTH_PART_ARP_RATE, "arp_rate", "event.arp.rate", 0.0f, (float)(NOTEFX_RATE_COUNT - 1), 3.0f, PARAM_INT, "", 0,
+          notefx_rate_labels, "one step of the arpeggiator, on the tempo (t: triplets)"),
+    PARAM(SYNTH_PART_ARP_OCTAVES, "arp_octaves", "event.arp.octaves", 1.0f, 4.0f, 1.0f, PARAM_INT, "", 0, NULL,
+          "octaves the arpeggio climbs over"),
+    PARAM(SYNTH_PART_ARP_GATE, "arp_gate", "event.arp.gate", 0.05f, 1.0f, 0.5f, PARAM_LIN, "", 0, NULL,
+          "how long each note lasts, in steps: short = staccato, 1 = each into the next"),
+    PARAM(SYNTH_PART_ARP_HOLD, "arp_hold", "event.arp.hold", 0.0f, 1.0f, 0.0f, PARAM_INT, "", 0, param_onoff_labels,
+          "hold: the arpeggio goes on after the keys are released, until the next ones"),
+    PARAM(SYNTH_PART_RANDOM, "random", "event.random.mode", 0.0f, 1.0f, 0.0f, PARAM_INT, "", 0, param_onoff_labels,
+          "a little chance on each note: its velocity, whether it plays, and its pitch (one step of the scale)"),
+    PARAM(SYNTH_PART_RANDOM_VELOCITY, "random_velocity", "event.random.velocity", 0.0f, 1.0f, 0.3f, PARAM_LIN, "", 0, NULL,
+          "how much the velocity varies (1: up to 60 % either way)"),
+    PARAM(SYNTH_PART_RANDOM_SKIP, "random_skip", "event.random.skip", 0.0f, 1.0f, 0.0f, PARAM_LIN, "", 0, NULL,
+          "the chance a note is left out (an arpeggio with holes)"),
+    PARAM(SYNTH_PART_RANDOM_PITCH, "random_pitch", "event.random.pitch", 0.0f, 1.0f, 0.0f, PARAM_LIN, "", 0, NULL,
+          "the chance a note moves one step of the scale up or down"),
 };
 
 const param_desc_t *synth_part_param_info(int index)

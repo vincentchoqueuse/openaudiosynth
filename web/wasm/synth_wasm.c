@@ -264,6 +264,8 @@ EMSCRIPTEN_KEEPALIVE const char *w_catalog(void)
     }
     put(&b, "],\"fx\":");
     put_stages(&b, synth_fx_stages, synth_fx_stage_count);
+    put(&b, ",\"event\":");
+    put_stages(&b, synth_event_stages, synth_event_stage_count);
     put(&b, "}");
     return b.buf;
 }

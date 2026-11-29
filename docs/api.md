@@ -286,6 +286,19 @@ modulation matrix evaluated at control rate (CLAUDE.md, "Modulation"): slots {sr
 - types: `mod_slot_t`
 - `void modmatrix_eval(const mod_slot_t *slots, int n_slots, const float *src, int n_src, float *dst, int n_dst)` — src: values of the n_src sources (src[0] ignored); dst: n_dst outputs, overwritten (dst[0] unused).
 
+## `dsp/mod/notefx.h`
+the note effects of a part, between the keys and the engine, in a fixed order: chord (up to three notes added to each, fixed intervals or the chords of the scale), scale (each note brought to the nearest note of a scale), arpeggiator (the notes held played one at a time on the tempo's grid: up, down, up-down, as played or random, over 1 to 4 octaves, with a gate and a hold) and random (velocity, a chance to skip, a chance to move a note one step of the scale). What it plays goes out through a callback, each output note counted so that two keys giving the same note end it only when both are released. No allocation; random draws from its own seed, so the same input gives the same output. References: the usual arpeggiator and scale-quantiser of hardware synths (behaviour, not code).
+- types: `notefx_cfg_t`, `notefx_t`
+- data: `const char *const notefx_chord_labels[NOTEFX_CHORD_COUNT + 1]`, `const char *const notefx_scale_labels[NOTEFX_SCALE_COUNT + 1]`, `const char *const notefx_arp_labels[NOTEFX_ARP_COUNT + 1]`, `const char *const notefx_rate_labels[NOTEFX_RATE_COUNT + 1]`
+- `void notefx_init(notefx_t *f, float sample_rate, uint32_t seed)`
+- `void notefx_reset(notefx_t *f)` — every note forgotten (nothing emitted: the caller silences the engine)
+- `void notefx_set(notefx_t *f, const notefx_cfg_t *c, notefx_emit_fn emit, void *ctx)` — new settings; the arpeggiator switched off ends its note
+- `int notefx_active(const notefx_cfg_t *c)` — is there anything to do (some effect on)? off: notes go straight through
+- `void notefx_note_on(notefx_t *f, int key, float velocity, int offset, notefx_emit_fn emit, void *ctx)`
+- `void notefx_note_off(notefx_t *f, int key, notefx_emit_fn emit, void *ctx)`
+- `void notefx_all_off(notefx_t *f, notefx_emit_fn emit, void *ctx)` — every key released and every output note ended
+- `void notefx_block(notefx_t *f, float bpm, int n, notefx_emit_fn emit, void *ctx)` — the arpeggiator's clock: n samples at bpm (once per block, after the block's notes)
+
 ## `dsp/mod/params.h`
 parameter descriptors: the single source of truth for UIs, MIDI learn, presets, the generated catalog and AI agents. Each descriptor carries its range, default, unit, curve, the names of enumerated values and a one-line description of its effect on the sound. The only place where 0..1 normalization exists; the DSP itself works in physical units.
 - types: `param_curve_t`, `param_desc_t`
@@ -576,7 +589,7 @@ wavetable synthesizer in the spirit of modern wavetable instruments: two wavetab
 descriptors of the global parameters (SYNTH_PARAM_GLOBAL and above): master level, effect bus, tempo, tuning, output filter, master saturation and limiter, a part's strip (the tables are in global_params.c). The audio path decodes its parameters through them.
 - types: `synth_cc_doc_t`
 - constants: `SYNTH_MOD_COUNT`
-- data: `const synth_cc_doc_t synth_midi_cc[]`, `const int synth_midi_cc_count`, `const engine_stage_t synth_fx_stages[]`, `const int synth_fx_stage_count`, `const int synth_mod_count`
+- data: `const synth_cc_doc_t synth_midi_cc[]`, `const int synth_midi_cc_count`, `const engine_stage_t synth_fx_stages[]`, `const engine_stage_t synth_event_stages[]`, `const int synth_event_stage_count`, `const int synth_fx_stage_count`, `const int synth_mod_count`
 - `const param_desc_t *synth_global_param(int index)` — Descriptor of global parameter SYNTH_PARAM_GLOBAL + index, or NULL.
 - `const param_desc_t *synth_part_param_info(int index)` — Descriptor of part parameter SYNTH_PART_PARAM + index, or NULL.
 - `const param_desc_t *synth_mod_param_info(int index)`

@@ -122,6 +122,18 @@ Other MIDI: pitch bend (engine `bend_range`), CC 1 `mod_wheel`, CC 64 `sustain`,
 | `part_fx_send` | 0 .. 1 | 1 | yes | `part.fx_send` | share of the part going through the effect bus (chorus, delay, reverb); the rest bypasses it |
 | `part_mpe` | off, on | off |  | `part.mpe` | MPE: each note on its own channel (2..16) with its own pitch bend, pressure and slide (CC 74); channel 1 stays global. Pressure and slide are per-voice modulation sources |
 | `part_mpe_bend` | 0 .. 96 st | 48 |  | `part.mpe_bend` | per-note pitch-bend range of an MPE controller |
+| `chord` | off, octave, fifth, power, major, minor, sus2, sus4, maj7, min7, dom7, triad, seventh | off |  | `event.chord.type` | notes added to each key: octave, fifth, power (fifth and octave), a chord (major, minor, sus, sevenths), or triad / seventh: the chord of the scale on that note |
+| `scale` | off, major, minor, dorian, phrygian, lydian, mixolydian, harmonic_minor, pentatonic_major, pentatonic_minor, blues | off |  | `event.scale.type` | every note brought to the nearest note of this scale (off: as played) |
+| `scale_root` | C, C#, D, D#, E, F, F#, G, G#, A, A#, B | C |  | `event.scale.root` | the tonic of the scale |
+| `arp` | off, up, down, updown, played, random | off |  | `event.arp.mode` | arpeggiator: the notes held played one at a time, low to high (up), high to low (down), both (updown), in the order played, or at random |
+| `arp_rate` | 1/4, 1/8, 1/8t, 1/16, 1/16t, 1/32 | 1/16 |  | `event.arp.rate` | one step of the arpeggiator, on the tempo (t: triplets) |
+| `arp_octaves` | 1 .. 4 | 1 |  | `event.arp.octaves` | octaves the arpeggio climbs over |
+| `arp_gate` | 0.05 .. 1 | 0.5 |  | `event.arp.gate` | how long each note lasts, in steps: short = staccato, 1 = each into the next |
+| `arp_hold` | off, on | off |  | `event.arp.hold` | hold: the arpeggio goes on after the keys are released, until the next ones |
+| `random` | off, on | off |  | `event.random.mode` | a little chance on each note: its velocity, whether it plays, and its pitch (one step of the scale) |
+| `random_velocity` | 0 .. 1 | 0.3 |  | `event.random.velocity` | how much the velocity varies (1: up to 60 % either way) |
+| `random_skip` | 0 .. 1 | 0 |  | `event.random.skip` | the chance a note is left out (an arpeggio with holes) |
+| `random_pitch` | 0 .. 1 | 0 |  | `event.random.pitch` | the chance a note moves one step of the scale up or down |
 
 ## Modulation (every engine, per part)
 

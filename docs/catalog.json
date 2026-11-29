@@ -109,7 +109,19 @@
         "part_transpose": {"type": "int", "range": [-48, 48], "default": 0, "unit": "st", "realtime": false, "role": "part.transpose", "help": "transposition of the notes the part receives"},
         "part_fx_send": {"type": "float", "range": [0, 1], "default": 1, "realtime": true, "role": "part.fx_send", "help": "share of the part going through the effect bus (chorus, delay, reverb); the rest bypasses it"},
         "part_mpe": {"type": "enum", "choices": ["off", "on"], "default": "off", "realtime": false, "role": "part.mpe", "help": "MPE: each note on its own channel (2..16) with its own pitch bend, pressure and slide (CC 74); channel 1 stays global. Pressure and slide are per-voice modulation sources"},
-        "part_mpe_bend": {"type": "int", "range": [0, 96], "default": 48, "unit": "st", "realtime": false, "role": "part.mpe_bend", "help": "per-note pitch-bend range of an MPE controller"}
+        "part_mpe_bend": {"type": "int", "range": [0, 96], "default": 48, "unit": "st", "realtime": false, "role": "part.mpe_bend", "help": "per-note pitch-bend range of an MPE controller"},
+        "chord": {"type": "enum", "choices": ["off", "octave", "fifth", "power", "major", "minor", "sus2", "sus4", "maj7", "min7", "dom7", "triad", "seventh"], "default": "off", "realtime": false, "role": "event.chord.type", "help": "notes added to each key: octave, fifth, power (fifth and octave), a chord (major, minor, sus, sevenths), or triad / seventh: the chord of the scale on that note"},
+        "scale": {"type": "enum", "choices": ["off", "major", "minor", "dorian", "phrygian", "lydian", "mixolydian", "harmonic_minor", "pentatonic_major", "pentatonic_minor", "blues"], "default": "off", "realtime": false, "role": "event.scale.type", "help": "every note brought to the nearest note of this scale (off: as played)"},
+        "scale_root": {"type": "enum", "choices": ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"], "default": "C", "realtime": false, "role": "event.scale.root", "help": "the tonic of the scale"},
+        "arp": {"type": "enum", "choices": ["off", "up", "down", "updown", "played", "random"], "default": "off", "realtime": false, "role": "event.arp.mode", "help": "arpeggiator: the notes held played one at a time, low to high (up), high to low (down), both (updown), in the order played, or at random"},
+        "arp_rate": {"type": "enum", "choices": ["1/4", "1/8", "1/8t", "1/16", "1/16t", "1/32"], "default": "1/16", "realtime": false, "role": "event.arp.rate", "help": "one step of the arpeggiator, on the tempo (t: triplets)"},
+        "arp_octaves": {"type": "int", "range": [1, 4], "default": 1, "realtime": false, "role": "event.arp.octaves", "help": "octaves the arpeggio climbs over"},
+        "arp_gate": {"type": "float", "range": [0.05, 1], "default": 0.5, "realtime": false, "role": "event.arp.gate", "help": "how long each note lasts, in steps: short = staccato, 1 = each into the next"},
+        "arp_hold": {"type": "enum", "choices": ["off", "on"], "default": "off", "realtime": false, "role": "event.arp.hold", "help": "hold: the arpeggio goes on after the keys are released, until the next ones"},
+        "random": {"type": "enum", "choices": ["off", "on"], "default": "off", "realtime": false, "role": "event.random.mode", "help": "a little chance on each note: its velocity, whether it plays, and its pitch (one step of the scale)"},
+        "random_velocity": {"type": "float", "range": [0, 1], "default": 0.3, "realtime": false, "role": "event.random.velocity", "help": "how much the velocity varies (1: up to 60 % either way)"},
+        "random_skip": {"type": "float", "range": [0, 1], "default": 0, "realtime": false, "role": "event.random.skip", "help": "the chance a note is left out (an arpeggio with holes)"},
+        "random_pitch": {"type": "float", "range": [0, 1], "default": 0, "realtime": false, "role": "event.random.pitch", "help": "the chance a note moves one step of the scale up or down"}
     }
   },
   "modulation": {

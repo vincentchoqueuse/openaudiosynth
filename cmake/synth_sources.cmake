@@ -18,6 +18,7 @@ set(SYNTH_DSP_SOURCES
   dsp/env/env_rl.c
   dsp/mod/lfo.c
   dsp/mod/tempo.c
+  dsp/mod/notefx.c
   dsp/mod/partmod.c
   dsp/env/mseg.c
   dsp/voice/voicemod.c

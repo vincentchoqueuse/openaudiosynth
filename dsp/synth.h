@@ -140,6 +140,19 @@ enum {
     SYNTH_PART_FX_SEND,                  /* 0..1 of the part into the effect bus (the rest bypasses it), default 1 */
     SYNTH_PART_MPE,                      /* off / on: notes on channels 2..16 carry their own bend, pressure, slide (CC 74) */
     SYNTH_PART_MPE_BEND,                 /* per-note bend range, 0 .. 96 semitones, default 48 */
+    /* the note effects, between the keys and the engine, in this order (dsp/mod/notefx.h); all off by default */
+    SYNTH_PART_CHORD,                    /* off, octave, fifth, power, major, minor, sus2, sus4, maj7, min7, dom7, triad, seventh */
+    SYNTH_PART_SCALE,                    /* off, major, minor, dorian, phrygian, lydian, mixolydian, harmonic_minor, ... blues */
+    SYNTH_PART_SCALE_ROOT,               /* C .. B */
+    SYNTH_PART_ARP,                      /* off, up, down, updown, played, random */
+    SYNTH_PART_ARP_RATE,                 /* 1/4, 1/8, 1/8t, 1/16, 1/16t, 1/32 of the tempo, default 1/16 */
+    SYNTH_PART_ARP_OCTAVES,              /* 1 .. 4 */
+    SYNTH_PART_ARP_GATE,                 /* 0.05 .. 1 of a step, default 0.5 */
+    SYNTH_PART_ARP_HOLD,                 /* off / on: the notes kept after the keys are released, until the next key */
+    SYNTH_PART_RANDOM,                   /* off / on */
+    SYNTH_PART_RANDOM_VELOCITY,          /* 0 .. 1, default 0.3 */
+    SYNTH_PART_RANDOM_SKIP,              /* 0 .. 1: the chance a note is not played */
+    SYNTH_PART_RANDOM_PITCH,             /* 0 .. 1: the chance a note moves one step of the scale */
     SYNTH_PART_PARAM_END
 };
 

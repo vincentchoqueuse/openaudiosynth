@@ -13,6 +13,7 @@
 #include "engines/registry.h"
 #include "filter/dcblock.h"
 #include "fx/rack.h"
+#include "mod/notefx.h"
 #include "mod/partmod.h"
 #include "mod/tempo.h"
 #include "global_params.h"
@@ -80,6 +81,7 @@ typedef struct {
     int16_t mpe_note[16];       /* MPE: note playing on each channel (-1: none) */
     float mpe_val[16][3];       /* MPE: last bend, pressure, slide received on each channel */
     partmod_t mod;              /* macros, LFOs, MSEGs, routes */
+    notefx_t nfx;               /* chord, scale, arpeggiator, random: between the keys and the engine */
     const uint8_t *kit;         /* sample kit (synth_part_kit), NULL none */
     size_t kit_bytes;
     engine_state_t eng;
@@ -151,6 +153,7 @@ static void engine_start(synth_t *s, synth_part_t *pt, int id)
 {
     for (int k = 0; k < 128; k++)
         pt->sounding_note[k] = 0xFF;
+    notefx_reset(&pt->nfx);
     pt->engine = id;
     if (id < 0) {
         pt->ops = 0;
@@ -169,6 +172,7 @@ static void part_recover(synth_t *s, synth_part_t *pt)
 {
     for (int k = 0; k < 128; k++)
         pt->sounding_note[k] = 0xFF;
+    notefx_reset(&pt->nfx);
     engine_boot(s, pt);
     for (int i = 0; i < pt->ops->param_count && i < PM_ENGINE_PARAMS; i++)
         pt->ops->set_param(&pt->eng, i, pt->mod.cur[i]);
@@ -185,6 +189,7 @@ static void part_init(synth_t *s, int k)
     pt->gain_prev = 1.0f;
     pt->switching = 0;
     partmod_init(&pt->mod, s->sr, 0x5EED0u + (uint32_t)k);
+    notefx_init(&pt->nfx, s->sr, 0xA4F0u + (uint32_t)k);
     pt->kit = 0;
     pt->kit_bytes = 0;
     for (int c = 0; c < 16; c++)
@@ -209,7 +214,49 @@ static void part_notes_off(synth_part_t *pt)
         pt->sounding_note[k] = 0xFF;
     for (int c = 0; c < 16; c++) /* MPE: no channel owns a note any more */
         pt->mpe_note[c] = -1;
+    notefx_reset(&pt->nfx);
     partmod_all_notes_off(&pt->mod);
+}
+
+/* a note out of the note effects, to the engine (on: at `offset` samples into the block) */
+static void part_emit(void *ctx, int note, float v, int on, int offset)
+{
+    synth_part_t *pt = ctx;
+    vpoly_t *poly = pt->ops->poly(&pt->eng);
+    if (on) {
+        const int was = poly->onset;
+        poly->onset = offset;
+        partmod_note_on(&pt->mod, note, v);
+        vpoly_note_on(poly, note, v);
+        poly->onset = was;
+    } else {
+        vpoly_note_off(poly, note);
+        partmod_note_off(&pt->mod);
+    }
+}
+
+/* the note effects' settings, from the part's parameters */
+static void part_notefx(synth_part_t *pt)
+{
+    const notefx_cfg_t c = {
+        .transpose = (int)part_p(pt, SYNTH_PART_TRANSPOSE),
+        .chord = (int)part_p(pt, SYNTH_PART_CHORD),
+        .scale = (int)part_p(pt, SYNTH_PART_SCALE),
+        .root = (int)part_p(pt, SYNTH_PART_SCALE_ROOT),
+        .arp = (int)part_p(pt, SYNTH_PART_ARP),
+        .rate = (int)part_p(pt, SYNTH_PART_ARP_RATE),
+        .octaves = (int)part_p(pt, SYNTH_PART_ARP_OCTAVES),
+        .gate = part_p(pt, SYNTH_PART_ARP_GATE),
+        .hold = part_p(pt, SYNTH_PART_ARP_HOLD) > 0.5f,
+        .random = part_p(pt, SYNTH_PART_RANDOM) > 0.5f,
+        .rnd_velocity = part_p(pt, SYNTH_PART_RANDOM_VELOCITY),
+        .rnd_skip = part_p(pt, SYNTH_PART_RANDOM_SKIP),
+        .rnd_pitch = part_p(pt, SYNTH_PART_RANDOM_PITCH),
+    };
+    if (pt->ops)
+        notefx_set(&pt->nfx, &c, part_emit, pt);
+    else
+        pt->nfx.c = c;
 }
 
 /* MPE expression on a member channel (2..16): goes to the note playing there. what: -1 bend, or VM_SRC_*. */
@@ -245,6 +292,10 @@ static void part_midi(synth_part_t *pt, int channel, int type, int d1, int d2, i
         if (d2 > 0) {
             if (d1 < (int)part_p(pt, SYNTH_PART_KEY_LO) || d1 > (int)part_p(pt, SYNTH_PART_KEY_HI))
                 return;
+            if (!mpe && notefx_active(&pt->nfx.c)) { /* through the note effects */
+                notefx_note_on(&pt->nfx, d1, v, poly->onset, part_emit, pt);
+                return;
+            }
             const int note = d1 + (int)part_p(pt, SYNTH_PART_TRANSPOSE);
             if (note < 0 || note > 127)
                 return;
@@ -273,7 +324,8 @@ static void part_midi(synth_part_t *pt, int channel, int type, int d1, int d2, i
             vpoly_note_off(poly, pt->sounding_note[d1]);
             pt->sounding_note[d1] = 0xFF;
             partmod_note_off(&pt->mod);
-        }
+        } else if (len >= 3 && !mpe)
+            notefx_note_off(&pt->nfx, d1, part_emit, pt); /* a key played through the note effects */
         return;
     case 0xB0:
         if (len < 3)
@@ -374,6 +426,8 @@ static void part_set(synth_part_t *pt, int id, float value)
         if (pt->ops && (id == SYNTH_PART_CHANNEL ? pt->p[i] != old_ch : id == SYNTH_PART_MUTE && pt->p[i] > 0.5f))
             part_notes_off(pt); /* no stuck notes when re-routed or muted */
         partmod_mpe(&pt->mod, part_p(pt, SYNTH_PART_MPE) > 0.5f, part_p(pt, SYNTH_PART_MPE_BEND));
+        if (id == SYNTH_PART_TRANSPOSE || id >= SYNTH_PART_CHORD)
+            part_notefx(pt);
     } else if (id >= SYNTH_MOD_PARAM && id < SYNTH_MOD_PARAM + PM_COUNT) {
         partmod_set(&pt->mod, id - SYNTH_MOD_PARAM, value);
     } else if (id >= 0 && id < SYNTH_PARAM_GLOBAL) {
@@ -602,6 +656,8 @@ static DSP_FAST_CODE int part_render(synth_t *s, synth_part_t *pt, float *busL, 
     float L[SYNTH_BLOCK], R[SYNTH_BLOCK];
     for (int i = 0; i < n; i++)
         L[i] = R[i] = 0.0f;
+    if (!pt->switching) /* the arpeggiator's steps of this block reach the engine before it renders */
+        notefx_block(&pt->nfx, s->tempo.bpm, n, part_emit, pt);
     partmod_block(&pt->mod, &s->tempo, n, pt->ops, &pt->eng);
     if (pt->ops->tempo)
         pt->ops->tempo(&pt->eng, s->tempo.bpm, s->tempo.beat);

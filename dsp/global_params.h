@@ -22,6 +22,8 @@ extern const int synth_midi_cc_count;
 
 /* The effect bus as a chain of stages (engine.h), after every engine's output ("engine"), for UIs. */
 extern const engine_stage_t synth_fx_stages[];
+extern const engine_stage_t synth_event_stages[]; /* the note's way before the engine: input, note effects */
+extern const int synth_event_stage_count;
 extern const int synth_fx_stage_count;
 
 /* Descriptor of global parameter SYNTH_PARAM_GLOBAL + index, or NULL. */

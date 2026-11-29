@@ -14,12 +14,11 @@
   import { engineStages, fxStages, eventStages, summary, summaryParams, stageOn, ROLE } from './stages.js';
   import Scrub from './Scrub.svelte';
   import { rack } from './rack.svelte.js';
-  import { modRows, inUse as modInUse, addMod, ADD_GROUPS } from './mods.js';
+  import { modRows, inUse as modInUse } from './mods.js';
   import { human } from './naming.js';
   import * as R from './routes.js';
   import * as M from './matrix.js';
   import { MOD_ICON, stageOf } from './graphmods.js';
-  import Menu from './Menu.svelte';
   import Param from './Param.svelte';
   import { precise } from './slider.js';
   import { noteName } from './kit.js';
@@ -117,13 +116,10 @@
     return out;
   });
   const inScope = $derived(rows.filter((r) => (r.key === 'wander' ? scope === 'macro' : SCOPE[scope].includes(r.tag))));
-  // the sound's modulators as a list (mods.js): one not in use is no row (the toolbar's Add menu puts it in), unless a
-  // search asks for it; the instrument's own (rows of its stages) are always there
-  const idle = $derived((s.modsGen, s.values, inScope.filter((r) => r.kind === 'mod' && !modInUse(r))));
-  const addItems = $derived(ADD_GROUPS.flatMap(([type, heading]) => {
-    const rs = idle.filter((r) => r.type === type.toLowerCase());
-    return rs.length ? [{ heading }, ...rs.map((r) => ({ label: r.title, run: () => { addMod(r); s.openPanel('mod', r.key); } }))] : [];
-  }));
+  // the sound's modulators as a rack: the instrument's own and the eight of the sound (envelopes, LFOs, step
+  // sequencers, the note's envelope and LFO) are always there, switched off while they move nothing; a controller is a
+  // row only while it moves something (a setting's "mod" button puts one to work), unless a search asks for it
+  const idle = $derived((s.modsGen, s.values, inScope.filter((r) => r.kind === 'mod' && r.ctl && !modInUse(r))));
   // the search: every word of the query in the row's name, tag, type, its settings' names, its summary or what it moves
   const text = (r) => [r.title, r.tag, r.type, r.sum, r.moves, r.words ?? '', ...(r.ps ?? []).map(({ d, label }) => `${label} ${human(d.name)}`)].join(' ').toLowerCase();
   let sort = $state(null); // {id, dir}: a head clicked; null: the order of the signal
@@ -173,7 +169,6 @@
     <input type="search" placeholder="Search" bind:value={s.synthQuery} aria-label="Search modules and settings" spellcheck="false" />
     {#if s.synthQuery}<button class="iconbtn" onclick={() => (s.synthQuery = '')} aria-label="Clear the search" title="Clear"><Icon name="close" size={11} /></button>{/if}
   </label>
-  {#if scope === 'mod' && addItems.length}<Menu label="Add" icon="plus" title="Add a modulator to the sound: it opens in the panel" items={addItems} />{/if}
   <span class="tools">
     <button class="tool" onclick={init} title="A new sound on this instrument: every setting at its default"><Icon name="init" size={13} /> Init</button>
     <button class="tool" onclick={s.randomize} title="Throw every setting of the instrument somewhere else (Undo brings the sound back)"><Icon name="dice" size={13} /> Randomize</button>

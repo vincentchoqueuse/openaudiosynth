@@ -29,9 +29,8 @@ export function modRows() {
   ];
 }
 
-// ---- the sound's modulators as a list, like its effects: the instrument's own are always there; of the others
-// (envelopes, LFOs, step sequencers, those of each note, Wander, the controllers), those in use: moving something, or
-// set apart from their defaults, or just added (until another sound is loaded) ----
+// ---- whether a modulator is in use (moving something, or set apart from its defaults, or just put to work): the
+// Modulation tab lists a controller only then; the eight modulators of the sound are always there ----
 let added = { gen: -1, keys: new Set() };
 const addedNow = () => { if (added.gen !== s.patchGen) added = { gen: s.patchGen, keys: new Set() }; return added.keys; };
 export const ownSettings = (m) => (m.prefix ? s.shared.filter((d) => d.name.startsWith(m.prefix)) : m.key === 'wander' ? [s.byName.wander, s.byName.wander_rate].filter(Boolean) : []);
@@ -42,12 +41,10 @@ export function inUse(m) {
   return ownSettings(m).some((d) => Math.abs((s.values[d.id] ?? d.def) - d.def) > 1e-9);
 }
 export function addMod(m) { addedNow().add(m.key); s.modsGen++; }
-// taken out: what it moves let go, its settings back to their defaults (Undo brings it back)
+// back to its defaults: what it moves let go, its settings as new (Undo brings it back)
 export function removeMod(m) {
   for (const kind of m.kinds) for (const k of R.keys(kind)) if (R.get(s, k).srcLabel === m.src) R.clear(s, k);
   for (const d of ownSettings(m)) if (Math.abs((s.values[d.id] ?? d.def) - d.def) > 1e-9) s.setValue(d, d.def);
   addedNow().delete(m.key);
   s.modsGen++;
 }
-// the kinds of the Add menu, in order
-export const ADD_GROUPS = [['Envelope', 'Envelopes'], ['LFO', 'LFOs'], ['Step sequencer', 'Step sequencers'], ['Random walk', 'Random'], ['Controller', 'Controllers']];

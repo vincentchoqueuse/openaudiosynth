@@ -1,6 +1,6 @@
 <!-- App.svelte — web prototype of the synth, put together from its parts: the sound library on the left (Sidebar);
      the top bar (Menu, the three views, the preset; level, volume and the sequencer's play); the view open:
-     Sequence (the clip and its code), Synth (the sound's modules, graph, code and record) or Analyse (its spectrum, waveform, levels and bands, against a reference), each under its title; the Live player along the bottom (the macros to play and the keyboard), folded or shown as one. State and actions live in
+     Sequence (the clip and its code), Synth (the sound's modules, graph, code and record) or Analyse (its waveform, spectrum and RMS level), each under its title; the Live player along the bottom (the macros to play and the keyboard), folded or shown as one. State and actions live in
      lib/session.svelte.js and lib/sequence.svelte.js; the page takes the color of the instrument playing. Space
      plays / stops the clip; Cmd+Z / Shift+Cmd+Z undo / redo; ? opens the shortcuts. -->
 <script>
@@ -63,8 +63,6 @@
       if (e.code === 'KeyY' || e.shiftKey) history.redo(); else history.undo();
       return;
     }
-    // ` : the reference or the synth (A/B by ear)
-    if (s.started && s.ref && e.code === 'Backquote' && !mod && !keyIsForControl(e)) { e.preventDefault(); s.toggleRef(); return; }
     if (!s.started || s.saving || s.settingsOpen || s.clipSettingsOpen || s.shortcutsOpen || e.code !== 'Space') return;
     if (e.target?.closest?.('.library nav')) { // in the library too, Space plays the clip
       e.preventDefault();

@@ -142,6 +142,9 @@ foreach(suite ${SUITES})
   add_test(NAME ${suite} COMMAND synth_tests ${suite})
 endforeach()
 
+add_executable(delay_measure tests/tools/delay_measure.c)
+target_link_libraries(delay_measure PRIVATE synth_host_util m)
+set_target_properties(delay_measure PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tests)
 add_executable(drive_measure tests/tools/drive_measure.c)
 target_link_libraries(drive_measure PRIVATE synth_host_util m)
 set_target_properties(drive_measure PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tests)
@@ -170,6 +173,9 @@ if(Python3_FOUND)
     add_test(NAME seq_export
              COMMAND ${NODE_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/web/test_seq_export.mjs $<TARGET_FILE:synth_render>
                      $<TARGET_FILE:synth_catalog> ${Python3_EXECUTABLE}
+             WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+    # the Delay panel's drawn echoes are the DSP's (measured on a burst by delay_measure)
+    add_test(NAME delay_echoes COMMAND ${NODE_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/web/test_delay_echoes.mjs $<TARGET_FILE:delay_measure>
              WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
     # the Drive panel's drawn curve is the DSP's (measured on a slow sine by drive_measure)
     add_test(NAME drive_curve COMMAND ${NODE_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/web/test_drive_curve.mjs $<TARGET_FILE:drive_measure>

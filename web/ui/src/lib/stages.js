@@ -56,7 +56,8 @@ export function summary(s, row, n = 3, engine = true) {
 export function summaryParams(s, row, n = 3, engine = true) {
   // its switch is left out when it is only off / on; a switch with more choices (a mode) says which
   const onoff = (d) => d.name === row.st?.enable && (d.labels ? d.labels.length <= 2 : d.curve === 'int');
-  const ps = (row.ps ?? []).filter(({ d }) => !onoff(d) && (!engine || placeOf(s, d) === 'main'));
+  const zone = (d) => /(_zone|_key_(low|high|fade))$/.test(d.name); // a source's MIDI filter: in its panel, not its summary
+  const ps = (row.ps ?? []).filter(({ d }) => !onoff(d) && !zone(d) && (!engine || placeOf(s, d) === 'main'));
   return ps.slice(0, n).map(({ d, label }) => ({ d, label: engine ? labelOf(s, d, label) : label }));
 }
 

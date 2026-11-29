@@ -452,28 +452,72 @@ static void test_tape(void)
     CHECK(memcmp(L, L2, sizeof(float) * (size_t)n) == 0, "tape off changes the signal");
     /* on, everything at rest: the level is kept, the pitch too */
     tape_init(&t, sr, tape_mem);
-    tape_set(&t, 1, 0.0f, 0.0f, 0.0f, 0.0f, 18000.0f);
+    tape_set(&t, 1, 0.0f, 0.0f, 0.0f, 0.0f, 18000.0f, 0.55f, 0.0f);
     tape_run(&t, L, R, n);
     const float lv = 20.0f * log10f(rms(L + 24000, n - 24000) / rms(L2 + 24000, n - 24000));
     const float f0 = estimate_freq(L + 24000, n - 24000, sr);
     printf("  tape at rest: %.2f dB, %.2f Hz\n", (double)lv, (double)f0);
     CHECK(fabsf(lv) < 1.0f && fabsf(f0 - 1000.0f) < 0.5f, "tape at rest: %.2f dB, %.2f Hz", (double)lv, (double)f0);
-    /* full wow: the pitch wanders by about 0.5 % either way (measured over 50 ms windows) */
+    /* the pitch over 50 ms windows: its lowest, its highest, and how often it turns (a wow's speed) */
+    #define TAPE_PITCH(lo, hi, turns)                                                   \
+        do {                                                                            \
+            float prev = 0.0f, slope = 0.0f;                                            \
+            lo = 1e9f, hi = 0.0f, turns = 0;                                            \
+            for (int i = 24000; i + 2400 <= n; i += 1200) {                             \
+                const float f = estimate_freq(L + i, 2400, sr);                         \
+                lo = fminf(lo, f), hi = fmaxf(hi, f);                                   \
+                if (i > 24000 && (f - prev) * slope < 0.0f) turns++;                    \
+                if (i > 24000 && f != prev) slope = f - prev;                           \
+                prev = f;                                                               \
+            }                                                                           \
+        } while (0)
+    float lo, hi;
+    int turns;
+    /* full wow: the pitch wanders by about 2 % (a third of a semitone), more than it used to (0.5 %) */
     TAPE_SINE(1000.0f, 0.5f);
     tape_init(&t, sr, tape_mem);
-    tape_set(&t, 1, 1.0f, 0.0f, 0.0f, 0.0f, 18000.0f);
+    tape_set(&t, 1, 1.0f, 0.0f, 0.0f, 0.0f, 18000.0f, 0.55f, 0.0f);
     tape_run(&t, L, R, n);
-    float lo = 1e9f, hi = 0.0f;
-    for (int i = 24000; i + 2400 <= n; i += 1200) {
-        const float f = estimate_freq(L + i, 2400, sr);
-        lo = fminf(lo, f), hi = fmaxf(hi, f);
-    }
+    TAPE_PITCH(lo, hi, turns);
     printf("  tape wow 1: %.1f .. %.1f Hz around 1000\n", (double)lo, (double)hi);
-    CHECK(hi - lo > 5.0f && hi - lo < 14.0f && lo < 1000.0f && hi > 1000.0f, "tape wow: %.1f .. %.1f Hz", (double)lo, (double)hi);
+    CHECK(hi - lo > 20.0f && hi - lo < 60.0f && lo < 1000.0f && hi > 1000.0f, "tape wow: %.1f .. %.1f Hz", (double)lo, (double)hi);
+    /* half wow is a quarter of it (the setting is squared: fine at the bottom) */
+    const float full = hi - lo;
+    TAPE_SINE(1000.0f, 0.5f);
+    tape_init(&t, sr, tape_mem);
+    tape_set(&t, 1, 0.5f, 0.0f, 0.0f, 0.0f, 18000.0f, 0.55f, 0.0f);
+    tape_run(&t, L, R, n);
+    TAPE_PITCH(lo, hi, turns);
+    CHECK(hi - lo > 0.12f * full && hi - lo < 0.4f * full, "tape wow 0.5: %.1f Hz of %.1f", (double)(hi - lo), (double)full);
+    /* the rate: at 3 Hz the pitch turns several times as often as at 0.55 Hz, for the same depth of pitch */
+    int slow;
+    TAPE_SINE(1000.0f, 0.5f);
+    tape_init(&t, sr, tape_mem);
+    tape_set(&t, 1, 0.7f, 0.0f, 0.0f, 0.0f, 18000.0f, 0.55f, 0.0f);
+    tape_run(&t, L, R, n);
+    TAPE_PITCH(lo, hi, slow);
+    const float slow_dev = hi - lo;
+    TAPE_SINE(1000.0f, 0.5f);
+    tape_init(&t, sr, tape_mem);
+    tape_set(&t, 1, 0.7f, 0.0f, 0.0f, 0.0f, 18000.0f, 3.0f, 0.0f);
+    tape_run(&t, L, R, n);
+    TAPE_PITCH(lo, hi, turns);
+    printf("  tape rate: %d turns at 0.55 Hz, %d at 3 Hz; %.1f and %.1f Hz of pitch\n", slow, turns, (double)slow_dev, (double)(hi - lo));
+    CHECK(turns > 3 * slow && hi - lo > 0.5f * slow_dev && hi - lo < 2.0f * slow_dev,
+          "tape rate: %d turns vs %d, %.1f vs %.1f Hz", turns, slow, (double)(hi - lo), (double)slow_dev);
+    /* sags with no wow: the pitch dips well below (about 1 to 4 %), and is back at 1000 between them */
+    TAPE_SINE(1000.0f, 0.5f);
+    tape_init(&t, sr, tape_mem);
+    tape_set(&t, 1, 0.0f, 0.0f, 0.0f, 0.0f, 18000.0f, 0.55f, 1.0f);
+    tape_run(&t, L, R, n);
+    TAPE_PITCH(lo, hi, turns);
+    printf("  tape sag 1: %.1f .. %.1f Hz\n", (double)lo, (double)hi);
+    CHECK(lo < 990.0f && lo > 950.0f && hi < 1012.0f, "tape sag: %.1f .. %.1f Hz", (double)lo, (double)hi);
+    #undef TAPE_PITCH
     /* tone at 1 kHz: an 8 kHz sine loses more than 12 dB */
     TAPE_SINE(8000.0f, 0.5f);
     tape_init(&t, sr, tape_mem);
-    tape_set(&t, 1, 0.0f, 0.0f, 0.0f, 0.0f, 1000.0f);
+    tape_set(&t, 1, 0.0f, 0.0f, 0.0f, 0.0f, 1000.0f, 0.55f, 0.0f);
     tape_run(&t, L, R, n);
     const float loss = 20.0f * log10f(rms(L + 24000, n - 24000) / (0.5f * 0.70710678f));
     CHECK(loss < -12.0f, "tape tone 1 kHz: 8 kHz only %.1f dB down", (double)loss);
@@ -481,7 +525,7 @@ static void test_tape(void)
     for (int i = 0; i < n; i++)
         L[i] = R[i] = 0.0f;
     tape_init(&t, sr, tape_mem);
-    tape_set(&t, 1, 0.0f, 0.0f, 0.0f, 1.0f, 18000.0f);
+    tape_set(&t, 1, 0.0f, 0.0f, 0.0f, 1.0f, 18000.0f, 0.55f, 0.0f);
     tape_run(&t, L, R, n);
     const float hiss = 20.0f * log10f(rms(L + 24000, n - 24000) + 1e-12f);
     printf("  tape hiss 1: %.1f dBFS\n", (double)hiss);
@@ -489,7 +533,7 @@ static void test_tape(void)
     /* full drive on a peak of 0.25: the peak holds, the wave is squarer (more level for the same peak) */
     TAPE_SINE(200.0f, 0.25f);
     tape_init(&t, sr, tape_mem);
-    tape_set(&t, 1, 0.0f, 0.0f, 1.0f, 0.0f, 18000.0f);
+    tape_set(&t, 1, 0.0f, 0.0f, 1.0f, 0.0f, 18000.0f, 0.55f, 0.0f);
     tape_run(&t, L, R, n);
     const float pk = max_abs(L + 24000, n - 24000), crest = pk / rms(L + 24000, n - 24000);
     printf("  tape drive 1 on a sine at 0.25: peak %.3f, crest %.2f\n", (double)pk, (double)crest);
@@ -500,13 +544,26 @@ static void test_tape(void)
         for (int i = 0; i < n; i++)
             L[i] = R[i] = dsp_rand_bipolar(&s);
         tape_init(&t, sr, tape_mem);
-        tape_set(&t, 1, 1.0f, 1.0f, 1.0f, 1.0f, 18000.0f);
+        tape_set(&t, 1, 1.0f, 1.0f, 1.0f, 1.0f, 18000.0f, 0.1f, 1.0f);
         tape_run(&t, L, R, n);
         if (run == 0) {
             CHECK(all_finite_bounded(L, n, 1.5f), "tape at its top: max %g", (double)max_abs(L, n));
             memcpy(L2, L, sizeof(float) * (size_t)n);
         } else
             CHECK(memcmp(L, L2, sizeof(float) * (size_t)n) == 0, "tape not deterministic");
+    }
+    /* at 96 kHz the slowest, deepest wow stays within the line: bounded, no jump */
+    {
+        const float sr2 = 96000.0f;
+        for (int i = 0; i < n; i++)
+            L[i] = R[i] = 0.5f * sinf(6.2831853f * 1000.0f * (float)i / sr2);
+        tape_init(&t, sr2, tape_mem);
+        tape_set(&t, 1, 1.0f, 1.0f, 0.0f, 0.0f, 18000.0f, 0.1f, 1.0f);
+        tape_run(&t, L, R, n);
+        float jump = 0.0f;
+        for (int i = 1; i < n; i++)
+            jump = fmaxf(jump, fabsf(L[i] - L[i - 1]));
+        CHECK(all_finite_bounded(L, n, 0.6f) && jump < 0.08f, "tape at 96 kHz: jump %.3f", (double)jump);
     }
     #undef TAPE_SINE
     free(L), free(R), free(L2);

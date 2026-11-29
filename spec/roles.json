@@ -142,6 +142,8 @@
     "fx.tape.mode": "tape machine off / on",
     "fx.tape.tone": "loss of highs of the tape (Hz)",
     "fx.tape.wow": "slow pitch wander of the tape",
+    "fx.tape.rate": "speed of the tape's wow (Hz)",
+    "fx.tape.sag": "how often the tape drags (the pitch dips)",
     "fx.reverb.predelay": "gap before the reverb (s)",
     "lfo.amount": "initial LFO depth (the mod wheel adds)",
     "lfo.amp_depth": "LFO amplitude modulation depth",

@@ -37,6 +37,7 @@ enum {
     RACK_P_TAPE_MIX,
     RACK_P_SLOT_8, /* the eighth place, for the distortion */
     RACK_P_DRIVE_MODE, RACK_P_DRIVE_AMOUNT, RACK_P_DRIVE_TONE, RACK_P_DRIVE_MIX,
+    RACK_P_TAPE_RATE, RACK_P_TAPE_SAG, /* appended: the ids stay */
     RACK_P_COUNT
 };
 extern const param_desc_t rack_params[RACK_P_COUNT];

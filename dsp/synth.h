@@ -88,7 +88,7 @@ enum {
     SYNTH_PARAM_FX_SLOT_6 = SYNTH_PARAM_FX_SLOT_1 + 5,
     /* tape: wow, flutter, saturation, loss of highs and hiss on the whole signal (a place of the rack) */
     SYNTH_PARAM_TAPE,            /* off, on */
-    SYNTH_PARAM_TAPE_WOW,        /* 0 .. 1 (1: about 0.5 % of slow pitch wander) */
+    SYNTH_PARAM_TAPE_WOW,        /* 0 .. 1 (1: about 2 % of slow pitch wander) */
     SYNTH_PARAM_TAPE_FLUTTER,    /* 0 .. 1 (1: about 0.15 % of fast pitch flutter) */
     SYNTH_PARAM_TAPE_DRIVE,      /* 0 .. 1 (0 .. 18 dB into the saturation) */
     SYNTH_PARAM_TAPE_HISS,       /* 0 .. 1 */
@@ -111,6 +111,8 @@ enum {
     SYNTH_PARAM_DRIVE_AMOUNT,    /* 0 .. 36 dB */
     SYNTH_PARAM_DRIVE_TONE,      /* 500 .. 20000 Hz */
     SYNTH_PARAM_DRIVE_MIX,       /* dry / wet: 0 (off, default) .. 1 */
+    SYNTH_PARAM_TAPE_RATE,       /* speed of the tape's wow: 0.1 .. 4 Hz (default 0.55) */
+    SYNTH_PARAM_TAPE_SAG,        /* the tape now and then drags, the pitch dips: 0 (never, default) .. 1 */
     SYNTH_PARAM_GLOBAL_END
 };
 

@@ -479,12 +479,12 @@ reverb of four types. Plate, room and hall: J. Dattorro's figure-of-eight tank (
 - `void reverb_process(reverb_t *r, const float *in, float *outL, float *outR, int n)` — Mono input, wet stereo output (outL/outR are overwritten).
 
 ## `dsp/fx/tape.h`
-a worn tape machine on the whole signal: wow (slow pitch wander) and flutter (fast) from a short modulated delay read with linear interpolation, a soft saturation (tanh, level kept at low drive), the loss of highs (one-pole low-pass) and hiss (white noise). Stereo, the two channels through the same transport (one wow, one flutter). Switched on and off through a short cross-fade with the dry signal; it starts from an empty transport each time it is switched on. Its delay memory is the caller's. References: the wow / flutter of a transport as a delay modulation (DAFX, Zolzer ed., "Vibrato"); tape saturation as a tanh shaper (V. Valimaki et al., virtual analog effects).
+a worn tape machine on the whole signal: wow (slow pitch wander, part sine, part random drift, at a chosen rate), flutter (fast) and sags (now and then the tape drags: the pitch dips and comes back) from a short modulated delay read with linear interpolation, a soft saturation (tanh, level kept at low drive), the loss of highs (one-pole low-pass) and hiss (white noise). Stereo, the two channels through the same transport (one wow, one flutter). Switched on and off through a short cross-fade with the dry signal; it starts from an empty transport each time it is switched on. Its delay memory is the caller's. References: the wow / flutter of a transport as a delay modulation (DAFX, Zolzer ed., "Vibrato"); tape saturation as a tanh shaper (V. Valimaki et al., virtual analog effects).
 - types: `tape_t`
 - constants: `TAPE_MEM_FLOATS`
 - `void tape_init(tape_t *t, float sample_rate, float *mem)`
 - `void tape_reset(tape_t *t)`
-- `void tape_set(tape_t *t, int on, float wow, float flutter, float drive, float hiss, float tone_hz)` — on: 0 / 1; wow, flutter, drive, hiss: 0..1; tone_hz: the low-pass (the loss of highs).
+- `void tape_set(tape_t *t, int on, float wow, float flutter, float drive, float hiss, float tone_hz, float rate_hz, float sag)` — on: 0 / 1; wow, flutter, drive, hiss, sag: 0..1; tone_hz: the low-pass (the loss of highs); rate_hz: the wow's speed (0.1 .. 4 Hz). Wow 1 is a pitch wander of about 2 % (a third of a semitone), sag 1 about one sag a s...
 - `void tape_process(tape_t *t, float *L, float *R, int n)` — in place; passes the signal through untouched while it is and was off
 
 ## `dsp/engines/drone.h`

@@ -1,0 +1,144 @@
+{
+  "version": 2,
+  "engine": "va",
+  "name": "va_warped_cassette",
+  "description": "Warped cassette: the hazy tape's detuned saws played back from a tired cassette. The whole mix wanders out of tune and back, never twice the same, and now and then the tape drags and the chords sag. Wear deepens the wow, the sags and the dull top; Speed takes the wow from a slow breath to a warped record.",
+  "osc1": {
+    "waveform": "saw",
+    "octave": 0,
+    "semitone": 0,
+    "pulse_width": 0.5,
+    "level": 0.8,
+    "sync": "off"
+  },
+  "osc2": {
+    "waveform": "saw",
+    "octave": 0,
+    "semitone": 0,
+    "detune": 7,
+    "pulse_width": 0.5,
+    "level": 0.8
+  },
+  "noise": {
+    "level": 0.04
+  },
+  "filter": {
+    "type": "ladder",
+    "cutoff": 1500,
+    "resonance": 0.8991,
+    "envelope_amount": 0.7,
+    "keytrack": 0.3,
+    "velocity": 1.0,
+    "character": 0.15,
+    "oversample": "1x"
+  },
+  "amp": {
+    "attack": 0.35,
+    "decay": 2.0,
+    "sustain": 0.85,
+    "release": 2.6,
+    "velocity": 0.5
+  },
+  "filter_env": {
+    "attack": 0.8,
+    "decay": 3.0,
+    "sustain": 0.4,
+    "release": 2.5
+  },
+  "lfo": {
+    "rate": 5,
+    "waveform": "tri",
+    "to_pitch": 0.0,
+    "to_cutoff": 0.0,
+    "to_pulse_width": 0.0,
+    "wheel_vibrato": 0.2
+  },
+  "output": {
+    "volume": 2.4
+  },
+  "voice": {
+    "drift": 7,
+    "pan_spread": 0.7,
+    "bend_range": 2,
+    "glide": 0,
+    "tolerance": 4,
+    "drift_time": 7,
+    "jitter": 0.5
+  },
+  "fx": {
+    "chorus": {
+      "mode": "I",
+      "mix": 0.4
+    },
+    "reverb": {
+      "mix": 0.32,
+      "decay": 0.88,
+      "damping": 3200
+    },
+    "rack": {
+      "slot1": "tape"
+    },
+    "tape": {
+      "mode": "on",
+      "wow": 0.7,
+      "rate": 0.4,
+      "sag": 0.25,
+      "flutter": 0.25,
+      "drive": 0.4,
+      "hiss": 0.25,
+      "tone": 4800
+    }
+  },
+  "mlfo1": {
+    "rate": 0.06,
+    "waveform": "wiener"
+  },
+  "route1": {
+    "source": "mlfo1",
+    "destination": "filter.cutoff",
+    "amount": 0.06
+  },
+  "vlfo": {
+    "rate": 0.3,
+    "waveform": "wiener"
+  },
+  "vroute1": {
+    "source": "vlfo",
+    "destination": "pitch",
+    "amount": 0.012
+  },
+  "macros": [
+    {
+      "name": "Wear",
+      "value": 0.5,
+      "targets": [
+        {
+          "param": "fx.tape.wow",
+          "from": 0.3,
+          "to": 1.0
+        },
+        {
+          "param": "fx.tape.sag",
+          "from": 0.0,
+          "to": 0.6
+        },
+        {
+          "param": "fx.tape.tone",
+          "from": 9000,
+          "to": 2800
+        }
+      ]
+    },
+    {
+      "name": "Speed",
+      "value": 0.3,
+      "targets": [
+        {
+          "param": "fx.tape.rate",
+          "from": 0.15,
+          "to": 2.0
+        }
+      ]
+    }
+  ]
+}

@@ -77,7 +77,7 @@ const param_desc_t rack_params[RACK_P_COUNT] = {
     PARAM(RACK_P_TAPE, "tape", "fx.tape.mode", 0.0f, 1.0f, 0.0f, PARAM_INT, "", 1, param_onoff_labels,
           "a worn tape machine on the whole signal: pitch that wanders, soft saturation, dull highs, hiss"),
     PARAM(RACK_P_TAPE_WOW, "tape_wow", "fx.tape.wow", 0.0f, 1.0f, 0.3f, PARAM_LIN, "", 1, NULL,
-          "wow: slow pitch wander of everything (0.2 alive, 0.5 worn cassette, 1 = about 0.5 %, seasick)"),
+          "wow: slow pitch wander of everything, never twice the same (0.2 alive, 0.5 worn cassette, 0.8 and more a tape that detunes, 1 = about 2 %)"),
     PARAM(RACK_P_TAPE_FLUTTER, "tape_flutter", "fx.tape.flutter", 0.0f, 1.0f, 0.2f, PARAM_LIN, "", 1, NULL,
           "flutter: fast pitch tremble (about 7 Hz), the grain of a cheap transport"),
     PARAM(RACK_P_TAPE_DRIVE, "tape_drive", "fx.tape.drive", 0.0f, 1.0f, 0.3f, PARAM_LIN, "", 1, NULL,
@@ -115,6 +115,10 @@ const param_desc_t rack_params[RACK_P_COUNT] = {
           "low-pass after the shape: lower tames the fizz of the new harmonics (3-6 kHz an amp's speaker)"),
     PARAM(RACK_P_DRIVE_MIX, "drive_mix", "fx.drive.mix", 0.0f, 1.0f, 0.0f, PARAM_LIN, "", 1, NULL,
           "dry / wet of the distortion (0 = off): lower keeps the clean attack under the drive, a parallel distortion"),
+    PARAM(RACK_P_TAPE_RATE, "tape_rate", "fx.tape.rate", 0.1f, 4.0f, 0.55f, PARAM_EXP, "Hz", 1, NULL,
+          "speed of the wow: 0.2-0.6 Hz a cassette that breathes, 1-2 Hz a warped record, 3-4 Hz a seasick vibrato"),
+    PARAM(RACK_P_TAPE_SAG, "tape_sag", "fx.tape.sag", 0.0f, 1.0f, 0.0f, PARAM_LIN, "", 1, NULL,
+          "now and then the tape drags: the pitch dips and comes back (0 = never, 0.3 a sag every few seconds, 1 about one a second)"),
 };
 
 static void apply_extra(rack_t *f, int id);
@@ -200,6 +204,14 @@ static void set_shimmer(rack_t *f, float amount, float semitones)
  * place names goes just before the one that follows it in the usual order (the last one: at the end). So naming
  * only the first place moves that effect to the front and leaves the others as they were, and every effect runs
  * once whatever the values are. */
+static void set_tape(rack_t *f)
+{
+    const float *p = f->p;
+    if (f->has_tape)
+        tape_set(&f->tape, (int)p[RACK_P_TAPE], p[RACK_P_TAPE_WOW], p[RACK_P_TAPE_FLUTTER], p[RACK_P_TAPE_DRIVE],
+                 p[RACK_P_TAPE_HISS], p[RACK_P_TAPE_TONE], p[RACK_P_TAPE_RATE], p[RACK_P_TAPE_SAG]);
+}
+
 static void rack_resolve(rack_t *f)
 {
     uint8_t used[RACK_UNITS] = {0};
@@ -241,6 +253,8 @@ static void apply_extra(rack_t *f, int id)
         return; /* read each block, ramped */
     else if (id == RACK_P_SLOT_8)
         rack_resolve(f);
+    else if (id >= RACK_P_TAPE_RATE)
+        set_tape(f);
     else if (id >= RACK_P_DRIVE_MODE) {
         for (int c = 0; c < 2; c++)
             dist_set(&f->drive[c], (dist_mode_t)(DIST_SOFT + (int)p[RACK_P_DRIVE_MODE]), p[RACK_P_DRIVE_AMOUNT],
@@ -254,11 +268,9 @@ static void apply_extra(rack_t *f, int id)
         else
             reverb_set_tone(&f->reverb, p[RACK_P_REVERB_LOWCUT], p[RACK_P_REVERB_WIDTH]);
     }
-    else if (id <= RACK_P_TAPE_TONE) {
-        if (f->has_tape)
-            tape_set(&f->tape, (int)p[RACK_P_TAPE], p[RACK_P_TAPE_WOW], p[RACK_P_TAPE_FLUTTER], p[RACK_P_TAPE_DRIVE],
-                     p[RACK_P_TAPE_HISS], p[RACK_P_TAPE_TONE]);
-    } else
+    else if (id <= RACK_P_TAPE_TONE)
+        set_tape(f);
+    else
         set_shimmer(f, p[RACK_P_REVERB_SHIMMER], shimmer_semitones[dsp_clampi((int)p[RACK_P_REVERB_SHIMMER_PITCH], 0, 3)]);
 }
 

@@ -1,9 +1,8 @@
 <!-- Library.svelte — the sound library, as a sound browser: a search (names, instruments, descriptions, tags) and a
-     filter button beside it, then the instruments (one per engine, in its color, with its number of presets), the
+     filter button inside it, then the instruments (one per engine, in its color, with its number of presets), the
      presets of the open one below it after "New sound" (an empty sound on that instrument). The filter menu picks
-     instruments (any of them) and tags (all of them), the tags by family (shape, tone, register, kind), the
-     favorites first (the stars, kept in this browser); the filters on show as pills under the search, each with its
-     ×, and the button counts them. With a search or a filter on, the matching presets of every instrument are listed
+     tags (a sound must carry all of them) by family (shape, tone, register, kind), the favorites first (the stars,
+     kept in this browser); the tags on show as pills under the search, each with its ×, and the button counts them. With a search or a filter on, the matching presets of every instrument are listed
      flat, each with its instrument; with none, the tree is back. Each preset has its star. With the Audition on,
      stepping through them is a preview. -->
 <script>
@@ -15,7 +14,6 @@
 
   let search = $state(urlParams.q); // ?q= in the address fills it
   let open = $state(null); // engine whose presets are shown
-  let engines = $state([]); // the instruments picked in the filter (any of them)
   let tags = $state([]); // the tags picked (all of them); 'fav' = the favorites
   let menu = $state(false), box = $state();
   let favs = $state(new Set([remembered('synth.favorites', [])].flat().filter((x) => typeof x === 'string')));
@@ -46,14 +44,13 @@
     return [...FAMILY, ['Kind', kind]].map(([label, ts]) => [label, ts.filter((t) => n.has(t)).map((t) => [t, n.get(t)])]).filter(([, ts]) => ts.length);
   });
   const toggle = (list, x) => (list.includes(x) ? list.filter((y) => y !== x) : [...list, x]);
-  const active = $derived(engines.length + tags.length);
-  const clear = () => { engines = []; tags = []; };
+  const active = $derived(tags.length);
+  const clear = () => (tags = []);
 
   const found = $derived.by(() => {
     const q = search.trim().toLowerCase();
     if (!q && !active) return null;
-    return patches.filter((p) => (!engines.length || engines.includes(p.engine))
-      && tags.every((t) => (t === 'fav' ? favs.has(p.file) : (p.tags ?? []).includes(t)))
+    return patches.filter((p) => tags.every((t) => (t === 'fav' ? favs.has(p.file) : (p.tags ?? []).includes(t)))
       && (!q || [p.name, p.engine, p.description, ...(p.tags ?? [])].join(' ').toLowerCase().includes(q)));
   });
   // the instrument of the sound playing opens by itself
@@ -78,20 +75,15 @@
 
 <div class="library">
   <div class="find" bind:this={box}>
-    <input class="search" type="search" placeholder="Search sounds" bind:value={search} aria-label="Search sounds" />
-    <button class="filt" class:on={active > 0} aria-expanded={menu} aria-haspopup="true" onclick={() => (menu = !menu)}
-            title="Filter by instrument and tags" aria-label="Filter{active ? ` (${active} on)` : ''}">
-      <Icon name="filter" size={14} />{#if active}<span class="n">{active}</span>{/if}</button>
+    <div class="field">
+      <input type="search" placeholder="Search sounds" bind:value={search} aria-label="Search sounds" />
+      <button class="filt" class:on={active > 0} aria-expanded={menu} aria-haspopup="true" onclick={() => (menu = !menu)}
+              title="Filter by tags" aria-label="Filter by tags{active ? ` (${active} on)` : ''}">
+        <Icon name="filter" size={13} />{#if active}<span class="n">{active}</span>{/if}</button>
+    </div>
     {#if menu}
-      <div class="fmenu" role="dialog" aria-label="Filter the sounds">
-        <div class="fhead"><span>Instrument</span>{#if active}<button class="clr" onclick={clear}>Clear</button>{/if}</div>
-        <div class="engs">
-          {#each instruments as [eng, list] (eng)}
-            <label class="eng" style="--c:{engineColor(eng)}"><input type="checkbox" checked={engines.includes(eng)} onchange={() => (engines = toggle(engines, eng))} />
-              <span class="bar"></span>{eng}<span class="cnt">{list.length}</span></label>
-          {/each}
-        </div>
-        <div class="fhead"><span>Tags</span></div>
+      <div class="fmenu" role="dialog" aria-label="Filter the sounds by tags">
+        <div class="fhead"><span>Tags</span>{#if active}<button class="clr" onclick={clear}>Clear</button>{/if}</div>
         <div class="tags"><button class="tchip" class:on={tags.includes('fav')} aria-pressed={tags.includes('fav')} onclick={() => (tags = toggle(tags, 'fav'))}>★ Favorites</button></div>
         {#each families as [label, ts] (label)}
           <div class="fam">{label}</div>
@@ -102,7 +94,6 @@
   </div>
   {#if active}
     <div class="pills" role="group" aria-label="Filters on">
-      {#each engines as e (e)}<button class="pill" style="--c:{engineColor(e)}" onclick={() => (engines = toggle(engines, e))} aria-label="Remove the filter {e}"><span class="bar"></span>{e}<span class="x">×</span></button>{/each}
       {#each tags as t (t)}<button class="pill" onclick={() => (tags = toggle(tags, t))} aria-label="Remove the filter {t === 'fav' ? 'favorites' : t}">{t === 'fav' ? '★ Favorites' : t}<span class="x">×</span></button>{/each}
       <button class="clr" onclick={clear}>Clear</button>
     </div>
@@ -111,7 +102,7 @@
     {#if found}
       {#each found as p (p.file)}{@render row(p, true)}
       {:else}
-        <p class="empty">{tags.length === 1 && tags[0] === 'fav' && !engines.length && !search ? 'No favorite yet: the star on a sound adds it.' : 'No sound matches.'}</p>
+        <p class="empty">{tags.length === 1 && tags[0] === 'fav' && !search ? 'No favorite yet: the star on a sound adds it.' : 'No sound matches.'}</p>
       {/each}
     {:else}
       {#each instruments as [eng, list] (eng)}
@@ -135,22 +126,20 @@
 </div>
 
 <style>
-  .find { position: relative; display: flex; gap: 6px; margin-bottom: 10px; }
-  .find .search { flex: 1; min-width: 0; margin: 0; }
-  .filt { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 33px; padding: 0 9px; border: 1px solid var(--line); border-radius: 9px;
-    background: var(--surface); color: var(--muted); }
-  .filt:hover, .filt[aria-expanded='true'] { color: var(--text); border-color: var(--muted); }
-  .filt.on { color: var(--accent); border-color: var(--accent); }
-  .filt .n { font: 10.5px var(--mono); }
+  .find { position: relative; margin-bottom: 10px; }
+  .field { display: flex; align-items: center; border: 1px solid var(--line); background: var(--surface); border-radius: 9px; padding: 0 4px 0 10px; }
+  .field:focus-within { border-color: var(--accent); }
+  .field input { flex: 1; min-width: 0; height: 31px; border: 0; outline: 0; background: none; color: var(--text); font: inherit; }
+  .filt { flex: none; display: inline-flex; align-items: center; gap: 3px; height: 23px; padding: 0 5px; border: 0; border-radius: 6px;
+    background: none; color: var(--muted); opacity: .7; }
+  .filt:hover, .filt[aria-expanded='true'] { opacity: 1; color: var(--text); background: var(--faint); }
+  .filt.on { opacity: 1; color: var(--accent); }
+  .filt .n { font: 10px var(--mono); }
   .fmenu { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; right: 0; max-height: 70vh; overflow-y: auto; padding: 8px 10px 10px;
     background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 28px rgba(0, 0, 0, .25); }
   .fhead { display: flex; justify-content: space-between; align-items: center; margin: 4px 0 6px; font: 10.5px var(--mono); letter-spacing: .04em;
     text-transform: uppercase; color: var(--muted); }
   .fam { margin: 8px 0 4px; font-size: 10.5px; color: var(--muted); }
-  .engs { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; margin-bottom: 6px; }
-  .eng { display: flex; align-items: center; gap: 6px; padding: 3px 2px; font-size: 12px; cursor: pointer; }
-  .eng input { margin: 0; accent-color: var(--c); }
-  .eng .bar, .pill .bar { width: 3px; height: 12px; border-radius: 2px; background: var(--c); }
   .cnt { margin-left: auto; padding-left: 4px; font: 10px var(--mono); color: var(--muted); }
   .tags { display: flex; flex-wrap: wrap; gap: 4px; }
   .tchip { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border: 1px solid var(--line); border-radius: 11px; color: var(--muted); font-size: 11px; }

@@ -1,0 +1,130 @@
+{
+  "name": "va_eurodance_stab",
+  "bpm": 124,
+  "length": 8,
+  "loop": true,
+  "grid": "1/16",
+  "key": "A minor",
+  "notes": [
+    {
+      "pitch": 57,
+      "start": 0,
+      "length": 0.2,
+      "velocity": 104
+    },
+    {
+      "pitch": 57,
+      "start": 0.5,
+      "length": 0.2,
+      "velocity": 92
+    },
+    {
+      "pitch": 60,
+      "start": 0.75,
+      "length": 0.2,
+      "velocity": 92
+    },
+    {
+      "pitch": 57,
+      "start": 1.25,
+      "length": 0.2,
+      "velocity": 92
+    },
+    {
+      "pitch": 64,
+      "start": 1.5,
+      "length": 0.2,
+      "velocity": 92
+    },
+    {
+      "pitch": 62,
+      "start": 2,
+      "length": 0.2,
+      "velocity": 104
+    },
+    {
+      "pitch": 60,
+      "start": 2.5,
+      "length": 0.2,
+      "velocity": 92
+    },
+    {
+      "pitch": 57,
+      "start": 2.75,
+      "length": 0.2,
+      "velocity": 92
+    },
+    {
+      "pitch": 55,
+      "start": 3.25,
+      "length": 0.2,
+      "velocity": 92
+    },
+    {
+      "pitch": 57,
+      "start": 3.5,
+      "length": 0.2,
+      "velocity": 92
+    },
+    {
+      "pitch": 53,
+      "start": 4,
+      "length": 0.2,
+      "velocity": 104
+    },
+    {
+      "pitch": 53,
+      "start": 4.5,
+      "length": 0.2,
+      "velocity": 92
+    },
+    {
+      "pitch": 57,
+      "start": 4.75,
+      "length": 0.2,
+      "velocity": 92
+    },
+    {
+      "pitch": 53,
+      "start": 5.25,
+      "length": 0.2,
+      "velocity": 92
+    },
+    {
+      "pitch": 60,
+      "start": 5.5,
+      "length": 0.2,
+      "velocity": 92
+    },
+    {
+      "pitch": 55,
+      "start": 6,
+      "length": 0.2,
+      "velocity": 104
+    },
+    {
+      "pitch": 55,
+      "start": 6.5,
+      "length": 0.2,
+      "velocity": 92
+    },
+    {
+      "pitch": 59,
+      "start": 6.75,
+      "length": 0.2,
+      "velocity": 92
+    },
+    {
+      "pitch": 62,
+      "start": 7.25,
+      "length": 0.2,
+      "velocity": 92
+    },
+    {
+      "pitch": 64,
+      "start": 7.5,
+      "length": 0.2,
+      "velocity": 92
+    }
+  ]
+}

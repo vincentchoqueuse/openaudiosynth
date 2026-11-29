@@ -1,0 +1,61 @@
+{
+  "version": 2,
+  "engine": "va",
+  "name": "va_eurodance_stab",
+  "description": "Early-90s dance stab: a saw and a narrow pulse an octave up, a few cents apart, through a ladder filter snapped shut by a fast envelope with some resonance, a little drive; short and punchy, widened by chorus, a dotted-eighth echo and a short room. Its demo is an original two-bar riff in A minor at 124 bpm, syncopated sixteenths over A, F and G.",
+  "osc1": {
+    "waveform": "saw"
+  },
+  "osc2": {
+    "waveform": "pulse",
+    "octave": 1,
+    "detune": 7,
+    "pulse_width": 0.3,
+    "level": 0.55
+  },
+  "filter": {
+    "type": "ladder",
+    "cutoff": 1100,
+    "resonance": 1.6,
+    "envelope_amount": 2.6,
+    "keytrack": 0.6,
+    "velocity": 1.2,
+    "character": 0.35
+  },
+  "amp": {
+    "attack": 0.002,
+    "decay": 0.26,
+    "sustain": 0.18,
+    "release": 0.12,
+    "velocity": 0.5
+  },
+  "filter_env": {
+    "attack": 0.001,
+    "decay": 0.16,
+    "sustain": 0.1,
+    "release": 0.12
+  },
+  "output": {
+    "volume": 18.5
+  },
+  "voice": {
+    "drift": 2,
+    "pan_spread": 0.3
+  },
+  "fx": {
+    "chorus": {
+      "mode": "I",
+      "mix": 0.3
+    },
+    "delay": {
+      "mix": 0.16,
+      "feedback": 0.3,
+      "tone": 3000,
+      "sync": "1/8d"
+    },
+    "reverb": {
+      "mix": 0.16,
+      "decay": 0.6
+    }
+  }
+}

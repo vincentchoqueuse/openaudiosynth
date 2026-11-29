@@ -9,6 +9,7 @@
 
 #include "../core/smooth.h"
 #include "../mod/params.h"
+#include "busfx.h"
 #include "chorus.h"
 #include "delay.h"
 #include "dist.h"
@@ -38,13 +39,18 @@ enum {
     RACK_P_SLOT_8, /* the eighth place, for the distortion */
     RACK_P_DRIVE_MODE, RACK_P_DRIVE_AMOUNT, RACK_P_DRIVE_TONE, RACK_P_DRIVE_MIX,
     RACK_P_TAPE_RATE, RACK_P_TAPE_SAG, /* appended: the ids stay */
+    RACK_P_SLOT_9, RACK_P_SLOT_12 = RACK_P_SLOT_9 + 3, /* the places of the output filter, crush, saturation, limiter */
     RACK_P_COUNT
 };
 extern const param_desc_t rack_params[RACK_P_COUNT];
 /* the effects, by the value of a place (RACK_P_SLOT_n) */
-enum { RACK_PHASER = 0, RACK_FLANGER, RACK_CHORUS, RACK_DELAY, RACK_REVERB, RACK_TAPE, RACK_GAIN, RACK_DRIVE, RACK_UNITS };
+enum { RACK_PHASER = 0, RACK_FLANGER, RACK_CHORUS, RACK_DELAY, RACK_REVERB, RACK_TAPE, RACK_GAIN, RACK_DRIVE,
+       RACK_OUTFILTER, RACK_CRUSH, RACK_SATURATION, RACK_LIMITER, RACK_UNITS };
 /* the parameter of place k (0..RACK_UNITS-1) */
-static inline int rack_slot_param(int k) { return k < 6 ? RACK_P_SLOT_1 + k : k == 6 ? RACK_P_SLOT_7 : RACK_P_SLOT_8; }
+static inline int rack_slot_param(int k)
+{
+    return k < 6 ? RACK_P_SLOT_1 + k : k == 6 ? RACK_P_SLOT_7 : k == 7 ? RACK_P_SLOT_8 : RACK_P_SLOT_9 + k - 8;
+}
 
 #define RACK_SHIMMER_LEN 4096 /* a power of two: the transposer's window, in samples */
 
@@ -72,6 +78,11 @@ typedef struct {
     float sh_amount, sh_rate, sh_ph; /* 0..1; delay slope (ratio - 1) / window per sample; phase of the two taps */
     int sh_w, sh_run;
     int pending;
+    /* the effects on the whole mix; their settings come from the synth's own parameters (synth.c) */
+    busfx_filter_t outf;
+    busfx_crush_t crush;
+    busfx_sat_t sat;
+    busfx_lim_t lim;
 } rack_t;
 
 /* mem/mem_floats: arena for the tape's and the shimmer's lines, the reverb and the delay (may be NULL/0: then only

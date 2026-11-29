@@ -401,6 +401,26 @@ engine-independent polyphony manager: voice allocation (voice_alloc), click-free
 - `int vpoly_fade(vpoly_t *p, int v, float *gain, int n)` — Fills gain[0..n) with the steal fade of voice v (all 1 when not stealing). Returns 0 when the gains are all 1, so the caller may skip the multiplication.
 - `void vpoly_end_block(vpoly_t *p, int v, int sounding)` — End of the block for voice v: after a completed fade, starts the pending note (or frees the voice); otherwise frees the voice when sounding == 0 (its envelope reached silence).
 
+## `dsp/fx/busfx.h`
+four effects of the rack that shape the whole mix rather than colour it: the output filter (a TPT state variable filter, low / high / band pass, its cutoff gliding about 5 ms), the crush (sample and hold, then the amplitude rounded to a number of bits: deliberately aliasing), the saturation (dist_t over the mix, scaled to the master's nominal peak) and the limiter (look-ahead). The saturation and the limiter fade in and out over 8 blocks when switched, since they delay the signal. Each keeps its settings across a reset (only its state is emptied). References: V. Zavalishin, The Art of VA Filter Design (the SVF); the limiter and the shaper: limiter.h, dist.h.
+- types: `busfx_filter_t`, `busfx_crush_t`, `busfx_sat_t`, `busfx_lim_t`
+- `void busfx_filter_init(busfx_filter_t *f, float sample_rate)`
+- `void busfx_filter_reset(busfx_filter_t *f)`
+- `void busfx_filter_set(busfx_filter_t *f, int mode, float cutoff_hz, float q)` — mode: 0 off, 1 lp, 2 hp, 3 bp; cutoff in Hz; q 0.5 .. ~10
+- `void busfx_filter_process(busfx_filter_t *f, float *L, float *R, int n)`
+- `void busfx_crush_init(busfx_crush_t *c, float sample_rate)`
+- `void busfx_crush_reset(busfx_crush_t *c)`
+- `void busfx_crush_set(busfx_crush_t *c, int bits, float rate_hz)` — bits: 2 .. 24 (24 off); rate_hz: the sample and hold (47 900 Hz and more: off)
+- `void busfx_crush_process(busfx_crush_t *c, float *L, float *R, int n)`
+- `void busfx_sat_init(busfx_sat_t *s, float sample_rate)`
+- `void busfx_sat_reset(busfx_sat_t *s)`
+- `void busfx_sat_set(busfx_sat_t *s, int mode, float drive_db, float tone_hz)` — mode: 0 off, 1 soft, 2 tube, 3 hard; drive in dB; tone_hz: the low-pass after it
+- `void busfx_sat_process(busfx_sat_t *s, float *L, float *R, int n)`
+- `void busfx_lim_init(busfx_lim_t *l, float sample_rate)`
+- `void busfx_lim_reset(busfx_lim_t *l)`
+- `void busfx_lim_set(busfx_lim_t *l, int on, float gain_db, float ceiling_db, float release_s)`
+- `void busfx_lim_process(busfx_lim_t *l, float *L, float *R, int n)`
+
 ## `dsp/fx/chorus.h`
 analog-style chorus/ensemble on short modulated delay lines (mono in, stereo out). Modes: I and II = two lines driven by one triangle LFO in antiphase (L/R), slow/deeper vs faster, in the manner of classic BBD chorus units; I+II = both LFOs summed; ENSEMBLE = three lines whose delays follow a slow and a fast sine 120 degrees apart (string-machine ensemble). The wet path is low-passed (~9 kHz, BBD bandwidth). Reference: Zolzer (ed.), DAFX, "Chorus".
 - types: `chorus_mode_t`, `chorus_t`

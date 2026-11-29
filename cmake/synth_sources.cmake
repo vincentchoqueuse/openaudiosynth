@@ -48,6 +48,7 @@ set(SYNTH_DSP_SOURCES
   dsp/fx/phaser.c
   dsp/fx/tape.c
   dsp/fx/flanger.c
+  dsp/fx/busfx.c
   dsp/fx/rack.c
   dsp/synth.c
 )

@@ -12,11 +12,14 @@ static const char *const chorus_labels[] = {"off", "I", "II", "I+II", "ensemble"
 
 static const char *const phaser_stage_labels[] = {"2", "4", "6", "8", "10", "12", NULL};
 /* the effects of the rack, by the id of their stage (synth_fx_stages) */
-static const char *const rack_labels[] = {"phaser", "flanger", "chorus", "delay", "reverb", "tape", "gain", "drive", NULL};
+static const char *const rack_labels[] = {"phaser", "flanger", "chorus", "delay", "reverb", "tape", "gain", "drive",
+                                          "outfilter", "crush", "saturation", "limiter", "none", NULL};
 static const char *const drive_labels[] = {"soft", "tube", "hard", "fold", NULL};
 static const char *const shimmer_labels[] = {"octave_up", "fifth_up", "twelfth_up", "octave_down", NULL};
 static const float shimmer_semitones[4] = {12.0f, 7.0f, 19.0f, -12.0f};
-#define SLOT(K, N) PARAM((K) < 6 ? RACK_P_SLOT_1 + (K) : (K) == 6 ? RACK_P_SLOT_7 : RACK_P_SLOT_8, "fx_slot" #N, "fx.rack.slot" #N, 0.0f, (float)(RACK_UNITS - 1), (float)K, PARAM_INT, "", 0, \
+/* a place's default names the effect of its number; the places 9 .. 12 name none (so the output filter and the
+ * crush stay in front, and the saturation and the limiter at the end) */
+#define SLOT(K, N) PARAM((K) < 6 ? RACK_P_SLOT_1 + (K) : (K) == 6 ? RACK_P_SLOT_7 : (K) == 7 ? RACK_P_SLOT_8 : RACK_P_SLOT_9 + (K) - 8, "fx_slot" #N, "fx.rack.slot" #N, 0.0f, (float)RACK_UNITS, (K) < 8 ? (float)(K) : (float)RACK_UNITS, PARAM_INT, "", 0, \
                            rack_labels, "the effect at this place of the rack (the signal goes through the places in order); an effect named twice keeps its first place, one not named goes just before the effect that usually follows it")
 
 static const char *const reverb_type_labels[] = {"plate", "room", "hall", "spring", NULL};
@@ -119,6 +122,7 @@ const param_desc_t rack_params[RACK_P_COUNT] = {
           "speed of the wow: 0.2-0.6 Hz a cassette that breathes, 1-2 Hz a warped record, 3-4 Hz a seasick vibrato"),
     PARAM(RACK_P_TAPE_SAG, "tape_sag", "fx.tape.sag", 0.0f, 1.0f, 0.0f, PARAM_LIN, "", 1, NULL,
           "now and then the tape drags: the pitch dips and comes back (0 = never, 0.3 a sag every few seconds, 1 about one a second)"),
+    SLOT(8, 9), SLOT(9, 10), SLOT(10, 11), SLOT(11, 12),
 };
 
 static void apply_extra(rack_t *f, int id);
@@ -132,6 +136,10 @@ void rack_init(rack_t *f, float sr, float *mem, size_t mem_floats, float max_del
         f->p[i] = rack_params[i].def;
     phaser_init(&f->phaser, sr);
     flanger_init(&f->flanger, sr);
+    busfx_filter_init(&f->outf, sr);
+    busfx_crush_init(&f->crush, sr);
+    busfx_sat_init(&f->sat, sr);
+    busfx_lim_init(&f->lim, sr);
     /* the tape's line from the end of the arena */
     f->has_tape = 0;
     if (mem && mem_floats > TAPE_MEM_FLOATS) {
@@ -200,10 +208,6 @@ static void set_shimmer(rack_t *f, float amount, float semitones)
     f->sh_rate = (fm_exp2(semitones * (1.0f / 12.0f)) - 1.0f) * (1.0f / (float)(RACK_SHIMMER_LEN - 8));
 }
 
-/* The order of the rack from what its places ask for: an effect named twice keeps its first place; an effect no
- * place names goes just before the one that follows it in the usual order (the last one: at the end). So naming
- * only the first place moves that effect to the front and leaves the others as they were, and every effect runs
- * once whatever the values are. */
 static void set_tape(rack_t *f)
 {
     const float *p = f->p;
@@ -211,6 +215,15 @@ static void set_tape(rack_t *f)
         tape_set(&f->tape, (int)p[RACK_P_TAPE], p[RACK_P_TAPE_WOW], p[RACK_P_TAPE_FLUTTER], p[RACK_P_TAPE_DRIVE],
                  p[RACK_P_TAPE_HISS], p[RACK_P_TAPE_TONE], p[RACK_P_TAPE_RATE], p[RACK_P_TAPE_SAG]);
 }
+
+/* The order of the rack from what its places ask for: an effect named twice keeps its first place; an effect no
+ * place names goes just before the one that follows it in the usual order (USUAL; the last one: at the end), and
+ * the output filter and the crush, at the head of that order, go to the front. So naming only the first place
+ * moves that effect to the front and leaves the others as they were, and every effect runs once whatever the
+ * values are. */
+static const uint8_t USUAL[RACK_UNITS] = {RACK_OUTFILTER, RACK_CRUSH, RACK_PHASER, RACK_FLANGER, RACK_CHORUS, RACK_DELAY,
+                                          RACK_REVERB, RACK_TAPE, RACK_GAIN, RACK_DRIVE, RACK_SATURATION, RACK_LIMITER};
+#define USUAL_HEAD 2 /* the output filter and the crush */
 
 static void rack_resolve(rack_t *f)
 {
@@ -221,12 +234,14 @@ static void rack_resolve(rack_t *f)
         if (e >= 0 && e < RACK_UNITS && !used[e])
             used[e] = 1, f->order[n++] = (uint8_t)e;
     }
-    for (int e = RACK_UNITS - 1; e >= 0; e--) { /* from the last: its follower is always placed already */
+    for (int u = RACK_UNITS - 1; u >= 0; u--) { /* from the last: its follower is always placed already */
+        const int e = USUAL[u];
         if (used[e])
             continue;
-        int at = n;
+        const int next = u + 1 < RACK_UNITS ? USUAL[u + 1] : -1;
+        int at = u < USUAL_HEAD && (u + 1 >= USUAL_HEAD) ? 0 : n; /* the head's last: at the front */
         for (int i = 0; i < n; i++)
-            if (f->order[i] == e + 1)
+            if (f->order[i] == next && (u >= USUAL_HEAD || u + 1 < USUAL_HEAD))
                 at = i;
         for (int i = n; i > at; i--)
             f->order[i] = f->order[i - 1];
@@ -252,6 +267,8 @@ static void apply_extra(rack_t *f, int id)
     else if (id == RACK_P_TAPE_MIX)
         return; /* read each block, ramped */
     else if (id == RACK_P_SLOT_8)
+        rack_resolve(f);
+    else if (id >= RACK_P_SLOT_9)
         rack_resolve(f);
     else if (id >= RACK_P_TAPE_RATE)
         set_tape(f);
@@ -290,9 +307,19 @@ void rack_recover(rack_t *f, float *mem, size_t mem_floats, float max_delay_s, f
     float p[RACK_P_COUNT];
     for (int i = 0; i < RACK_P_COUNT; i++)
         p[i] = f->p[i];
+    /* the effects on the mix keep their settings (the synth's), their state emptied */
+    const busfx_filter_t outf = f->outf;
+    const busfx_crush_t crush = f->crush;
+    const busfx_sat_t sat = f->sat;
+    const busfx_lim_t lim = f->lim;
     rack_init(f, f->sr, mem, mem_floats, max_delay_s, reverb_size);
     for (int i = 0; i < RACK_P_COUNT; i++)
         rack_set_param(f, i, param_to_norm(&rack_params[i], p[i]));
+    f->outf = outf, f->crush = crush, f->sat = sat, f->lim = lim;
+    busfx_filter_reset(&f->outf);
+    busfx_crush_reset(&f->crush);
+    busfx_sat_reset(&f->sat);
+    busfx_lim_reset(&f->lim);
 }
 
 static void apply(rack_t *f)
@@ -471,6 +498,22 @@ DSP_FAST_CODE void rack_process(rack_t *f, float *L, float *R, int n)
             }
             break;
         }
+        case RACK_OUTFILTER:
+            flush(f, L, R, n);
+            busfx_filter_process(&f->outf, L, R, n);
+            break;
+        case RACK_CRUSH:
+            flush(f, L, R, n);
+            busfx_crush_process(&f->crush, L, R, n);
+            break;
+        case RACK_SATURATION:
+            flush(f, L, R, n);
+            busfx_sat_process(&f->sat, L, R, n);
+            break;
+        case RACK_LIMITER:
+            flush(f, L, R, n);
+            busfx_lim_process(&f->lim, L, R, n);
+            break;
         default: stage_reverb(f, L, R, n); break;
         }
     flush(f, L, R, n);

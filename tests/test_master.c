@@ -128,11 +128,10 @@ static void test_saturation(void)
     }
     const float slope = 6.2831853f * 110.0f * amp / SR;
     CHECK(worst < 2.0f * slope, "saturation on/off: a step of %.5f (the sine's own %.5f)", (double)worst, (double)slope);
-    /* the sine brought to the master's nominal peak, -12 dBFS */
+    /* the sine brought to the mix's nominal peak, -12 dBFS, by the part's level */
     const float master_db = 20.0f * log10f(0.25f / max_abs(L2 + N / 2, N / 2)) - 6.0f; /* the part's level: +6 dB */
     sine_note(57);
-    setpart(SYNTH_PART_LEVEL, 6.0f);
-    setg(SYNTH_PARAM_MASTER_DB, master_db);
+    setpart(SYNTH_PART_LEVEL, 6.0f + master_db);
     render(L2, R2, N);
     spectrum_db(L2 + N - NFFT, NFFT, db);
     const float h3_clean = level_at(660.0f) - level_at(220.0f);
@@ -140,8 +139,7 @@ static void test_saturation(void)
     /* soft: odd harmonics, no even ones; tube: even ones too; the level about the same */
     for (int mode = 1; mode <= 2; mode++) {
         sine_note(57);
-        setpart(SYNTH_PART_LEVEL, 6.0f);
-        setg(SYNTH_PARAM_MASTER_DB, master_db);
+        setpart(SYNTH_PART_LEVEL, 6.0f + master_db); /* the saturation runs in the rack, before the master */
         setg(SYNTH_PARAM_SATURATION, (float)mode);
         setg(SYNTH_PARAM_SATURATION_DRIVE, 18.0f);
         render(L, R, N);

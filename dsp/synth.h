@@ -84,7 +84,7 @@ enum {
     SYNTH_PARAM_FLANGER_DEPTH,   /* 0 .. 1 */
     SYNTH_PARAM_FLANGER_FEEDBACK, /* -0.9 .. 0.9 */
     /* the effect rack: which effect sits at each place of the bus, in the order the signal goes through */
-    SYNTH_PARAM_FX_SLOT_1,       /* phaser, flanger, chorus, delay, reverb, tape, gain, drive (default: in that order; the 7th and 8th places: SYNTH_PARAM_FX_SLOT_7, _8) */
+    SYNTH_PARAM_FX_SLOT_1,       /* phaser, flanger, chorus, delay, reverb, tape, gain, drive, outfilter, crush, saturation, limiter (default: in that order; the 7th to 12th places: SYNTH_PARAM_FX_SLOT_7 .. _12) */
     SYNTH_PARAM_FX_SLOT_6 = SYNTH_PARAM_FX_SLOT_1 + 5,
     /* tape: wow, flutter, saturation, loss of highs and hiss on the whole signal (a place of the rack) */
     SYNTH_PARAM_TAPE,            /* off, on */
@@ -113,6 +113,10 @@ enum {
     SYNTH_PARAM_DRIVE_MIX,       /* dry / wet: 0 (off, default) .. 1 */
     SYNTH_PARAM_TAPE_RATE,       /* speed of the tape's wow: 0.1 .. 4 Hz (default 0.55) */
     SYNTH_PARAM_TAPE_SAG,        /* the tape now and then drags, the pitch dips: 0 (never, default) .. 1 */
+    SYNTH_PARAM_FX_SLOT_9,       /* places 9 .. 12 of the rack: the output filter, the crush, the saturation and the limiter
+                                    are effects of the rack too (outfilter, crush, saturation, limiter); by default these
+                                    places name nothing, so the filter and the crush run first and the other two last */
+    SYNTH_PARAM_FX_SLOT_12 = SYNTH_PARAM_FX_SLOT_9 + 3,
     SYNTH_PARAM_GLOBAL_END
 };
 

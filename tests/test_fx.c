@@ -365,7 +365,7 @@ static void rack_render(const int *slots, float *L, float *R, int n)
     synth_set_param(s, SYNTH_PARAM_TAPE, 1.0f);
     if (slots)
         for (int k = 0; k < 6; k++)
-            synth_set_param(s, SYNTH_PARAM_FX_SLOT_1 + k, (float)slots[k] / 6.0f);
+            synth_set_param(s, SYNTH_PARAM_FX_SLOT_1 + k, ((float)slots[k] + 0.25f) / 12.0f); /* 12 effects and none: 0 .. 12 */
     const uint8_t on[3] = {0x90, 57, 100}, off[3] = {0x80, 57, 0};
     synth_midi(s, on, 3, 0);
     for (int i = 0; i < n; i += 64) {
@@ -408,6 +408,37 @@ static void test_rack(void)
     rack_render(front, L, R, n);
     rack_render(moved, L2, R2, n);
     CHECK(memcmp(L, L2, bytes) == 0 && memcmp(R, R2, bytes) == 0, "rack: naming the first place alone does not keep the others in the usual order");
+
+    /* the saturation is an effect of the rack too: named first, it drives the dry note and leaves the echoes and the
+     * tail clean, at its usual place (last) it drives them all: the two differ */
+    {
+        float *A = L, *B = L2;
+        for (int run = 0; run < 2; run++) {
+            synth_t *s = synth_default();
+            synth_init(s, 48000.0f);
+            synth_set_engine(s, SYNTH_ENGINE_VA);
+            synth_set_param(s, SYNTH_PARAM_DELAY_MIX, 0.5f);
+            synth_set_param(s, SYNTH_PARAM_REVERB_MIX, 0.5f);
+            synth_set_param(s, SYNTH_PARAM_SATURATION, 0.34f);      /* soft */
+            synth_set_param(s, SYNTH_PARAM_SATURATION_DRIVE, 1.0f); /* 24 dB */
+            if (run)
+                synth_set_param(s, SYNTH_PARAM_FX_SLOT_1, (10.0f + 0.25f) / 12.0f); /* saturation first */
+            const uint8_t on[3] = {0x90, 45, 110}, off[3] = {0x80, 45, 0};
+            synth_midi(s, on, 3, 0);
+            float *X = run ? B : A;
+            for (int i = 0; i < n; i += 64) {
+                if (i == 12032)
+                    synth_midi(s, off, 3, 0);
+                synth_render(s, X + i, R + i, n - i < 64 ? n - i : 64);
+            }
+        }
+        double d = 0.0, e = 0.0;
+        for (int i = 0; i < n; i++)
+            d += (double)(A[i] - B[i]) * (double)(A[i] - B[i]), e += (double)A[i] * (double)A[i];
+        printf("  saturation first against last: difference %.1f dB of the signal\n", 10.0 * log10(d / e + 1e-30));
+        CHECK(all_finite_bounded(B, n, 1.0f) && d > 0.01 * e, "rack: the saturation moved first sounds the same (%.1f dB)",
+              10.0 * log10(d / e + 1e-30));
+    }
 
     /* orders of the six: finite and bounded */
     int order[6], bad = 0;

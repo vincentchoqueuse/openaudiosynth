@@ -12,10 +12,7 @@
 #include "engines/engine.h"
 #include "engines/registry.h"
 #include "filter/dcblock.h"
-#include "filter/svf_tpt.h"
-#include "fx/dist.h"
 #include "fx/rack.h"
-#include "fx/limiter.h"
 #include "mod/partmod.h"
 #include "mod/tempo.h"
 #include "global_params.h"
@@ -78,10 +75,6 @@ typedef struct {
     int switching, next_engine; /* switching: blocks waited for the old voices to fade (0: none) */
     float p[SYNTH_PART_COUNT]; /* mixer strip (physical values) */
     smooth_t gain;
-    svf_t out_f[2];  /* the output filter, left and right */
-    float out_oct;   /* its cutoff (log2 Hz), smoothed per block */
-    int out_mode;    /* the mode it was last set to (a change resets it) */
-    float crush_hold[2], crush_acc; /* crush: the samples held, the phase of the next one */
     float gain_prev;
     uint8_t sounding_note[128]; /* note sent to the engine for each received note (0xFF: none): transpose-safe note-offs */
     int16_t mpe_note[16];       /* MPE: note playing on each channel (-1: none) */
@@ -116,20 +109,8 @@ struct synth {
     float gbase[SYNTH_GLOBAL_COUNT];
     float gapplied[SYNTH_GLOBAL_COUNT]; /* the value a macro gave them */
     uint8_t gheld[SYNTH_GLOBAL_COUNT];  /* 1 while a macro target holds them (master, effects, output filter) */
-    int out_mode;                       /* output filter: 0 off, 1 lp, 2 hp, 3 bp */
-    float out_cutoff, out_q, out_glide; /* Hz, Q, per-block glide of the cutoff */
-    int crush_bits;                     /* 24 = off */
-    float crush_rate;                   /* Hz, the sample rate itself = off */
     smooth_t master;
     float master_prev;
-    dist_t sat[2];                      /* master saturation, per channel */
-    int sat_mode, sat_run;              /* the mode chosen, and the one running (kept while fading out) */
-    float sat_drive, sat_tone;
-    float sat_mix, sat_mix_prev;        /* 1 while on: faded in and out over 8 blocks */
-    limiter_t lim;
-    int lim_on;
-    float lim_mix, lim_mix_prev;        /* 1 while on: the limited signal, faded in and out over 8 blocks */
-    float lim_gain, lim_ceiling, lim_release;
     dcblock_t dc[2];
     uint32_t nan_count;
 };
@@ -202,12 +183,6 @@ static void part_init(synth_t *s, int k)
     pt->p[SYNTH_PART_CHANNEL - SYNTH_PART_PARAM] = k == 0 ? 0.0f : (float)(k + 1);
     smooth_init(&pt->gain, 0.005f, s->sr / (float)SYNTH_BLOCK, 1.0f);
     pt->gain_prev = 1.0f;
-    for (int c = 0; c < 2; c++)
-        svf_init(&pt->out_f[c], s->sr);
-    pt->out_mode = 0;
-    pt->out_oct = 11.0f;
-    pt->crush_hold[0] = pt->crush_hold[1] = 0.0f;
-    pt->crush_acc = 1.0f;
     pt->switching = 0;
     partmod_init(&pt->mod, s->sr, 0x5EED0u + (uint32_t)k);
     pt->kit = 0;
@@ -470,42 +445,29 @@ static void global_apply(synth_t *s, int id, float norm)
 {
     if (id == SYNTH_PARAM_MASTER_DB)
         s->master_db = param_from_norm(synth_global_param(SYNTH_PARAM_MASTER_DB - SYNTH_PARAM_GLOBAL), norm);
-    else if (id == SYNTH_PARAM_OUT_FILTER)
-        s->out_mode = (int)param_from_norm(synth_global_param(SYNTH_PARAM_OUT_FILTER - SYNTH_PARAM_GLOBAL), norm);
-    else if (id == SYNTH_PARAM_OUT_CUTOFF)
-        s->out_cutoff = param_from_norm(synth_global_param(SYNTH_PARAM_OUT_CUTOFF - SYNTH_PARAM_GLOBAL), norm);
-    else if (id == SYNTH_PARAM_CRUSH_BITS)
-        s->crush_bits = (int)param_from_norm(synth_global_param(SYNTH_PARAM_CRUSH_BITS - SYNTH_PARAM_GLOBAL), norm);
-    else if (id == SYNTH_PARAM_CRUSH_RATE)
-        s->crush_rate = param_from_norm(synth_global_param(SYNTH_PARAM_CRUSH_RATE - SYNTH_PARAM_GLOBAL), norm);
-    else if (id == SYNTH_PARAM_OUT_RESO)
-        s->out_q = 0.5f * fm_exp2(4.3f * param_from_norm(synth_global_param(SYNTH_PARAM_OUT_RESO - SYNTH_PARAM_GLOBAL), norm)); /* 0.5 .. ~10 */
-    else if (id >= SYNTH_PARAM_SATURATION && id <= SYNTH_PARAM_SATURATION_TONE) {
+    else if (id == SYNTH_PARAM_OUT_FILTER || id == SYNTH_PARAM_OUT_CUTOFF || id == SYNTH_PARAM_OUT_RESO) {
+        busfx_filter_t *f = &s->fx.outf;
         const float v = param_from_norm(synth_global_param(id - SYNTH_PARAM_GLOBAL), norm);
-        if (id == SYNTH_PARAM_SATURATION)
-            s->sat_mode = (int)v;
-        else if (id == SYNTH_PARAM_SATURATION_DRIVE)
-            s->sat_drive = v;
+        if (id == SYNTH_PARAM_OUT_FILTER)
+            busfx_filter_set(f, (int)v, f->cutoff, f->q);
+        else if (id == SYNTH_PARAM_OUT_CUTOFF)
+            busfx_filter_set(f, f->mode, v, f->q);
         else
-            s->sat_tone = v;
-        static const dist_mode_t modes[4] = {DIST_OFF, DIST_SOFT, DIST_TUBE, DIST_HARD};
-        if (s->sat_mode > 0)
-            s->sat_run = dsp_clampi(s->sat_mode, 1, 3);
-        s->sat_mix = s->sat_mode > 0 ? 1.0f : 0.0f;
-        for (int c = 0; c < 2; c++)
-            dist_set(&s->sat[c], modes[s->sat_run], s->sat_drive, s->sat_tone, 1.0f);
+            busfx_filter_set(f, f->mode, f->cutoff, 0.5f * fm_exp2(4.3f * v)); /* 0.5 .. ~10 */
+    } else if (id == SYNTH_PARAM_CRUSH_BITS || id == SYNTH_PARAM_CRUSH_RATE) {
+        busfx_crush_t *c = &s->fx.crush;
+        const float v = param_from_norm(synth_global_param(id - SYNTH_PARAM_GLOBAL), norm);
+        busfx_crush_set(c, id == SYNTH_PARAM_CRUSH_BITS ? (int)v : c->bits, id == SYNTH_PARAM_CRUSH_RATE ? v : c->rate);
+    } else if (id >= SYNTH_PARAM_SATURATION && id <= SYNTH_PARAM_SATURATION_TONE) {
+        busfx_sat_t *x = &s->fx.sat;
+        const float v = param_from_norm(synth_global_param(id - SYNTH_PARAM_GLOBAL), norm);
+        busfx_sat_set(x, id == SYNTH_PARAM_SATURATION ? (int)v : x->mode, id == SYNTH_PARAM_SATURATION_DRIVE ? v : x->drive,
+                      id == SYNTH_PARAM_SATURATION_TONE ? v : x->tone);
     } else if (id >= SYNTH_PARAM_LIMITER && id <= SYNTH_PARAM_LIMITER_RELEASE) {
+        busfx_lim_t *l = &s->fx.lim;
         const float v = param_from_norm(synth_global_param(id - SYNTH_PARAM_GLOBAL), norm);
-        if (id == SYNTH_PARAM_LIMITER)
-            s->lim_on = (int)v;
-        else if (id == SYNTH_PARAM_LIMITER_GAIN)
-            s->lim_gain = v;
-        else if (id == SYNTH_PARAM_LIMITER_CEILING)
-            s->lim_ceiling = v;
-        else
-            s->lim_release = v;
-        s->lim_mix = s->lim_on ? 1.0f : 0.0f;
-        limiter_set(&s->lim, s->lim_gain, s->lim_ceiling, s->lim_release);
+        busfx_lim_set(l, id == SYNTH_PARAM_LIMITER ? (int)v : l->on, id == SYNTH_PARAM_LIMITER_GAIN ? v : l->gain,
+                      id == SYNTH_PARAM_LIMITER_CEILING ? v : l->ceiling, id == SYNTH_PARAM_LIMITER_RELEASE ? v : l->release);
     } else
         rack_set_param(&s->fx, rack_index(id), norm);
 }
@@ -614,66 +576,6 @@ static inline float softclip(float x)
     return x < 0.0f ? -y : y;
 }
 
-/* The saturation of the mix (dist_t, made for a voice's typical peak of 0.7) at the master's nominal peak of
- * 0.25 (-12 dBFS): scaled up into it and back down. Faded in and out over 8 blocks (its oversampling delays the
- * signal); it runs only while on or fading. */
-#define SAT_SCALE 2.8f
-#define MASTER_FADE_STEP 0.125f /* the saturation and the limiter fade in and out over 8 blocks */
-
-/* the fade of a master stage one block further toward its target (0 off, 1 on) */
-static inline float fade_step(float m0, float target)
-{
-    return target > m0 ? dsp_minf(m0 + MASTER_FADE_STEP, target) : dsp_maxf(m0 - MASTER_FADE_STEP, target);
-}
-
-/* the processed signal y (times post) mixed into L and R by a fade ramping from m0 to m1 over the block */
-static inline void fade_into(float *L, float *R, const float *yl, const float *yr, float post, float m0, float m1, int n)
-{
-    const float dm = (m1 - m0) / (float)n;
-    for (int i = 0; i < n; i++) {
-        const float m = m0 + dm * (float)(i + 1);
-        L[i] += (yl[i] * post - L[i]) * m;
-        R[i] += (yr[i] * post - R[i]) * m;
-    }
-}
-
-static void master_saturate(synth_t *s, float *L, float *R, int n)
-{
-    const float m0 = s->sat_mix_prev, m1 = fade_step(m0, s->sat_mix);
-    s->sat_mix_prev = m1;
-    if (m0 <= 0.0f && m1 <= 0.0f)
-        return;
-    if (m0 <= 0.0f)
-        dist_reset(&s->sat[0]), dist_reset(&s->sat[1]);
-    float yl[SYNTH_BLOCK], yr[SYNTH_BLOCK];
-    for (int i = 0; i < n; i++)
-        yl[i] = L[i] * SAT_SCALE, yr[i] = R[i] * SAT_SCALE;
-    dist_process(&s->sat[0], yl, yl, n);
-    dist_process(&s->sat[1], yr, yr, n);
-    fade_into(L, R, yl, yr, 1.0f / SAT_SCALE, m0, m1, n);
-}
-
-/* The limiter, faded in and out over 8 blocks (about 5 ms) when switched, since it delays the signal by its
- * look-ahead; it runs only while on or fading, and starts empty. */
-static void master_limit(synth_t *s, float *L, float *R, int n)
-{
-    const float m0 = s->lim_mix_prev, m1 = fade_step(m0, s->lim_mix);
-    s->lim_mix_prev = m1;
-    if (m0 <= 0.0f && m1 <= 0.0f)
-        return;
-    if (m0 <= 0.0f)
-        limiter_reset(&s->lim);
-    if (m0 >= 1.0f && m1 >= 1.0f) {
-        limiter_process(&s->lim, L, R, n);
-        return;
-    }
-    float yl[SYNTH_BLOCK], yr[SYNTH_BLOCK];
-    for (int i = 0; i < n; i++)
-        yl[i] = L[i], yr[i] = R[i];
-    limiter_process(&s->lim, yl, yr, n);
-    fade_into(L, R, yl, yr, 1.0f, m0, m1, n);
-}
-
 /* 1 if every sample of the stereo block is finite: x * 0 is 0 for any finite x, NaN for NaN and Inf */
 static inline int block_finite(const float *L, const float *R, int n)
 {
@@ -689,9 +591,6 @@ static void fx_recover(synth_t *s)
     rack_recover(&s->fx, s->fx_mem, SYNTH_FX_MEM_FLOATS, SYNTH_FX_MAX_DELAY_S, SYNTH_FX_REVERB_SIZE);
     dcblock_reset(&s->dc[0]);
     dcblock_reset(&s->dc[1]);
-    dist_reset(&s->sat[0]);
-    dist_reset(&s->sat[1]);
-    limiter_reset(&s->lim);
     s->nan_count++;
 }
 
@@ -721,46 +620,6 @@ static DSP_FAST_CODE int part_render(synth_t *s, synth_part_t *pt, float *busL, 
         }
         engine_start(s, pt, pt->next_engine);
         pt->switching = 0;
-    }
-    /* output filter: the same setting on every part, each with its own state; the cutoff glides (about 5 ms) */
-    if (s->out_mode > 0) {
-        if (pt->out_mode != s->out_mode) {
-            static const svf_mode_t mode[4] = {SVF_LP, SVF_LP, SVF_HP, SVF_BP};
-            for (int c = 0; c < 2; c++) {
-                svf_reset(&pt->out_f[c]);
-                svf_set_mode(&pt->out_f[c], mode[s->out_mode]);
-            }
-            pt->out_mode = s->out_mode;
-            pt->out_oct = fm_log2(s->out_cutoff);
-        }
-        pt->out_oct += (fm_log2(s->out_cutoff) - pt->out_oct) * s->out_glide;
-        const float fc = dsp_minf(fm_exp2(pt->out_oct), 0.45f * s->sr);
-        for (int c = 0; c < 2; c++)
-            svf_set(&pt->out_f[c], fc, s->out_q);
-        svf_process(&pt->out_f[0], L, L, n);
-        svf_process(&pt->out_f[1], R, R, n);
-    } else {
-        pt->out_mode = 0;
-    }
-    /* crush: sample and hold at crush_rate, then the amplitude rounded to crush_bits (deliberately aliasing) */
-    const int crush_rate_on = s->crush_rate < 47900.0f; /* the top of its range is off, whatever the sample rate */
-    if (s->crush_bits < 24 || crush_rate_on) {
-        const float step = crush_rate_on ? dsp_minf(s->crush_rate / s->sr, 1.0f) : 1.0f;
-        /* the steps span the instruments' nominal level (-12 dBFS), not full scale: a few bits stay audible */
-        const float q = (float)(1 << (dsp_clampi(s->crush_bits, 2, 24) - 1)) * 4.0f, iq = 1.0f / q;
-        for (int i = 0; i < n; i++) {
-            pt->crush_acc += step;
-            if (pt->crush_acc >= 1.0f) {
-                pt->crush_acc -= 1.0f;
-                pt->crush_hold[0] = L[i], pt->crush_hold[1] = R[i];
-                if (s->crush_bits < 24)
-                    for (int c = 0; c < 2; c++) { /* round to the nearest step */
-                        const float v = pt->crush_hold[c] * q;
-                        pt->crush_hold[c] = (float)(int)(v + (v >= 0.0f ? 0.5f : -0.5f)) * iq;
-                    }
-            }
-            L[i] = pt->crush_hold[0], R[i] = pt->crush_hold[1];
-        }
     }
     /* level (smoothed, mute = silent) and balance: centre keeps both sides at gain 1 */
     const float target = part_p(pt, SYNTH_PART_MUTE) > 0.5f ? 0.0f : fm_db2lin(part_p(pt, SYNTH_PART_LEVEL));
@@ -827,10 +686,8 @@ static DSP_FAST_CODE void render_block(synth_t *s)
     dsp_ramp_mul(L, g0, g1, n);
     dsp_ramp_mul(R, g0, g1, n);
 
-    master_saturate(s, L, R, n);
     dcblock_process(&s->dc[0], L, L, n);
     dcblock_process(&s->dc[1], R, R, n);
-    master_limit(s, L, R, n);
     for (int i = 0; i < n; i++) {
         L[i] = softclip(L[i]);
         R[i] = softclip(R[i]);
@@ -884,7 +741,6 @@ void synth_init(synth_t *s, float sample_rate)
 {
     dsp_denormals_off();
     s->sr = sample_rate;
-    s->out_glide = 1.0f - fm_exp2(-FM_LOG2E * (float)SYNTH_BLOCK / (0.005f * sample_rate)); /* cutoff glide, 5 ms */
     if (!g_engine_mem_built) {
         for (int id = 0; id < SYNTH_ENGINE_COUNT; id++)
             if (engine_registry[id]->shared_build) {
@@ -908,12 +764,6 @@ void synth_init(synth_t *s, float sample_rate)
     s->a4_hz = 440.0f;
     tuning_apply(s);
     s->master_db = synth_global_param(SYNTH_PARAM_MASTER_DB - SYNTH_PARAM_GLOBAL)->def;
-    for (int c = 0; c < 2; c++)
-        dist_init(&s->sat[c], sample_rate);
-    limiter_init(&s->lim, sample_rate);
-    s->lim_mix = s->lim_mix_prev = 0.0f;
-    s->sat_run = 1;
-    s->sat_mix = s->sat_mix_prev = 0.0f;
     for (int g = 0; g < SYNTH_GLOBAL_COUNT; g++) {
         const param_desc_t *d = synth_global_param(g);
         s->gbase[g] = param_to_norm(d, d->def);

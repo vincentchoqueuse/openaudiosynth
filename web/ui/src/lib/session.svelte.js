@@ -179,19 +179,22 @@ class Session {
   // a synth parameter id: the engine's (0..255) or a shared one (master, effects...)
   paramById = (id) => (id >= 0 && id < 256 ? this.engine?.params[id] : this.shared.find((d) => d.id === id));
 
-  // ---- the effect rack: the bus effects (phaser, flanger, chorus, delay, reverb) in the order of its five places
-  // (fx_slot1..5); read as the synth does: an effect named twice keeps its first place, one not named goes just before the effect that usually follows it ----
-  rackUnits = $derived(this.byName.fx_slot1?.labels ?? []);
+  // ---- the effect rack: every effect (output filter, crush, phaser ... distortion, saturation, limiter) in the
+  // order of its places (fx_slot1..12); read as the synth does (dsp/fx/rack.c rack_resolve): an effect named twice
+  // keeps its first place; one not named goes just before the effect that usually follows it (the order of the
+  // catalog's effect stages), and the output filter and the crush, at the head of that order, to the front ----
+  rackUnits = $derived((this.byName.fx_slot1?.labels ?? []).filter((x) => x !== 'none'));
   rack = $derived.by(() => {
-    const units = this.rackUnits, out = [];
+    const labels = this.byName.fx_slot1?.labels ?? [], units = this.rackUnits, out = [];
+    const usual = (this.catalog?.fx ?? []).map((st) => st.id).filter((id) => units.includes(id)), HEAD = 2;
     for (let k = 1; k <= units.length; k++) {
-      const e = units[Math.round(this.getP(`fx_slot${k}`))];
-      if (e && !out.includes(e)) out.push(e);
+      const e = labels[Math.round(this.getP(`fx_slot${k}`))];
+      if (e && units.includes(e) && !out.includes(e)) out.push(e);
     }
-    for (let i = units.length - 1; i >= 0; i--) { // one not named: just before the effect that usually follows it
-      if (out.includes(units[i])) continue;
-      const at = out.indexOf(units[i + 1]);
-      out.splice(at < 0 ? out.length : at, 0, units[i]);
+    for (let u = usual.length - 1; u >= 0; u--) {
+      if (out.includes(usual[u])) continue;
+      const head = u < HEAD, at = head && u + 1 >= HEAD ? 0 : out.indexOf(usual[u + 1]);
+      out.splice(at < 0 ? out.length : at, 0, usual[u]);
     }
     return out;
   });

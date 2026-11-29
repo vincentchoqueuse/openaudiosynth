@@ -1,6 +1,6 @@
 // rack.svelte.js — the effects of the rack as records of the Synth table: an effect is in the table when it is on,
 // when a macro moves it, or since it was added (so a mix dragged to 0 does not take it out); Remove switches it off
-// and takes it out. The effects play in the order they were added (fx_slot1..6, session.setRack): one added goes
+// and takes it out. The effects play in the order they were added (fx_slot1..12, session.setRack): one added goes
 // after those in use; replace puts another effect in one's place (its slot's menu). What was added or removed lasts while the sound is the same.
 import { session as s } from './session.svelte.js';
 import { fxStages, stageOn, toggleStage } from './stages.js';

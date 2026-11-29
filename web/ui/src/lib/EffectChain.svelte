@@ -1,6 +1,6 @@
-<!-- EffectChain.svelte — the effects as a table like the instrument's (DataTable), one row per stage in the order the
-     sound goes through them: the fixed stages before the rack (output filter, crush), a fixed number of places
-     (SLOTS, more only when a sound uses more), then the fixed stages after it (master, saturation, limiter). Columns:
+<!-- EffectChain.svelte — the effects as a table like the instrument's (DataTable), one row per place in the order the
+     sound goes through them: every effect is in a place, the output filter, the crush, the saturation and the limiter
+     too (SLOTS places at least, more when a sound uses more), then the master, the output level, always last. Columns:
      the type, the name (a place: its number and a menu, None or an effect not in another place), On (a switch, a lock
      when always on), the summary of its main settings, and for an effect in a place, up / down to move it in the
      chain. A click on a row, or its arrow, opens it in the side panel (its dry / wet first: StagePanel); None takes

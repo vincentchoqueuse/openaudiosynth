@@ -9,7 +9,8 @@
  * highs lost, hiss at its level, saturation that holds the peak, deterministic. Shimmer: the tail of a pure tone gains
  * its octave, bounded at full amount with an endless decay. Equalizer: untouched while off, the gain it says at the
  * centre of a bell and inside a shelf (within 0.3 dB), flat far from its bands, a narrow cut narrow, bounded and
- * deterministic while its settings sweep fast. */
+ * deterministic while its settings sweep fast. Auto-pan and width: untouched at rest, constant power, on the grid,
+ * mono and doubled side. */
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -18,6 +19,7 @@
 #include "fx/delay.h"
 #include "fx/dist.h"
 #include "fx/eq.h"
+#include "fx/spatial.h"
 #include "fx/flanger.h"
 #include "fx/rack.h"
 #include "fx/phaser.h"
@@ -368,7 +370,7 @@ static void rack_render(const int *slots, float *L, float *R, int n)
     synth_set_param(s, SYNTH_PARAM_TAPE, 1.0f);
     if (slots)
         for (int k = 0; k < 6; k++)
-            synth_set_param(s, SYNTH_PARAM_FX_SLOT_1 + k, ((float)slots[k] + 0.25f) / 12.0f); /* 12 effects and none: 0 .. 12 */
+            synth_set_param(s, SYNTH_PARAM_FX_SLOT_1 + k, ((float)slots[k] + 0.25f) / 14.0f); /* 14 effects and none: 0 .. 14 */
     const uint8_t on[3] = {0x90, 57, 100}, off[3] = {0x80, 57, 0};
     synth_midi(s, on, 3, 0);
     for (int i = 0; i < n; i += 64) {
@@ -425,7 +427,7 @@ static void test_rack(void)
             synth_set_param(s, SYNTH_PARAM_SATURATION, 0.34f);      /* soft */
             synth_set_param(s, SYNTH_PARAM_SATURATION_DRIVE, 1.0f); /* 24 dB */
             if (run)
-                synth_set_param(s, SYNTH_PARAM_FX_SLOT_1, (7.0f + 0.25f) / 12.0f); /* the distortion (the saturation now) first */
+                synth_set_param(s, SYNTH_PARAM_FX_SLOT_1, (7.0f + 0.25f) / 14.0f); /* the distortion (the saturation now) first */
             const uint8_t on[3] = {0x90, 45, 110}, off[3] = {0x80, 45, 0};
             synth_midi(s, on, 3, 0);
             float *X = run ? B : A;
@@ -683,6 +685,64 @@ static void test_eq(void)
         finite &= isfinite(A[0][i]) != 0, pk = fmaxf(pk, fabsf(A[0][i]));
     CHECK(finite && pk < 8.0f, "eq swept: finite %d, peak %g", finite, (double)pk);
     CHECK(memcmp(A[0], A[1], sizeof A[0]) == 0, "eq: not deterministic");
+}
+
+/* the auto-pan: untouched at depth 0; at depth 1 on a mono sine, the power L^2 + R^2 the same everywhere (constant
+ * power) while the sound goes from one side to the other at its rate; on the tempo's grid, the right side at its
+ * fullest a quarter of the way through each cycle. The width: 1 untouched, 0 mono, 2 the side doubled. */
+static void test_spatial(void)
+{
+    enum { N = 48000 };
+    static float L[N], R[N], L2[N];
+    static autopan_t a;
+    for (int i = 0; i < N; i++)
+        L[i] = R[i] = L2[i] = 0.3f * sinf(0.07f * (float)i);
+    autopan_init(&a, 48000.0f);
+    for (int i = 0; i < N; i += SYNTH_BLOCK)
+        autopan_process(&a, L + i, R + i, SYNTH_BLOCK, 0.0f, 2.0f, 0, -1.0f);
+    CHECK(memcmp(L, L2, sizeof L) == 0, "auto-pan at depth 0 changed the sound");
+
+    autopan_init(&a, 48000.0f);
+    for (int i = 0; i < N; i++)
+        L[i] = R[i] = 0.5f;
+    for (int i = 0; i < N; i += SYNTH_BLOCK)
+        autopan_process(&a, L + i, R + i, SYNTH_BLOCK, 1.0f, 2.0f, 0, -1.0f);
+    float pmin = 1e9f, pmax = 0.0f, lmin = 1e9f, lmax = 0.0f;
+    for (int i = 0; i < N; i++) {
+        const float pw = L[i] * L[i] + R[i] * R[i];
+        pmin = fminf(pmin, pw), pmax = fmaxf(pmax, pw), lmin = fminf(lmin, L[i]), lmax = fmaxf(lmax, L[i]);
+    }
+    printf("  auto-pan depth 1: power %.4f .. %.4f, left %.3f .. %.3f\n", (double)pmin, (double)pmax, (double)lmin, (double)lmax);
+    CHECK(10.0f * log10f(pmax / pmin) < 0.1f && lmin < 0.02f && lmax > 0.69f,
+          "auto-pan: power %.4f .. %.4f (constant expected), left %.3f .. %.3f (0 .. 0.707 expected)", (double)pmin,
+          (double)pmax, (double)lmin, (double)lmax);
+    /* 2 Hz: the left at its quietest every 0.5 s */
+    int at = 0;
+    for (int i = 0; i < 24000; i++)
+        if (L[i] < L[at])
+            at = i;
+    CHECK(abs(at - 6000) < 64 || abs(at - 30000) < 64, "auto-pan at 2 Hz: the left quietest at %d (6000 expected)", at);
+    /* on the grid: the phase is the grid's (a quarter cycle: all right) */
+    autopan_init(&a, 48000.0f);
+    L[0] = R[0] = 1.0f;
+    float gl[1] = {1.0f}, gr[1] = {1.0f};
+    for (int k = 0; k < 3; k++)
+        gl[0] = gr[0] = 1.0f, autopan_process(&a, gl, gr, 1, 1.0f, 0.0f, 0, 0.25f);
+    CHECK(gl[0] < 0.01f && gr[0] > 1.40f, "auto-pan on the grid at a quarter cycle: L %.3f R %.3f (0, 1.414 expected)",
+          (double)gl[0], (double)gr[0]);
+
+    /* width */
+    float l[4] = {1.0f, 0.2f, -0.5f, 0.3f}, r[4] = {0.0f, 0.4f, 0.5f, 0.3f}, l0[4], r0[4];
+    memcpy(l0, l, sizeof l), memcpy(r0, r, sizeof r);
+    width_process(l, r, 4, 1.0f, 1.0f);
+    CHECK(memcmp(l, l0, sizeof l) == 0 && memcmp(r, r0, sizeof r) == 0, "width 1 changed the sound");
+    width_process(l, r, 4, 0.0f, 0.0f);
+    CHECK(fabsf(l[0] - r[0]) < 1e-7f && fabsf(l[2] - r[2]) < 1e-7f && fabsf(l[0] - 0.5f) < 1e-7f, "width 0: not mono (%g %g)",
+          (double)l[0], (double)r[0]);
+    memcpy(l, l0, sizeof l), memcpy(r, r0, sizeof r);
+    width_process(l, r, 4, 2.0f, 2.0f);
+    CHECK(fabsf((l[0] - r[0]) - 2.0f * (l0[0] - r0[0])) < 1e-6f && fabsf((l[0] + r[0]) - (l0[0] + r0[0])) < 1e-6f,
+          "width 2: the side not doubled or the mid moved");
 }
 
 static void test_shimmer(void)
@@ -956,6 +1016,7 @@ void suite_fx(void)
     test_tape();
     test_shimmer();
     test_eq();
+    test_spatial();
     test_modfx();
     test_dist();
     test_delay();

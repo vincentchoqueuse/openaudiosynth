@@ -4,6 +4,7 @@
  * rate and ramped per sample. */
 #include "rack.h"
 #include "../core/fastmath.h"
+#include "../mod/tempo.h"
 
 #define SHIMMER_K 5.0f /* gain of the shimmer's return at amount 1, times (1 - decay) */
 #define IDLE_AFTER_S 20.0f /* keep computing a muted effect this long so its tail empties */
@@ -13,16 +14,17 @@ static const char *const chorus_labels[] = {"off", "I", "II", "I+II", "ensemble"
 static const char *const phaser_stage_labels[] = {"2", "4", "6", "8", "10", "12", NULL};
 /* the effects of the rack, by the id of their stage (synth_fx_stages) */
 static const char *const rack_labels[] = {"phaser", "flanger", "chorus", "delay", "reverb", "tape", "gain", "drive",
-                                          "outfilter", "crush", "limiter", "eq", "none", NULL};
+                                          "outfilter", "crush", "limiter", "eq", "autopan", "width", "none", NULL};
 static const char *const drive_labels[] = {"soft", "tube", "hard", "fold", NULL};
 static const char *const shimmer_labels[] = {"octave_up", "fifth_up", "twelfth_up", "octave_down", NULL};
 static const float shimmer_semitones[4] = {12.0f, 7.0f, 19.0f, -12.0f};
-/* a place's default names the effect of its number; the places 9 .. 12 name none (so the output filter and the
+/* a place's default names the effect of its number; the places 9 .. 14 name none (so the output filter and the
  * crush stay in front, the equalizer and the limiter at the end) */
-#define SLOT(K, N) PARAM((K) < 6 ? RACK_P_SLOT_1 + (K) : (K) == 6 ? RACK_P_SLOT_7 : (K) == 7 ? RACK_P_SLOT_8 : RACK_P_SLOT_9 + (K) - 8, "fx_slot" #N, "fx.rack.slot" #N, 0.0f, (float)RACK_UNITS, (K) < 8 ? (float)(K) : (float)RACK_UNITS, PARAM_INT, "", 0, \
+#define SLOT(K, N) PARAM((K) < 6 ? RACK_P_SLOT_1 + (K) : (K) == 6 ? RACK_P_SLOT_7 : (K) == 7 ? RACK_P_SLOT_8 : (K) < 12 ? RACK_P_SLOT_9 + (K) - 8 : RACK_P_SLOT_13 + (K) - 12, "fx_slot" #N, "fx.rack.slot" #N, 0.0f, (float)RACK_UNITS, (K) < 8 ? (float)(K) : (float)RACK_UNITS, PARAM_INT, "", 0, \
                            rack_labels, "the effect at this place of the rack (the signal goes through the places in order); an effect named twice keeps its first place, one not named goes just before the effect that usually follows it")
 
 static const char *const reverb_type_labels[] = {"plate", "room", "hall", "spring", NULL};
+static const char *const pan_shape_labels[] = {"sine", "triangle", NULL};
 const param_desc_t rack_params[RACK_P_COUNT] = {
     PARAM(RACK_P_CHORUS_MODE, "chorus_mode", "fx.chorus.mode", 0.0f, 4.0f, 0.0f, PARAM_INT, "", 0, chorus_labels,
           "chorus: I = slow and deep, II = faster, I+II = both, ensemble = 3-phase string-machine shimmer"),
@@ -148,6 +150,17 @@ const param_desc_t rack_params[RACK_P_COUNT] = {
     PARAM(RACK_P_DRIVE_LEVEL, "drive_level", "fx.drive.level", -24.0f, 12.0f, 0.0f, PARAM_LIN, "dB", 1, NULL,
           "output level of the distortion, like a pedal's level knob: lower it when a high drive comes out too loud "
           "(it follows the mix: at mix 0 the signal is untouched)"),
+    PARAM(RACK_P_AUTOPAN_DEPTH, "autopan_depth", "fx.autopan.depth", 0.0f, 1.0f, 0.0f, PARAM_LIN, "", 1, NULL,
+          "how far the auto-pan moves the sound from the centre: 0 off, 0.3 a gentle sway, 1 from one side to the other"),
+    PARAM(RACK_P_AUTOPAN_RATE, "autopan_rate", "fx.autopan.rate", 0.05f, 10.0f, 0.5f, PARAM_EXP, "Hz", 1, NULL,
+          "speed of the auto-pan when free: 0.1-0.5 Hz a slow drift, 2-6 Hz a rotating speaker's tremble"),
+    PARAM(RACK_P_AUTOPAN_SYNC, "autopan_sync", "fx.autopan.sync", 0.0f, (float)(TEMPO_DIV_COUNT - 1), 0.0f, PARAM_INT, "",
+          0, tempo_div_labels, "off = its own rate, or one cycle per tempo division, locked to the beat"),
+    PARAM(RACK_P_AUTOPAN_SHAPE, "autopan_shape", "fx.autopan.shape", 0.0f, 1.0f, 0.0f, PARAM_INT, "", 0, pan_shape_labels,
+          "sine (smooth) or triangle (it travels at a constant speed and turns at the sides)"),
+    PARAM(RACK_P_WIDTH, "width", "fx.width.amount", 0.0f, 2.0f, 1.0f, PARAM_LIN, "", 1, NULL,
+          "stereo width (mid / side): 0 mono, 1 as it is, 2 twice as wide (what is only on one side, made more so)"),
+    SLOT(12, 13), SLOT(13, 14),
 };
 
 static void apply_extra(rack_t *f, int id);
@@ -178,6 +191,9 @@ void rack_init(rack_t *f, float sr, float *mem, size_t mem_floats, float max_del
         dist_set(&f->drive[c], DIST_SOFT, f->p[RACK_P_DRIVE_AMOUNT], f->p[RACK_P_DRIVE_TONE], 0.0f);
     }
     f->drive_mix = f->drive_x = 0.0f, f->drive_lev = 1.0f;
+    autopan_init(&f->autopan, sr);
+    f->width_prev = 1.0f;
+    f->beat = 0.0f, f->bpm = 120.0f;
     f->glide_k = 1.0f - fm_exp2(-FM_LOG2E * (float)SYNTH_BLOCK / (0.005f * sr));
 
     /* the shimmer's line from the end of the arena */
@@ -249,7 +265,8 @@ static void set_tape(rack_t *f)
  * moves that effect to the front and leaves the others as they were, and every effect runs once whatever the
  * values are. */
 static const uint8_t USUAL[RACK_UNITS] = {RACK_OUTFILTER, RACK_CRUSH, RACK_PHASER, RACK_FLANGER, RACK_CHORUS, RACK_DELAY,
-                                          RACK_REVERB, RACK_TAPE, RACK_GAIN, RACK_DRIVE, RACK_EQ, RACK_LIMITER};
+                                          RACK_REVERB, RACK_TAPE, RACK_GAIN, RACK_DRIVE, RACK_EQ, RACK_AUTOPAN,
+                                          RACK_WIDTH, RACK_LIMITER};
 #define USUAL_HEAD 2 /* the output filter and the crush */
 
 static void rack_resolve(rack_t *f)
@@ -304,8 +321,12 @@ static void apply_extra(rack_t *f, int id)
         return; /* read each block, ramped */
     else if (id == RACK_P_SLOT_8)
         rack_resolve(f);
-    else if (id >= RACK_P_SLOT_9 && id <= RACK_P_SLOT_12)
+    else if ((id >= RACK_P_SLOT_9 && id <= RACK_P_SLOT_12) || id >= RACK_P_SLOT_13)
         rack_resolve(f);
+    else if (id >= RACK_P_AUTOPAN_DEPTH)
+        return; /* the auto-pan and the width: read each block, ramped */
+    else if (id == RACK_P_DRIVE_LEVEL)
+        return; /* read each block, following the distortion's mix */
     else if (id >= RACK_P_EQ) {
         eq_set_on(&f->eq, (int)p[RACK_P_EQ]);
         eq_set_band(&f->eq, 0, p[RACK_P_EQ_LOW_FREQ], p[RACK_P_EQ_LOW_GAIN], 1.0f);
@@ -569,6 +590,25 @@ DSP_FAST_CODE void rack_process(rack_t *f, float *L, float *R, int n)
                 eq_process(&f->eq, L, R, n);
             }
             break;
+        case RACK_AUTOPAN: {
+            const float d = f->p[RACK_P_AUTOPAN_DEPTH];
+            if (d > 0.0f || f->autopan.gl != 1.0f || f->autopan.gr != 1.0f) { /* at 0 (its default): untouched */
+                flush(f, L, R, n);
+                const int div = (int)f->p[RACK_P_AUTOPAN_SYNC];
+                const float grid = div > 0 ? fm_frac(f->beat / tempo_div_beats[div]) : -1.0f;
+                autopan_process(&f->autopan, L, R, n, d, f->p[RACK_P_AUTOPAN_RATE], (int)f->p[RACK_P_AUTOPAN_SHAPE], grid);
+            }
+            break;
+        }
+        case RACK_WIDTH: {
+            const float w0 = f->width_prev, w1 = f->p[RACK_P_WIDTH];
+            f->width_prev = w1;
+            if (w0 != 1.0f || w1 != 1.0f) { /* at 1 (its default): untouched */
+                flush(f, L, R, n);
+                width_process(L, R, n, w0, w1);
+            }
+            break;
+        }
         case RACK_OUTFILTER:
             flush(f, L, R, n);
             busfx_filter_process(&f->outf, L, R, n);

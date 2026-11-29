@@ -86,7 +86,7 @@ enum {
     SYNTH_PARAM_FLANGER_DEPTH,   /* 0 .. 1 */
     SYNTH_PARAM_FLANGER_FEEDBACK, /* -0.9 .. 0.9 */
     /* the effect rack: which effect sits at each place of the bus, in the order the signal goes through */
-    SYNTH_PARAM_FX_SLOT_1,       /* phaser, flanger, chorus, delay, reverb, tape, gain, drive, outfilter, crush, limiter, eq (default: in that order; the 7th to 12th places: SYNTH_PARAM_FX_SLOT_7 .. _12) */
+    SYNTH_PARAM_FX_SLOT_1,       /* phaser, flanger, chorus, delay, reverb, tape, gain, drive, outfilter, crush, limiter, eq, autopan, width (default: in that order; the 7th to 14th places: SYNTH_PARAM_FX_SLOT_7 .. _14) */
     SYNTH_PARAM_FX_SLOT_6 = SYNTH_PARAM_FX_SLOT_1 + 5,
     /* tape: wow, flutter, saturation, loss of highs and hiss on the whole signal (a place of the rack) */
     SYNTH_PARAM_TAPE,            /* off, on */
@@ -133,6 +133,14 @@ enum {
     SYNTH_PARAM_EQ_HIGH_FREQ,    /* 1000 .. 20000 Hz (8000) */
     SYNTH_PARAM_EQ_HIGH_GAIN,    /* -18 .. +18 dB (0) */
     SYNTH_PARAM_DRIVE_LEVEL,     /* the distortion's output level: -24 .. +12 dB (0), following its mix */
+    /* placing the sound: an auto-pan and a stereo width, at their places of the rack */
+    SYNTH_PARAM_AUTOPAN_DEPTH,   /* 0 (off, default) .. 1 (side to side) */
+    SYNTH_PARAM_AUTOPAN_RATE,    /* 0.05 .. 10 Hz (0.5), when not synced */
+    SYNTH_PARAM_AUTOPAN_SYNC,    /* off, or a tempo division (one cycle, locked to the beat) */
+    SYNTH_PARAM_AUTOPAN_SHAPE,   /* sine, triangle */
+    SYNTH_PARAM_WIDTH,           /* 0 mono .. 1 as it is (default) .. 2 twice as wide */
+    SYNTH_PARAM_FX_SLOT_13,      /* places 13 and 14 of the rack (default: none) */
+    SYNTH_PARAM_FX_SLOT_14,
     SYNTH_PARAM_GLOBAL_END
 };
 

@@ -13,6 +13,8 @@ const FX = {
   tape: 'A tape machine: slow wow and fast flutter in the pitch, the saturation and the dull top of tape, a little hiss.',
   eq: 'Shapes the balance of the whole sound: a low shelf for the weight, two bells to bring out or cut a region (narrow with a high Q), a high shelf for the air.',
   drive: 'Drives the sound into a curve that rounds or cuts its peaks: soft and tube warm it, hard clips it, fold folds it back; at a low drive and all wet, the gentle saturation of a mix.',
+  autopan: 'Moves the sound from one side to the other and back, at its own speed or on the tempo, without changing its loudness.',
+  width: 'How wide the stereo image is: narrower towards mono, or wider than it was (what is only on one side, made more so).',
   master: 'The level of the whole sound, after every effect.',
   limiter: 'Keeps the peaks under the ceiling, so nothing clips however loud the sound gets.',
 };

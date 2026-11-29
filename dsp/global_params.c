@@ -21,7 +21,9 @@ const engine_stage_t synth_fx_stages[] = {
     {"gain", "Gain", "fx", "gain_", "tape", NULL, "gain_level", 0.0f, 6.0f},
     {"drive", "Drive", "fx", "drive_", "gain", NULL, "drive_mix", 0.0f, 1.0f},
     {"eq", "EQ", "fx", "eq eq_", "drive", NULL, "eq", 0.0f, 1.0f},
-    {"limiter", "Limiter", "fx", "limiter limiter_", "eq", NULL, "limiter", 0.0f, 1.0f},
+    {"autopan", "Auto-pan", "fx", "autopan_", "eq", NULL, "autopan_depth", 0.0f, 0.5f},
+    {"width", "Width", "fx", "width", "autopan", NULL, "width", 1.0f, 1.5f},
+    {"limiter", "Limiter", "fx", "limiter limiter_", "width", NULL, "limiter", 0.0f, 1.0f},
     {"master", "Master", "fx", "master", "limiter", NULL, NULL, 0.0f, 0.0f}, /* after the rack: the output level */
 };
 const int synth_fx_stage_count = (int)(sizeof synth_fx_stages / sizeof synth_fx_stages[0]);

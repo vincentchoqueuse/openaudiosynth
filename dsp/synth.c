@@ -738,6 +738,7 @@ static DSP_FAST_CODE void render_block(synth_t *s)
         if (s->part[k].ops)
             has_dry |= part_render(s, &s->part[k], L, R, dryL, dryR);
 
+    s->fx.beat = s->tempo.beat, s->fx.bpm = s->tempo.bpm; /* the auto-pan on the tempo's grid */
     rack_process(&s->fx, L, R, n);
     if (has_dry)
         for (int i = 0; i < n; i++)

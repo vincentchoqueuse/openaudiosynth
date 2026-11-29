@@ -496,7 +496,7 @@ stereo phaser: a chain of first-order all-pass filters (TPT, Zavalishin) whose b
 - `void phaser_process(phaser_t *p, float *L, float *R, int n)` — in place allowed; passes the signal through untouched while the mix is and was 0
 
 ## `dsp/fx/rack.h`
-the synth's effect rack: effects on the bus (phaser, flanger, chorus, tape delay, reverb of four types with its shimmer, tape machine, gain, distortion, a four-band equalizer, and the output filter, crush and limiter of the mix) run in the order of its places, with their parameter descriptors. The delay and the reverb add their wet to the signal; the reverb takes what reaches it, the echoes too when it follows the delay. Delay, reverb, shimmer and tape memory comes from a caller-provided arena; if it is too small the reverb size and the maximum delay time shrink. An effect whose mix stays at 0 is fed silence, then stops being computed after its tail (CPU).
+the synth's effect rack: effects on the bus (phaser, flanger, chorus, tape delay, reverb of four types with its shimmer, tape machine, gain, distortion, a four-band equalizer, an auto-pan, a stereo width, and the output filter, crush and limiter of the mix) run in the order of its places, with their parameter descriptors. The delay and the reverb add their wet to the signal; the reverb takes what reaches it, the echoes too when it follows the delay. Delay, reverb, shimmer and tape memory comes from a caller-provided arena; if it is too small the reverb size and the maximum delay time shrink. An effect whose mix stays at 0 is fed silence, then stops being computed after its tail (CPU).
 - types: `rack_t`
 - data: `const param_desc_t rack_params[RACK_P_COUNT]`
 - `int rack_slot_param(int k)` — the parameter of place k (0..RACK_UNITS-1)
@@ -518,6 +518,14 @@ reverb of four types. Plate, room and hall: J. Dattorro's figure-of-eight tank (
 - `void reverb_set_type(reverb_t *r, int type, float size)` — type (REVERB_PLATE..), size 0..1 (0.5 = the type's own; x0.5 .. x2 around it, within the memory given)
 - `void reverb_set_tone(reverb_t *r, float lowcut_hz, float width)` — lowcut_hz: 20 (off) .. 1000 Hz, on the input; width 0 (mono) .. 1 (the reverb's own stereo)
 - `void reverb_process(reverb_t *r, const float *in, float *outL, float *outR, int n)` — Mono input, wet stereo output (outL/outR are overwritten).
+
+## `dsp/fx/spatial.h`
+two effects of the rack that place the sound: the auto-pan (an LFO moves it between left and right at constant power, free or on the tempo's grid, sine or triangle) and the width (mid / side: 0 mono, 1 as it is, 2 twice as wide). Both are untouched at their rest (depth 0, width 1) and ramp their settings across a block. References: constant-power panning (the sine / cosine law); mid / side stereo (Blumlein).
+- types: `autopan_t`
+- `void autopan_init(autopan_t *a, float sample_rate)`
+- `void autopan_reset(autopan_t *a)`
+- `void autopan_process(autopan_t *a, float *L, float *R, int n, float depth, float rate_hz, int shape, float grid_phase)` — depth 0..1 (0: untouched), rate_hz (free), shape 0 sine 1 triangle; grid_phase 0..1 the tempo grid's phase when synced (its rate then ignored), or < 0 free. In place.
+- `void width_process(float *L, float *R, int n, float w0, float w1)` — mid / side width ramping from w0 to w1 across the block (1: untouched). In place.
 
 ## `dsp/fx/tape.h`
 a worn tape machine on the whole signal: wow (slow pitch wander, part sine, part random drift, at a chosen rate), flutter (fast) and sags (now and then the tape drags: the pitch dips and comes back) from a short modulated delay read with linear interpolation, a soft saturation (tanh, level kept at low drive), the loss of highs (one-pole low-pass) and hiss (white noise). Stereo, the two channels through the same transport (one wow, one flutter). Switched on and off through a short cross-fade with the dry signal; it starts from an empty transport each time it is switched on. Its delay memory is the caller's. References: the wow / flutter of a transport as a delay modulation (DAFX, Zolzer ed., "Vibrato"); tape saturation as a tanh shaper (V. Valimaki et al., virtual analog effects).

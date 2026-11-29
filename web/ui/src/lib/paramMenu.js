@@ -12,7 +12,7 @@ let clip = null; // the value copied: {norm, text}
 
 // the modulators that can move a setting, by their route source name
 const SOURCES = [['mseg1', 'Global env 1'], ['mseg2', 'Global env 2'], ['mlfo1', 'Global LFO 1'], ['mlfo2', 'Global LFO 2'],
-  ['mod_wheel', 'Mod wheel'], ['velocity', 'Velocity'], ['aftertouch', 'Aftertouch'], ['note', 'Key tracking'], ['random', 'Random per note']];
+  ['seq1', 'Step seq 1'], ['seq2', 'Step seq 2'], ['mod_wheel', 'Mod wheel'], ['velocity', 'Velocity'], ['aftertouch', 'Aftertouch'], ['note', 'Key tracking'], ['random', 'Random per note']];
 
 // a route from source `src` (its name) to setting d; false when every route is in use
 function modulate(s, d, src) {

@@ -1,10 +1,11 @@
 <!-- ModulatorPanel.svelte — the Settings tab of the side panel for a source of modulation: its editor (MsegEditor
-     for an envelope, LfoView for an LFO, the two settings of Wander; a controller has none), then Moves: what it
+     for an envelope, LfoView for an LFO, StepSeqView for a step sequencer, the two settings of Wander; a controller has none), then Moves: what it
      moves, set here (RouteList: its routes on the whole sound and / or on each note, and for a controller the slots
      of the instrument's matrix it feeds), with "+ Add" under it. -->
 <script>
   import MsegEditor from './MsegEditor.svelte';
   import LfoView from './LfoView.svelte';
+  import StepSeqView from './StepSeqView.svelte';
   import Param from './Param.svelte';
   import RouteList from './RouteList.svelte';
   import Section from './Section.svelte';
@@ -19,6 +20,6 @@
     <div class="ptable"><Param d={s.byName.wander} label="Amount" /><Param d={s.byName.wander_rate} label="Rate" /></div>
   </Section>
 {:else}
-  {#if !m.ctl}<Section icon="shape" title="Shape">{#key m.key}{#if m.type === 'Envelope'}<MsegEditor prefix={m.prefix} />{:else}<LfoView prefix={m.prefix} />{/if}{/key}</Section>{/if}
+  {#if !m.ctl}<Section icon="shape" title="Shape">{#key m.key}{#if m.type === 'Envelope'}<MsegEditor prefix={m.prefix} />{:else if m.type === 'Step sequencer'}<StepSeqView prefix={m.prefix} />{:else}<LfoView prefix={m.prefix} />{/if}{/key}</Section>{/if}
   <Section icon="link" title="Moves"><RouteList src={m.src} kinds={m.kinds} {msrc} /></Section>
 {/if}

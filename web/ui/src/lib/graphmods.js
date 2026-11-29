@@ -34,7 +34,7 @@ export function stageOf(s, name) {
 }
 
 const isOn = (s, st) => !st.enable || Math.abs(s.getP(st.enable) - st.off) > 1e-6;
-const kindOfSrc = (label) => (/^(mseg|vmseg)/.test(label) ? 'env' : /^(mlfo|vlfo)/.test(label) ? 'lfo' : /^macro/.test(label) ? 'macro' : 'ctl');
+const kindOfSrc = (label) => (/^(mseg|vmseg)/.test(label) ? 'env' : /^(mlfo|vlfo|seq)/.test(label) ? 'lfo' : /^macro/.test(label) ? 'macro' : 'ctl');
 
 // stage id -> [{kind: 'env' | 'lfo' | 'macro' | 'ctl', label, open()}], one per modulator
 export function modsByStage(s) {

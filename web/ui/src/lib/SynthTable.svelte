@@ -38,6 +38,7 @@
     if (r.tag !== 'modulation') return TYPE_ICON[r.tag];
     if (r.key === 'wander') return 'dice';
     if (r.ctl) return MOD_ICON.ctl;
+    if (r.type === 'step sequencer') return 'sequence';
     const env = r.type === 'envelope' || (r.kind === 'stage' && /env/i.test(r.title));
     return MOD_ICON[env ? 'env' : 'lfo'];
   };
@@ -60,6 +61,7 @@
     if (m.key === 'wander') return `${(s.getP('wander') * 100).toFixed(0)} % · ${s.getP('wander_rate').toPrecision(2)} Hz`;
     if (m.ctl) return '';
     const p = m.prefix;
+    if (m.type === 'Step sequencer') return `${Math.round(s.getP(p + 'steps'))} steps · ${lab(p, 'sync') ?? ''}${s.getP(p + 'glide') > 0 ? ' · glide' : ''}`;
     if (m.type === 'LFO') return `${lab(p, 'wave') ?? ''} · ${Math.round(s.getP(p + 'sync')) ? lab(p, 'sync') : `${s.getP(p + 'rate').toPrecision(3)} Hz`}`;
     const loop = lab(p, 'mode');
     return `${Math.round(s.getP(p + 'points'))} points${loop && loop !== 'oneshot' ? ' · ' + loop.replace('_', ' ') : ''}`;

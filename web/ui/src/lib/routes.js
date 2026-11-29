@@ -9,16 +9,18 @@ import { human } from './naming.js';
 import { toNorm, fromNorm, format } from './synth.js';
 
 const LABEL = { mlfo1: 'Global LFO 1', mlfo2: 'Global LFO 2', mseg1: 'Global env 1', mseg2: 'Global env 2', vmseg: 'Note env', vlfo: 'Note LFO',
-  mod_wheel: 'Mod wheel', pitch_bend: 'Pitch bend', wander: 'Wander' };
+  mod_wheel: 'Mod wheel', pitch_bend: 'Pitch bend', wander: 'Wander', seq1: 'Step seq 1', seq2: 'Step seq 2' };
 export const srcName = (l) => (!l || l === 'none' ? '—' : LABEL[l] ?? l.replace(/^macro(\d)$/, 'Macro $1').replace(/^./, (c) => c.toUpperCase()));
 // the same, short enough for the chip at the end of a setting's row
 const SHORT = { mlfo1: 'LFO 1', mlfo2: 'LFO 2', mseg1: 'Env 1', mseg2: 'Env 2', vmseg: 'N env', vlfo: 'N LFO', mod_wheel: 'Wheel',
-  pitch_bend: 'Bend', aftertouch: 'Touch', velocity: 'Vel', note: 'Key', random: 'Rand', wander: 'Wand', pressure: 'Press', slide: 'Slide' };
+  pitch_bend: 'Bend', aftertouch: 'Touch', velocity: 'Vel', note: 'Key', random: 'Rand', wander: 'Wand', pressure: 'Press', slide: 'Slide',
+  seq1: 'Seq 1', seq2: 'Seq 2' };
 export const srcShort = (l) => SHORT[l] ?? l?.replace(/^macro(\d)$/, 'M $1') ?? '';
 
-// the color of each kind of modulator, the same wherever it shows: envelopes, LFOs, macros, controllers, chance
-const COLOR = { env: '#22a67a', lfo: '#7f6ff0', macro: '#e09422', ctl: '#3b8fd9', rnd: '#d6588c' };
-export const srcKind = (l) => (/^(mseg|vmseg)/.test(l) ? 'env' : /^(mlfo|vlfo)/.test(l) ? 'lfo' : /^macro/.test(l) ? 'macro'
+// the color of each kind of modulator, the same wherever it shows: envelopes, LFOs, step sequencers, macros,
+// controllers, chance
+const COLOR = { env: '#22a67a', lfo: '#7f6ff0', seq: '#1fa6b8', macro: '#e09422', ctl: '#3b8fd9', rnd: '#d6588c' };
+export const srcKind = (l) => (/^(mseg|vmseg)/.test(l) ? 'env' : /^(mlfo|vlfo)/.test(l) ? 'lfo' : /^seq/.test(l) ? 'seq' : /^macro/.test(l) ? 'macro'
   : /^(random|wander)$/.test(l) ? 'rnd' : 'ctl');
 export const srcColor = (l) => COLOR[srcKind(l)];
 

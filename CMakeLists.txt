@@ -142,6 +142,10 @@ foreach(suite ${SUITES})
   add_test(NAME ${suite} COMMAND synth_tests ${suite})
 endforeach()
 
+add_executable(eq_measure tests/tools/eq_measure.c)
+target_link_libraries(eq_measure PRIVATE synth_host_util m)
+set_target_properties(eq_measure PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tests)
+
 # Open format: every patch and song validates against spec/schemas and the instrument description
 find_package(Python3 COMPONENTS Interpreter)
 if(Python3_FOUND)
@@ -163,6 +167,9 @@ if(Python3_FOUND)
     add_test(NAME seq_export
              COMMAND ${NODE_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/web/test_seq_export.mjs $<TARGET_FILE:synth_render>
                      $<TARGET_FILE:synth_catalog> ${Python3_EXECUTABLE}
+             WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+    # the EQ panel's drawn response is the DSP's (measured with sines by eq_measure)
+    add_test(NAME eq_curve COMMAND ${NODE_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/web/test_eq_curve.mjs $<TARGET_FILE:eq_measure>
              WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
     # the piano roll's note operations (pure functions)
     add_test(NAME note_ops COMMAND ${NODE_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/web/test_note_ops.mjs

@@ -8,6 +8,7 @@
 <script>
   import Param from './Param.svelte';
   import StageViz, { vizKind } from './StageViz.svelte';
+  import EqView from './EqView.svelte';
   import ModLinks from './ModLinks.svelte';
   import RouteList from './RouteList.svelte';
   import * as M from './matrix.js';
@@ -48,6 +49,7 @@
 {/if}
 {#if s.engine?.name === 'wt' && (row.key === 'osca' || row.key === 'oscb')}
   <Section icon="shape" title="Wavetable"><WavetableView osc={row.key === 'osca' ? 0 : 1} prefix={row.key === 'osca' ? 'a_' : 'b_'} /></Section>
+{:else if row.key === 'eq'}<Section icon="shape" title="Response"><EqView /></Section>
 {:else if row.st && vizKind(row.st, row.ps.map((p) => p.d), s.getP)}<Section icon="shape" title="Shape"><div class="sp-viz"><StageViz st={row.st} params={row.ps.map((p) => p.d)} get={s.getP} /></div></Section>{/if}
 <Section icon="sliders" title="Settings" note="{shown.length}">
   <div class="ptable">{#each shown as { d, label } (d.id)}<Param {d} {label} />{/each}</div>

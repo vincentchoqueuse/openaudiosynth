@@ -2,7 +2,7 @@
   "version": 2,
   "engine": "va",
   "name": "va_eurodance_stab",
-  "description": "Early-90s dance stab: a saw and a narrow pulse an octave up, a few cents apart, through a ladder filter snapped shut by a fast envelope with some resonance, a little drive; short and punchy, widened by chorus, a dotted-eighth echo and a short room. Its demo is an original two-bar riff in A minor at 124 bpm, syncopated sixteenths over A, F and G.",
+  "description": "Early-90s dance stab: a saw and a narrow pulse an octave up, a few cents apart, through a ladder filter snapped shut by a fast envelope with some resonance, a little drive; short and punchy, widened by chorus, a dotted-eighth echo and a short room. Its demo is a two-bar riff in eighths at 120 bpm, E minor, low in the keyboard.",
   "osc1": {
     "waveform": "saw"
   },

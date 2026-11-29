@@ -19,7 +19,6 @@
   import { history } from './lib/history.svelte.js';
   import Keyboard from './lib/Keyboard.svelte';
   import Icon from './lib/Icon.svelte';
-  import MacroStrip from './lib/MacroStrip.svelte';
   import SaveDialog from './lib/SaveDialog.svelte';
   import SettingsDialog from './lib/SettingsDialog.svelte';
   import ShortcutsDialog from './lib/ShortcutsDialog.svelte';
@@ -95,15 +94,12 @@
     </main>
 
     <footer class:closed={!live}>
-      <!-- the Live player: the macros and the keyboard, folded or shown together from its bar (remembered). Folded,
-           the page gets their room, the macros still follow their CC, the computer's keys no longer play. -->
+      <!-- the Live player: the keyboard, folded or shown from its bar (remembered). Folded, the page gets its room and
+           the computer's keys no longer play; the macros are in the Synth view's Modulation tab. -->
       <div class="dockbar" role="toolbar" aria-label="Live player">
         <button class="docktab" class:on={live} aria-expanded={live} onclick={() => (live = !live)}
-                title="{live ? 'Hide' : 'Show'} the Live player (macros and keyboard)">
+                title="{live ? 'Hide' : 'Show'} the Live player (the keyboard)">
           <Icon name={live ? 'down' : 'up'} size={11} />Live player</button>
-      </div>
-      <div hidden={!live}>
-        <Card plain class="macrocard"><MacroStrip /></Card>
       </div>
       <div hidden={!live}>
         <Keyboard synth={s.synth} held={lit} active={live} />

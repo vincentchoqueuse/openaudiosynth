@@ -30,12 +30,11 @@ node web/test_wasm.mjs                      # smoke test: every patch loads and 
   switch in its section header (Sound and Effects tabs). The chain comes from the stage descriptors
   (`engine_stage_t`, `dsp/engines/engine.h`): `va`, `drone` and the effect bus among others; other engines group
   their parameters by name.
-- **Macros**, always in view under the player: the sound's 8 live controls with their names (the patch's
-  `macros`), a knob each (drag up/down, wheel, arrows; double-click returns to the patch's value) and, under it,
-  the parameters it moves with a bar showing where each one is in its range. A click on a name opens the editor:
-  rename, set the MIDI CC that turns it, add or remove targets (engine parameters, the master or an effect), set
-  each target's value at 0 and at 1 in its own units. A knob follows its CC from a MIDI controller. *Save to
-  library* and *Export* write them back as the readable `macros` section.
+- **Macros**, in the Synth view's Modulation tab: the sound's 8 live controls with their names (the patch's
+  `macros`), each a row with its value and what it moves; a row opens the editor: rename, set the MIDI CC that turns
+  it, add or remove targets (engine parameters, the master or an effect), set each target's value at 0 and at 1 in
+  its own units. A macro follows its CC from a MIDI controller. *Save to library* and *Export* write them back as the
+  readable `macros` section.
 - **Undo / redo** (Cmd+Z, Shift+Cmd+Z, the arrows in the transport): every edit of the sound (parameters, engine,
   preset loaded) and of the clip; a knob turned or a note dragged is one step, a key or a button one step
   (`lib/history.svelte.js`). Text fields and the code editor keep their own undo.
@@ -74,10 +73,10 @@ node web/test_wasm.mjs                      # smoke test: every patch loads and 
   where its signal goes, each setting's help (`ModuleGeneral`). The panel's footer is the same everywhere: what can be
   added, Reset to defaults, Remove. Every table, in the page and in the panel, is one style (`.dt`). The Sequence
   view's toolbar has the clip's own Init and Randomize. **Code**: the sound (the patch file) or the clip, in an editor as tall as
-  the page. Each view starts with its title and its icon. On a phone the page is for playing only: the top bar (the sound, the tempo, play, the menu), the live display,
-  the macros and the keyboard, with the library in its drawer; no Synth or Code view, no piano roll (the clip plays
-  from the top bar), no macro CC, no shortcuts sheet. Along the bottom, a dock whose two tabs (Macros, Keyboard) fold each part (remembered): the 8 macros to play on one line above the
-  keyboard, which lights the notes the clip plays.
+  the page. Each view starts with its title and its icon. On a phone the page is for playing only: the top bar (the sound, the tempo, play, the menu), the live display
+  and the keyboard, with the library in its drawer; no Synth or Code view, no piano roll (the clip plays
+  from the top bar), no macro CC, no shortcuts sheet. Along the bottom, the Live player folds (remembered): the keyboard, which lights the notes the clip
+  plays.
 - **Address**: `?sound=NAME` opens a preset, `?q=TEXT` fills the library search, `?view=sequence|synth|code` opens a
   view (e.g. `/?sound=drone_glacial&view=synth`); the address bar follows the sound playing, and Share's QR code
   opens on it (`lib/urlparams.js`).
@@ -153,7 +152,7 @@ node web/test_wasm.mjs                      # smoke test: every patch loads and 
 | `ui/public/synth-worklet.js` | AudioWorkletProcessor: instantiates the module, handles port messages, renders each quantum |
 | `ui/src/lib/synth.js` | AudioContext, loading, normalized/physical conversions, Web MIDI |
 | `ui/vite.config.js` | serves `synth.wasm` from `build-wasm` and the sounds from `patches/` (index generated), no copies; `POST /api/patches` saves a sound (dev only) |
-| `ui/src/App.svelte` | the page: `Sidebar` + `Library`, `TopBar`, the views `ClipTab` (SequenceTab + PianoRoll), `SynthTab` (InfoPanel, GraphView: the signal on one line; SynthTable on `DataTable`; the `SidePanel` and its bodies StagePanel, ModulatorPanel (MsegEditor, LfoView, RouteList), MacroPanel, KitPanel, AboutPanel; `lib/stages.js`, `lib/routes.js`, `lib/about.js`), `CodeView`, `Analyse` (spectrum against a reference, waveform, levels, bands; `lib/meter.js` for the top bar's meter); `MacroStrip` and `Keyboard` at the bottom; the dialogs |
+| `ui/src/App.svelte` | the page: `Sidebar` + `Library`, `TopBar`, the views `ClipTab` (SequenceTab + PianoRoll), `SynthTab` (InfoPanel, GraphView: the signal on one line; SynthTable on `DataTable`; the `SidePanel` and its bodies StagePanel, ModulatorPanel (MsegEditor, LfoView, RouteList), MacroPanel, KitPanel, AboutPanel; `lib/stages.js`, `lib/routes.js`, `lib/about.js`), `CodeView`, `Analyse` (spectrum against a reference, waveform, levels, bands; `lib/meter.js` for the top bar's meter); `Keyboard` at the bottom; the dialogs |
 | `ui/src/lib/*.svelte.js`, `*.js` | state (`session`, `sequence`, `history`, `theme`), data (`engines`, `icons`, `waves`, `mseg`, `kit`, `naming`, `seqExport`), browser storage (`prefs`) |
 
 - The main thread compiles the module and hands it to the worklet. Every API call goes through the worklet's

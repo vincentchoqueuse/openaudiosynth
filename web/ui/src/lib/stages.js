@@ -63,8 +63,44 @@ export function summaryParams(s, row, n = 3, engine = true) {
 
 // a stage's switch: on when its enabling parameter is away from its off value; off remembers the value to come back to
 const lastOn = {};
-export const stageOn = (s, st) => !st?.enable || Math.abs(s.getP(st.enable) - st.off) > 1e-6;
+// an instrument's own modulator with no switch of its own: the settings that carry what it does (its depths), all at 0
+// when it is off; wt's envelope and LFOs act through the slots of its matrix that they feed
+const DEPTHS = {
+  va: { fenv: ['fenv_amount'], lfo: ['lfo_pitch', 'lfo_cutoff', 'lfo_pwm', 'wheel_vibrato'],
+        motion: ['drift', 'tolerance', 'jitter', 'lfo2_detune', 'lfo3_detune', 'lfo4_detune', 'lfo2_depth_mod'] },
+  mono: { fenv: ['contour'], mod: ['mod_pitch', 'mod_cutoff'] },
+  wt: { matrix: [1, 2, 3, 4, 5, 6].map((k) => `mod${k}_amount`) },
+  drone: { motion: ['depth'] },
+  micro: { pitch_env: ['pitch_amount'] },
+  modal: { motion: ['variation'] },
+};
+export function depthsOf(s, st) {
+  if (!st || st.enable || st.kind !== 'mod') return null;
+  const e = s.engine?.name;
+  if (e === 'wt' && /^(env2|lfo1|lfo2)$/.test(st.id)) // the matrix slots this one feeds
+    return [1, 2, 3, 4, 5, 6].filter((k) => { const d = s.byName[`mod${k}_source`]; return d?.labels?.[Math.round(s.getP(`mod${k}_source`) - d.min)] === st.id; })
+      .map((k) => `mod${k}_amount`);
+  return (DEPTHS[e]?.[st.id] ?? []).filter((n) => s.byName[n]);
+}
+export const stageOn = (s, st) => {
+  if (st?.enable) return Math.abs(s.getP(st.enable) - st.off) > 1e-6;
+  const ds = depthsOf(s, st);
+  return !ds || !ds.length ? !ds : ds.some((n) => Math.abs(s.getP(n)) > 1e-9);
+};
 export function toggleStage(s, st) {
+  const ds = depthsOf(s, st);
+  if (ds) { // its depths to 0 and back (back to their defaults, or a quarter of the first one's range, when none was kept)
+    const key = `${s.engine?.name}:${st.id}`;
+    if (stageOn(s, st)) { lastOn[key] = ds.map((n) => [n, s.getP(n)]); ds.forEach((n) => s.setP(n, 0)); return; }
+    const kept = lastOn[key]?.filter(([n, v]) => ds.includes(n) && v !== 0);
+    if (kept?.length) kept.forEach(([n, v]) => s.setP(n, v));
+    else {
+      const defs = ds.map((n) => s.byName[n]).filter((d) => d.def !== 0);
+      if (defs.length) defs.forEach((d) => s.setValue(d, d.def));
+      else { const d = s.byName[ds[0]]; if (d) s.setValue(d, d.min + 0.25 * (d.max - d.min)); }
+    }
+    return;
+  }
   if (stageOn(s, st)) { lastOn[st.enable] = s.getP(st.enable); s.setP(st.enable, st.off); }
   else s.setP(st.enable, lastOn[st.enable] ?? st.on);
 }

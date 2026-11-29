@@ -377,7 +377,7 @@ static const engine_stage_t drone_stages[] = {
     {"air", "Air", "source", "air_level air_tone air_reso", "", NULL, "air_level", -60.0f, -6.0f},
     {"sparkles", "Sparkles", "source", "sparkle sparkle_level", "", NULL, "sparkle", 0.0f, 0.15f},
     {"amp", "Amp", "amp", "amp_attack amp_release volume width", "partials body air sparkles", NULL, NULL, 0.0f, 0.0f},
-    {"character", "Character", "mod", "temperature density brightness", "", "partials body air sparkles", NULL, 0.0f, 0.0f},
+    {"character", "Character", "filter", "temperature density brightness", "partials body air sparkles", NULL, NULL, 0.0f, 0.0f},
     {"motion", "Motion", "mod", "motion depth", "", "partials body air", NULL, 0.0f, 0.0f},
     {"voice", "Voice", "voice", "bend_range", "", NULL, NULL, 0.0f, 0.0f},
 };

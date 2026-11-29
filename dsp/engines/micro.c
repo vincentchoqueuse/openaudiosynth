@@ -1231,7 +1231,7 @@ static const engine_stage_t micro_stages[] = {
     {"pulse2", "Gate LFO 2", "mod", "pulse2_", "", "sine osc2 noise low", "pulse2_mode", 0.0f, 1.0f},
     {"pulse3", "Gate LFO 3", "mod", "pulse3_", "", "sine osc2 noise low", "pulse3_mode", 0.0f, 1.0f},
     {"pulse4", "Gate LFO 4", "mod", "pulse4_", "", "sine osc2 noise low", "pulse4_mode", 0.0f, 1.0f},
-    {"grid", "Grid and space", "mod", "lock space space_delay", "", "sine osc2 low noise", NULL, 0.0f, 0.0f},
+    {"grid", "Grid and space", "voice", "lock space space_delay", "", NULL, NULL, 0.0f, 0.0f},
     {"voice", "Voice", "voice", "voice_mode glide bend_range", "", NULL, NULL, 0.0f, 0.0f},
 };
 

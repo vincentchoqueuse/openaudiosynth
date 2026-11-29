@@ -3,7 +3,7 @@
 // off mutes its routes, their ranges kept to come back. Wander: its amount. A macro: on while it moves something;
 // off detaches its settings, kept to come back. What is kept lasts while the sound is the same (another sound
 // forgets it). locked: a switch that cannot be turned (always on, or off with nothing to turn on).
-import { stageOn, toggleStage } from './stages.js';
+import { stageOn, toggleStage, depthsOf } from './stages.js';
 import * as R from './routes.js';
 
 let gen = -1, kept = {};
@@ -22,7 +22,7 @@ export function isOn(s, r) {
 // can it be switched? not a stage that is always there, not a source or a macro off with nothing kept to bring back
 export function locked(s, r) {
   if (r.none) return true;
-  if (r.kind === 'stage') return !r.st?.enable;
+  if (r.kind === 'stage') return !r.st?.enable && !(depthsOf(s, r.st)?.length); // an instrument's modulator: its depths
   if (r.kind === 'kit' || r.kind === 'slot') return true;
   if (isOn(s, r) || r.key === 'wander') return false;
   return !memory(s)[r.key];

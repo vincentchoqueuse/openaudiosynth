@@ -1,6 +1,6 @@
 <!-- ModLinks.svelte — the Moved by section of a stage's panel: everything that moves one of its settings, as one
      table, the same columns for every kind of link: the source, the setting, the range (RangeBar: where the source at 0
-     and at 1 puts the setting, read in its units), Edit (the arrow: opens the source in the panel, Back returns here) and ×.
+     and at 1 puts the setting, in words in its units; set on the setting's own row, shown here), Edit (the arrow: opens the source in the panel, Back returns here) and ×.
      The links are the routes of the whole sound (lib/routes.js), the slots of the instrument's own matrix that end on
      this stage (lib/matrix.js) and the macros (their travel, set in the macro's panel). "+ Add" under the table makes
      a route to the stage's first setting a route can move, from the first global LFO, over a quarter of its travel. -->
@@ -54,7 +54,7 @@
           <td><Select value={x.src} options={srcOptions} label="Source" onchange={(v) => s.setP(P(x, 'source'), v)} /></td>
           <td><Select value={x.dst} options={dstOptions} label="Setting moved" onchange={(v) => R.setDestination(s, x.key, v)} /></td>
 <td><RangeBar from={x.from} to={x.to} color={R.srcColor(x.srcLabel)} base={R.dstParam(s, x) ? toNorm(R.dstParam(s, x), s.values[x.dst - 1] ?? R.dstParam(s, x).def) : null}
-                        label="Range" text={(n) => (R.dstParam(s, x) ? R.atNorm(R.dstParam(s, x), n) : '')} onchange={(f, t) => R.setRange(s, x, f, t)} />
+                        label="Range" readonly />
             <small class="say">{R.say(s, x)}</small></td>
           <td><button class="iconbtn" onclick={edit} disabled={!edit} aria-label="Open the source" title="Open the source (Back returns here)"><Icon name="next" size={13} /></button></td>
           <td><button class="iconbtn" onclick={() => R.clear(s, x.key)} aria-label="Remove this link" title="Remove"><Icon name="close" size={12} /></button></td>

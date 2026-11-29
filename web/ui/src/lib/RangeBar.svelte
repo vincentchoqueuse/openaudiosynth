@@ -3,11 +3,12 @@
      the sound's value (base) and a dot where the setting is now (live, null: none). Values are positions 0..1 on the
      track (lo..hi map to its ends: -1..1 for a note's routes); a range may pass the ends, its handle then waits at the
      end. Two native sliders, laid over each other, carry the keyboard (arrows, Shift ten times finer: slider.js) and
-     the screen readers; double-click on a handle swaps the two ends. -->
+     the screen readers; double-click on a handle swaps the two ends. Read-only, it only shows the range (the
+     Modulation tables: a range is set on its setting's row). -->
 <script>
   import { precise } from './slider.js';
   let { from, to, lo = 0, hi = 1, color = 'var(--accent)', base = null, live = null, label = '', text = (v) => String(v),
-        onchange } = $props();
+        onchange = null, readonly = false } = $props(); // readonly: a picture of the range, set on the setting's own row
   const pos = (v) => Math.min(1, Math.max(0, (v - lo) / (hi - lo)));
   const val = (p) => lo + p * (hi - lo);
   const a = $derived(pos(from)), b = $derived(pos(to));
@@ -18,10 +19,14 @@
   <span class="band" style="left:{Math.min(a, b) * 100}%; width:{Math.max(0.4, Math.abs(b - a) * 100)}%" aria-hidden="true"></span>
   {#if base !== null}<span class="base" style="left:{pos(base) * 100}%" aria-hidden="true" title="the sound's value"></span>{/if}
   {#if live !== null}<span class="live" style="left:{pos(live) * 100}%" aria-hidden="true"></span>{/if}
+  {#if readonly}
+    <span class="mark from" style="left:{a * 100}%" aria-hidden="true"></span><span class="mark to" style="left:{b * 100}%" aria-hidden="true"></span>
+  {:else}
   <input type="range" class="end from" min="0" max="1" step="0.001" value={a} aria-label="{label}: from" aria-valuetext={text(from)}
          use:precise={{ value: () => a, set: (p) => onchange(val(p), to) }} ondblclick={() => onchange(to, from)} title="from (source at 0) · double-click: swap" />
   <input type="range" class="end to" min="0" max="1" step="0.001" value={b} aria-label="{label}: to" aria-valuetext={text(to)}
          use:precise={{ value: () => b, set: (p) => onchange(from, val(p)) }} ondblclick={() => onchange(to, from)} title="to (source at 1) · double-click: swap" />
+  {/if}
 </span>
 
 <style>
@@ -32,6 +37,9 @@
   .base { width: 1.5px; height: 14px; margin: -7px 0 0 -.75px; background: var(--text); opacity: .55; }
   .live { width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--surface); border: 2px solid var(--c);
     box-sizing: border-box; transition: left 60ms linear; }
+  .mark { position: absolute; top: 50%; width: 4px; height: 12px; margin: -6px 0 0 -2px; border-radius: 2px; border: 1.5px solid var(--c);
+    box-sizing: border-box; background: var(--surface); pointer-events: none; }
+  .mark.to { background: var(--c); }
   .end { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; background: none; pointer-events: none; -webkit-appearance: none; appearance: none; }
   .end::-webkit-slider-runnable-track { background: none; border: 0; height: 18px; }
   .end::-moz-range-track { background: none; border: 0; }

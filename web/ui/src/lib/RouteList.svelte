@@ -1,6 +1,7 @@
 <!-- RouteList.svelte — the Moves section of a source of modulation, edited where the source is set (its side panel):
      a table of what it moves, one row per link, the same columns for every kind of link: the setting, its range (RangeBar: where
-     the source at 0 and at 1 puts it; read in the setting's units), a "via" source that scales it when the link has
+     the source at 0 and at 1 puts it, in words in the setting's units; set on the setting's own row, shown here; a
+     note's routes, which have no row, are set here), a "via" source that scales it when the link has
      one, and × to free it. The links are the routes of the whole sound and of each note (lib/routes.js) and the slots
      of the instrument's own matrix (lib/matrix.js, `msrc`); "+ Add" under the table adds one of each kind the source
      feeds. -->
@@ -43,7 +44,7 @@
           <td><Select value={x.dst} options={dstOptions(x)} label="Setting moved" onchange={(v) => R.setDestination(s, x.key, v)} />
             {#if where}<small class="muted">{KIND[x.kind]}</small>{/if}</td>
           <td colspan="2">{#if x.kind === 'voice'}<RangeBar from={x.from} to={x.to} lo={-1} hi={1} base={0} color={R.srcColor(x.srcLabel)} label="Range" onchange={(f, t) => R.setRange(s, x, f, t)} /><small class="say">{R.say(s, x)}</small>{:else}<RangeBar from={x.from} to={x.to} color={R.srcColor(x.srcLabel)} base={R.dstParam(s, x) ? toNorm(R.dstParam(s, x), s.values[x.dst - 1] ?? R.dstParam(s, x).def) : null}
-                        label="Range" text={(n) => (R.dstParam(s, x) ? R.atNorm(R.dstParam(s, x), n) : '')} onchange={(f, t) => R.setRange(s, x, f, t)} />
+                        label="Range" readonly />
             <small class="say">{R.say(s, x)}</small>{/if}</td>
           <td>{#if x.kind === 'part'}<Select value={x.via} options={viaOptions} label="Scaled by" onchange={(v) => s.setP(P(x, 'via'), v)} />{/if}</td>
           <td><button class="iconbtn" onclick={() => R.clear(s, x.key)} aria-label="Remove this link" title="Remove"><Icon name="close" size={12} /></button></td>

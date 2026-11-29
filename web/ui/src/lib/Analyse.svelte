@@ -1,16 +1,13 @@
-<!-- Analyse.svelte — the Analyse view: what comes out, measured, and set against a reference recording when one is
-     loaded here (Load a reference…: it loops with the clip, Hearing or the ` key switches between it and the synth). The spectrum, 20 Hz .. 20 kHz on a log axis, the synth filled in the accent and the
-     reference drawn over it (Live: peaks falling; Average: about two seconds), the waveform (triggered on a rising
-     zero crossing, its gain automatic), the levels (peak held, RMS, crest factor, headroom to 0 dBFS) and the energy
-     in six bands, each with the reference's and the difference. Both are tapped before the switch
-     (synth.js synthTap, refTap), so the synth is measured while the reference is heard; the reference sounds with
-     the clip, or alone while it is heard. -->
+<!-- Analyse.svelte — the Analyse view, kept to three things: the RMS level of what comes out (about 300 ms), the
+     waveform (time: triggered on a rising zero crossing, its gain automatic) and the spectrum (frequency: 20 Hz ..
+     20 kHz on a log axis, averaged over about a quarter of a second). A reference recording can be loaded here to
+     compare: its spectrum is drawn over the synth's and its RMS shown beside; it loops with the clip, and Hearing or
+     the ` key switches which one is heard. Both are tapped before that switch (synth.js synthTap, refTap), so the
+     synth is measured while the reference is heard. -->
 <script>
   import Section from './Section.svelte';
-  import Seg from './Seg.svelte';
   import { session as s } from './session.svelte.js';
   import Menu from './Menu.svelte';
-  import { remembered, remember } from './prefs.js';
   let refInput;
   const refItems = $derived(s.ref ? [
     { heading: s.ref.name },
@@ -22,12 +19,9 @@
   ] : []);
 
   const FLOOR = -110, TOP = -10, LO = 20, HI = 20000;
-  const BANDS = [['Sub', 20, 80], ['Low', 80, 250], ['Low mid', 250, 800], ['Mid', 800, 2500], ['High', 2500, 8000], ['Air', 8000, 20000]];
-  let mode = $state(remembered('synth.analyse', 'avg') === 'live' ? 'live' : 'avg');
-  $effect(() => remember('synth.analyse', mode));
   let spec, wave;
-  // the figures, refreshed a few times a second: {peak, rms, crest} per source, bands [[synth, ref]]
-  let read = $state({ synth: null, ref: null, bands: BANDS.map(() => [null, null]) });
+  // the RMS of each (dBFS), refreshed a few times a second; null: silent
+  let read = $state({ synth: null, ref: null });
   let playing = $state(false); // the reference sounds now (with the clip, or heard)
 
   $effect(() => {
@@ -36,9 +30,8 @@
     const sr = A.context.sampleRate, N = A.fftSize;
     const fa = new Float32Array(A.frequencyBinCount), fb = new Float32Array(B.frequencyBinCount);
     const ta = new Float32Array(N), tb = new Float32Array(N);
-    const meas = () => ({ peak: -Infinity, ms: 0, held: -Infinity });
+    const meas = () => ({ ms: 0 });
     const ma = meas(), mb = meas();
-    const bandsA = BANDS.map(() => -Infinity), bandsB = BANDS.map(() => -Infinity);
     let raf, frame = 0, gain = 4, ca = null, cb = null; // ca, cb: the curves, per pixel (dB)
 
     const size = (c) => {
@@ -46,11 +39,10 @@
       if (c.width !== W || c.height !== H) (c.width = W), (c.height = H);
       return [c.getContext('2d'), W, H, dpr];
     };
-    // a level of the whole frame: peak held (falling 0.3 dB a frame), mean square smoothed over ~300 ms
+    // the mean square of the frame, smoothed over ~300 ms
     function level(t, m) {
-      let pk = 0, sq = 0;
-      for (const v of t) { pk = Math.max(pk, Math.abs(v)); sq += v * v; }
-      m.held = Math.max(20 * Math.log10(pk + 1e-9), m.held - 0.3);
+      let sq = 0;
+      for (const v of t) sq += v * v;
       m.ms += (sq / t.length - m.ms) * 0.1;
     }
     // the dB of a pixel's span of frequencies: its loudest bin, or between the two nearest when narrower than a bin
@@ -60,18 +52,12 @@
       const fx = (0.5 * (f0 + f1) * N) / sr, k = Math.floor(fx), t = fx - k;
       return (freq[k] ?? FLOOR) * (1 - t) + (freq[k + 1] ?? FLOOR) * t;
     }
-    // the energy in a band (dB): the bins' powers summed
-    function band(freq, lo, hi) {
-      let p = 0;
-      for (let b = Math.ceil((lo / sr) * N); b <= Math.floor((hi / sr) * N) && b < freq.length; b++) p += 10 ** (freq[b] / 10);
-      return 10 * Math.log10(p + 1e-12);
-    }
     function curve(c, freq, W) {
-      const ls = Math.log(HI / LO), k = mode === 'avg' ? 0.06 : 1;
+      const ls = Math.log(HI / LO);
       if (!c || c.length !== W) c = new Float32Array(W).fill(FLOOR);
       for (let x = 0; x < W; x++) {
         const v = Math.max(FLOOR, Math.min(TOP, at(freq, LO * Math.exp((ls * x) / W), LO * Math.exp((ls * (x + 1)) / W))));
-        c[x] = mode === 'avg' ? c[x] + (v - c[x]) * k : Math.max(v, c[x] - 1.2);
+        c[x] += (v - c[x]) * 0.06;
       }
       return c;
     }
@@ -83,8 +69,6 @@
       const refOn = s.synth.refPlaying;
       A.getFloatFrequencyData(fa); A.getFloatTimeDomainData(ta); level(ta, ma);
       if (refOn) { B.getFloatFrequencyData(fb); B.getFloatTimeDomainData(tb); level(tb, mb); }
-      const ease = (arr, i, v) => (arr[i] = isFinite(arr[i]) ? arr[i] + (v - arr[i]) * 0.08 : v);
-      BANDS.forEach(([, lo, hi], i) => { ease(bandsA, i, band(fa, lo, hi)); if (refOn) ease(bandsB, i, band(fb, lo, hi)); });
 
       // the spectrum: grid, the synth filled, the reference over it
       {
@@ -131,10 +115,9 @@
 
       // the figures, five times a second
       if (++frame % 12 === 0) {
-        const fig = (m) => { const rms = 10 * Math.log10(m.ms + 1e-12); return m.held > -90 ? { peak: m.held, rms, crest: m.held - rms } : null; };
+        const rms = (m) => { const v = 10 * Math.log10(m.ms + 1e-12); return v > -90 ? v : null; };
         playing = refOn;
-        read = { synth: fig(ma), ref: refOn ? fig(mb) : null,
-                 bands: BANDS.map((_, i) => [ma.held > -90 ? bandsA[i] : null, refOn && mb.held > -90 ? bandsB[i] : null]) };
+        read = { synth: rms(ma), ref: refOn ? rms(mb) : null };
       }
       raf = requestAnimationFrame(draw);
     };
@@ -142,17 +125,13 @@
     return () => cancelAnimationFrame(raf);
   });
 
-  const db = (v) => (v === null || v === undefined || !isFinite(v) ? '—' : `${v.toFixed(1)} dB`);
-  const diff = (a, b) => (a === null || b === null ? '—' : `${b - a >= 0 ? '+' : ''}${(b - a).toFixed(1)} dB`);
-  const LEVELS = [['Peak', (x) => db(x?.peak)], ['RMS', (x) => db(x?.rms)], ['Crest factor', (x) => db(x?.crest)], ['Headroom', (x) => db(x ? -x.peak : null)]];
+  const db = (v) => (v === null || v === undefined || !isFinite(v) ? '—' : `${v.toFixed(1)}`);
 </script>
 
 <div class="atools">
-  <Seg items={[{ id: 'live', label: 'Live', title: 'peaks, falling' }, { id: 'avg', label: 'Average', title: 'over about two seconds: to compare' }]}
-       value={mode} onpick={(v) => (mode = v)} label="Spectrum" />
-  <span class="legend"><i class="sw syn"></i>Synth</span>
+  <span class="rms" title="RMS level of the synth (dBFS, over about 300 ms)"><i class="sw syn"></i>Synth <b class="mono">{db(read.synth)}</b> <span class="muted">dBFS RMS</span></span>
   {#if s.ref}
-    <span class="legend"><i class="sw ref"></i>{s.ref.name}{#if !playing}<span class="muted"> · not playing: play the clip, or hear it</span>{/if}</span>
+    <span class="rms" title="RMS level of the reference (dBFS)"><i class="sw ref"></i>{s.ref.name} <b class="mono">{db(read.ref)}</b>{#if !playing}<span class="muted"> · not playing: play the clip, or hear it</span>{/if}</span>
     <span class="spacer"></span>
     <button class="tool" onclick={s.toggleRef} aria-pressed={s.refListen} title="Which one is heard (the ` key too); both are measured">Hearing: {s.refListen ? 'reference' : 'synth'}</button>
     <button class="tool" onclick={s.matchRef} title="Bring the reference to the synth's level (play the synth meanwhile)">Match level</button>
@@ -162,38 +141,19 @@
          onchange={(e) => { const f = e.target.files?.[0]; if (f) s.loadRef(f); e.target.value = ''; }} />
 </div>
 
-<Section icon="analyse" title="Spectrum" note="20 Hz – 20 kHz · dBFS"><div class="panel big"><canvas bind:this={spec}></canvas></div></Section>
-<div class="cols">
-  <Section icon="shape" title="Waveform" note="synth · automatic gain"><div class="panel"><canvas bind:this={wave}></canvas></div></Section>
-  <Section icon="volume" title="Levels">
-    <table class="dt nums"><thead><tr><th></th><th>Synth</th>{#if s.ref}<th>Reference</th>{/if}</tr></thead>
-      <tbody>{#each LEVELS as [name, f]}<tr><td>{name}</td><td class="mono">{f(read.synth)}</td>{#if s.ref}<td class="mono">{f(read.ref)}</td>{/if}</tr>{/each}</tbody></table>
-  </Section>
-</div>
-<Section icon="sliders" title="Bands" note={s.ref ? 'difference: the reference minus the synth' : ''}>
-  <table class="dt nums"><thead><tr><th>Band</th><th>Range</th><th>Synth</th>{#if s.ref}<th>Reference</th><th>Difference</th>{/if}</tr></thead>
-    <tbody>{#each BANDS as [name, lo, hi], i}
-      {@const [a, b] = read.bands[i]}
-      <tr><td>{name}</td><td class="muted mono">{lo >= 1000 ? lo / 1000 + 'k' : lo}–{hi >= 1000 ? hi / 1000 + 'k' : hi} Hz</td><td class="mono">{db(a)}</td>
-        {#if s.ref}<td class="mono">{db(b)}</td><td class="mono" class:up={a !== null && b !== null && b - a > 3} class:down={a !== null && b !== null && b - a < -3}>{diff(a, b)}</td>{/if}</tr>
-    {/each}</tbody></table>
-</Section>
+<Section icon="shape" title="Waveform" note="time · automatic gain"><div class="panel"><canvas bind:this={wave}></canvas></div></Section>
+<Section icon="analyse" title="Spectrum" note="frequency · 20 Hz – 20 kHz · dBFS"><div class="panel big"><canvas bind:this={spec}></canvas></div></Section>
 
 <style>
-  .atools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 4px 0 14px; font-size: 12px; }
-  .legend { display: inline-flex; align-items: center; gap: 6px; }
+  .atools { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin: 4px 0 14px; font-size: 12px; }
+  .rms { display: inline-flex; align-items: baseline; gap: 6px; }
+  .rms b { font-size: 20px; font-weight: 600; color: var(--text); }
+  .rms .sw { align-self: center; }
   .sw { display: inline-block; width: 14px; height: 3px; border-radius: 2px; }
   .sw.syn { background: var(--accent); }
   .sw.ref { background: var(--warn); }
   .spacer { flex: 1; }
-  .hint0 { font-size: 11.5px; }
-  .panel { height: 120px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); overflow: hidden; }
+  .panel { height: 160px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); overflow: hidden; }
   .panel.big { height: 280px; }
   .panel canvas { display: block; width: 100%; height: 100%; }
-  .cols { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 20px; }
-  .nums td.mono { text-align: right; }
-  .nums th:not(:first-child) { text-align: right; }
-  .up { color: var(--warn); }
-  .down { color: var(--accent); }
-  @media (max-width: 900px) { .cols { grid-template-columns: 1fr; } }
 </style>

@@ -194,38 +194,38 @@ Sources: macros, part LFOs (`mlfo`), MSEGs, mod wheel, aftertouch, pitch bend, v
 | `mseg2_t1` | 0 .. 32 | 0 | yes | `mseg2.point1.time` | time to reach point 1 from the previous one (seconds or beats, see sync) |
 | `mseg2_l1` | 0 .. 1 | 0 | yes | `mseg2.point1.level` | level of point 1 |
 | `mseg2_c1` | -1 .. 1 | 0 | yes | `mseg2.point1.curve` | curve of the segment ending at point 1 (0 straight, + fast start, - slow start) |
-| `route1_source` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander | none |  | `route1.source` | route 1: modulation source |
+| `route1_source` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander, seq1, seq2 | none |  | `route1.source` | route 1: modulation source |
 | `route1_destination` | 0 .. 364 | 0 |  | `route1.destination` | route 1: the parameter modulated, the engine's or an effect's (by name in patches; must be realtime), none = 0 |
 | `route1_from` | -1 .. 2 | 0 | yes | `route1.from` | route 1: where the source at 0 takes the destination, in its normalized range (in patches, in its units) |
-| `route1_via` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander | none |  | `route1.via` | route 1: optional second source scaling the route's move |
-| `route2_source` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander | none |  | `route2.source` | route 2: modulation source |
+| `route1_via` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander, seq1, seq2 | none |  | `route1.via` | route 1: optional second source scaling the route's move |
+| `route2_source` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander, seq1, seq2 | none |  | `route2.source` | route 2: modulation source |
 | `route2_destination` | 0 .. 364 | 0 |  | `route2.destination` | route 2: the parameter modulated, the engine's or an effect's (by name in patches; must be realtime), none = 0 |
 | `route2_from` | -1 .. 2 | 0 | yes | `route2.from` | route 2: where the source at 0 takes the destination, in its normalized range (in patches, in its units) |
-| `route2_via` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander | none |  | `route2.via` | route 2: optional second source scaling the route's move |
-| `route3_source` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander | none |  | `route3.source` | route 3: modulation source |
+| `route2_via` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander, seq1, seq2 | none |  | `route2.via` | route 2: optional second source scaling the route's move |
+| `route3_source` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander, seq1, seq2 | none |  | `route3.source` | route 3: modulation source |
 | `route3_destination` | 0 .. 364 | 0 |  | `route3.destination` | route 3: the parameter modulated, the engine's or an effect's (by name in patches; must be realtime), none = 0 |
 | `route3_from` | -1 .. 2 | 0 | yes | `route3.from` | route 3: where the source at 0 takes the destination, in its normalized range (in patches, in its units) |
-| `route3_via` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander | none |  | `route3.via` | route 3: optional second source scaling the route's move |
-| `route4_source` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander | none |  | `route4.source` | route 4: modulation source |
+| `route3_via` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander, seq1, seq2 | none |  | `route3.via` | route 3: optional second source scaling the route's move |
+| `route4_source` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander, seq1, seq2 | none |  | `route4.source` | route 4: modulation source |
 | `route4_destination` | 0 .. 364 | 0 |  | `route4.destination` | route 4: the parameter modulated, the engine's or an effect's (by name in patches; must be realtime), none = 0 |
 | `route4_from` | -1 .. 2 | 0 | yes | `route4.from` | route 4: where the source at 0 takes the destination, in its normalized range (in patches, in its units) |
-| `route4_via` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander | none |  | `route4.via` | route 4: optional second source scaling the route's move |
-| `route5_source` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander | none |  | `route5.source` | route 5: modulation source |
+| `route4_via` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander, seq1, seq2 | none |  | `route4.via` | route 4: optional second source scaling the route's move |
+| `route5_source` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander, seq1, seq2 | none |  | `route5.source` | route 5: modulation source |
 | `route5_destination` | 0 .. 364 | 0 |  | `route5.destination` | route 5: the parameter modulated, the engine's or an effect's (by name in patches; must be realtime), none = 0 |
 | `route5_from` | -1 .. 2 | 0 | yes | `route5.from` | route 5: where the source at 0 takes the destination, in its normalized range (in patches, in its units) |
-| `route5_via` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander | none |  | `route5.via` | route 5: optional second source scaling the route's move |
-| `route6_source` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander | none |  | `route6.source` | route 6: modulation source |
+| `route5_via` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander, seq1, seq2 | none |  | `route5.via` | route 5: optional second source scaling the route's move |
+| `route6_source` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander, seq1, seq2 | none |  | `route6.source` | route 6: modulation source |
 | `route6_destination` | 0 .. 364 | 0 |  | `route6.destination` | route 6: the parameter modulated, the engine's or an effect's (by name in patches; must be realtime), none = 0 |
 | `route6_from` | -1 .. 2 | 0 | yes | `route6.from` | route 6: where the source at 0 takes the destination, in its normalized range (in patches, in its units) |
-| `route6_via` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander | none |  | `route6.via` | route 6: optional second source scaling the route's move |
-| `route7_source` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander | none |  | `route7.source` | route 7: modulation source |
+| `route6_via` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander, seq1, seq2 | none |  | `route6.via` | route 6: optional second source scaling the route's move |
+| `route7_source` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander, seq1, seq2 | none |  | `route7.source` | route 7: modulation source |
 | `route7_destination` | 0 .. 364 | 0 |  | `route7.destination` | route 7: the parameter modulated, the engine's or an effect's (by name in patches; must be realtime), none = 0 |
 | `route7_from` | -1 .. 2 | 0 | yes | `route7.from` | route 7: where the source at 0 takes the destination, in its normalized range (in patches, in its units) |
-| `route7_via` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander | none |  | `route7.via` | route 7: optional second source scaling the route's move |
-| `route8_source` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander | none |  | `route8.source` | route 8: modulation source |
+| `route7_via` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander, seq1, seq2 | none |  | `route7.via` | route 7: optional second source scaling the route's move |
+| `route8_source` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander, seq1, seq2 | none |  | `route8.source` | route 8: modulation source |
 | `route8_destination` | 0 .. 364 | 0 |  | `route8.destination` | route 8: the parameter modulated, the engine's or an effect's (by name in patches; must be realtime), none = 0 |
 | `route8_from` | -1 .. 2 | 0 | yes | `route8.from` | route 8: where the source at 0 takes the destination, in its normalized range (in patches, in its units) |
-| `route8_via` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander | none |  | `route8.via` | route 8: optional second source scaling the route's move |
+| `route8_via` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander, seq1, seq2 | none |  | `route8.via` | route 8: optional second source scaling the route's move |
 | `vmseg_mode` | oneshot, loop_held, loop_free | oneshot |  | `vmseg.mode` | per-voice MSEG (one per note, starts with the note): oneshot, loop_held, loop_free |
 | `vmseg_sync` | seconds, beats | seconds |  | `vmseg.sync` | per-voice MSEG times in seconds or beats |
 | `vmseg_points` | 2 .. 16 | 4 |  | `vmseg.points` | per-voice MSEG: number of points |
@@ -495,6 +495,44 @@ Sources: macros, part LFOs (`mlfo`), MSEGs, mod wheel, aftertouch, pitch bend, v
 | `vroute2_to` | -1 .. 1 | 0 | yes | `vroute2.to` | per-voice route 2: the move at source 1 (from = to: the route does nothing) |
 | `vroute3_to` | -1 .. 1 | 0 | yes | `vroute3.to` | per-voice route 3: the move at source 1 (from = to: the route does nothing) |
 | `vroute4_to` | -1 .. 1 | 0 | yes | `vroute4.to` | per-voice route 4: the move at source 1 (from = to: the route does nothing) |
+| `seq1_steps` | 1 .. 16 | 8 |  | `seq1.steps` | step sequencer 1: how many steps it plays before it starts again |
+| `seq1_sync` | 1/32, 1/16t, 1/16, 1/16d, 1/8t, 1/8, 1/8d, 1/4t, 1/4, 1/4d, 1/2, 1/2d, 1, 2, 4, 8 | 1/16d |  | `seq1.sync` | step sequencer 1: the length of a step, a tempo division (locked to the beat from the song's start) |
+| `seq1_glide` | 0 .. 1 | 0 | yes | `seq1.glide` | step sequencer 1: how much of each step it spends gliding to the next (0: steps, 1: a smooth line) |
+| `seq1_s1` | 0 .. 1 | 0 | yes | `seq1.step1.value` | step sequencer 1: the value of step 1 (0..1, like every source) |
+| `seq1_s2` | 0 .. 1 | 0 | yes | `seq1.step2.value` | step sequencer 1: the value of step 2 (0..1, like every source) |
+| `seq1_s3` | 0 .. 1 | 0 | yes | `seq1.step3.value` | step sequencer 1: the value of step 3 (0..1, like every source) |
+| `seq1_s4` | 0 .. 1 | 0 | yes | `seq1.step4.value` | step sequencer 1: the value of step 4 (0..1, like every source) |
+| `seq1_s5` | 0 .. 1 | 0 | yes | `seq1.step5.value` | step sequencer 1: the value of step 5 (0..1, like every source) |
+| `seq1_s6` | 0 .. 1 | 0 | yes | `seq1.step6.value` | step sequencer 1: the value of step 6 (0..1, like every source) |
+| `seq1_s7` | 0 .. 1 | 0 | yes | `seq1.step7.value` | step sequencer 1: the value of step 7 (0..1, like every source) |
+| `seq1_s8` | 0 .. 1 | 0 | yes | `seq1.step8.value` | step sequencer 1: the value of step 8 (0..1, like every source) |
+| `seq1_s9` | 0 .. 1 | 0 | yes | `seq1.step9.value` | step sequencer 1: the value of step 9 (0..1, like every source) |
+| `seq1_s10` | 0 .. 1 | 0 | yes | `seq1.step10.value` | step sequencer 1: the value of step 10 (0..1, like every source) |
+| `seq1_s11` | 0 .. 1 | 0 | yes | `seq1.step11.value` | step sequencer 1: the value of step 11 (0..1, like every source) |
+| `seq1_s12` | 0 .. 1 | 0 | yes | `seq1.step12.value` | step sequencer 1: the value of step 12 (0..1, like every source) |
+| `seq1_s13` | 0 .. 1 | 0 | yes | `seq1.step13.value` | step sequencer 1: the value of step 13 (0..1, like every source) |
+| `seq1_s14` | 0 .. 1 | 0 | yes | `seq1.step14.value` | step sequencer 1: the value of step 14 (0..1, like every source) |
+| `seq1_s15` | 0 .. 1 | 0 | yes | `seq1.step15.value` | step sequencer 1: the value of step 15 (0..1, like every source) |
+| `seq1_s16` | 0 .. 1 | 0 | yes | `seq1.step16.value` | step sequencer 1: the value of step 16 (0..1, like every source) |
+| `seq2_steps` | 1 .. 16 | 16 |  | `seq2.steps` | step sequencer 2: how many steps it plays before it starts again |
+| `seq2_sync` | 1/32, 1/16t, 1/16, 1/16d, 1/8t, 1/8, 1/8d, 1/4t, 1/4, 1/4d, 1/2, 1/2d, 1, 2, 4, 8 | 1/16d |  | `seq2.sync` | step sequencer 2: the length of a step, a tempo division (locked to the beat from the song's start) |
+| `seq2_glide` | 0 .. 1 | 0 | yes | `seq2.glide` | step sequencer 2: how much of each step it spends gliding to the next (0: steps, 1: a smooth line) |
+| `seq2_s1` | 0 .. 1 | 0 | yes | `seq2.step1.value` | step sequencer 2: the value of step 1 (0..1, like every source) |
+| `seq2_s2` | 0 .. 1 | 0 | yes | `seq2.step2.value` | step sequencer 2: the value of step 2 (0..1, like every source) |
+| `seq2_s3` | 0 .. 1 | 0 | yes | `seq2.step3.value` | step sequencer 2: the value of step 3 (0..1, like every source) |
+| `seq2_s4` | 0 .. 1 | 0 | yes | `seq2.step4.value` | step sequencer 2: the value of step 4 (0..1, like every source) |
+| `seq2_s5` | 0 .. 1 | 0 | yes | `seq2.step5.value` | step sequencer 2: the value of step 5 (0..1, like every source) |
+| `seq2_s6` | 0 .. 1 | 0 | yes | `seq2.step6.value` | step sequencer 2: the value of step 6 (0..1, like every source) |
+| `seq2_s7` | 0 .. 1 | 0 | yes | `seq2.step7.value` | step sequencer 2: the value of step 7 (0..1, like every source) |
+| `seq2_s8` | 0 .. 1 | 0 | yes | `seq2.step8.value` | step sequencer 2: the value of step 8 (0..1, like every source) |
+| `seq2_s9` | 0 .. 1 | 0 | yes | `seq2.step9.value` | step sequencer 2: the value of step 9 (0..1, like every source) |
+| `seq2_s10` | 0 .. 1 | 0 | yes | `seq2.step10.value` | step sequencer 2: the value of step 10 (0..1, like every source) |
+| `seq2_s11` | 0 .. 1 | 0 | yes | `seq2.step11.value` | step sequencer 2: the value of step 11 (0..1, like every source) |
+| `seq2_s12` | 0 .. 1 | 0 | yes | `seq2.step12.value` | step sequencer 2: the value of step 12 (0..1, like every source) |
+| `seq2_s13` | 0 .. 1 | 0 | yes | `seq2.step13.value` | step sequencer 2: the value of step 13 (0..1, like every source) |
+| `seq2_s14` | 0 .. 1 | 0 | yes | `seq2.step14.value` | step sequencer 2: the value of step 14 (0..1, like every source) |
+| `seq2_s15` | 0 .. 1 | 0 | yes | `seq2.step15.value` | step sequencer 2: the value of step 15 (0..1, like every source) |
+| `seq2_s16` | 0 .. 1 | 0 | yes | `seq2.step16.value` | step sequencer 2: the value of step 16 (0..1, like every source) |
 
 ## Engine `va` (8 voices)
 

@@ -4,7 +4,7 @@
 
 static const char *const src_labels[] = {"none", "macro1", "macro2", "macro3", "macro4", "macro5", "macro6", "macro7",
                                          "macro8", "mlfo1", "mlfo2", "mseg1", "mseg2", "mod_wheel", "aftertouch",
-                                         "pitch_bend", "velocity", "note", "random", "wander", NULL};
+                                         "pitch_bend", "velocity", "note", "random", "wander", "seq1", "seq2", NULL};
 static const char *const wave_labels[] = {"sine", "tri", "saw", "square", "sh", "fourier", "wiener", NULL};
 static const char *const mlfo_wave_labels[] = {"sine", "tri", "saw", "square", "sh", "fourier", "wiener", NULL};
 static const char *const mode_labels[] = {"oneshot", "loop_held", "loop_free", NULL};
@@ -23,6 +23,19 @@ static const char *const point_labels[] = {"none", "1", "2", "3", "4", "5", "6",
     PARAM(PM_MSEG_LOCK(K - 1), "mseg" #K "_lock", "mseg" #K ".lock", 0.0f, 1.0f, 0.0f, PARAM_INT, "", 0,             \
           param_onoff_labels, "locked to the tempo grid: the whole shape repeats over its length (in beats when "      \
           "synced) from the song's start, whatever the notes: a periodic envelope, as a side-chain pump on every beat")
+#define SQV(K, I)                                                                                                    \
+    PARAM(PM_SEQ(K - 1, PM_SQ_VALUE + I - 1), "seq" #K "_s" #I, "seq" #K ".step" #I ".value", 0.0f, 1.0f, 0.0f, PARAM_LIN, "", 1, \
+          NULL, "step sequencer " #K ": the value of step " #I " (0..1, like every source)")
+#define SEQ(K, def_steps)                                                                                            \
+    PARAM(PM_SEQ(K - 1, PM_SQ_STEPS), "seq" #K "_steps", "seq" #K ".steps", 1.0f, 16.0f, def_steps, PARAM_INT, "", 0,  \
+          NULL, "step sequencer " #K ": how many steps it plays before it starts again"),                            \
+    PARAM(PM_SEQ(K - 1, PM_SQ_SYNC), "seq" #K "_sync", "seq" #K ".sync", 1.0f, (float)(TEMPO_DIV_COUNT - 1), 3.0f,      \
+          PARAM_INT, "", 0, tempo_div_labels + 1, "step sequencer " #K ": the length of a step, a tempo division "  \
+          "(locked to the beat from the song's start)"),                                                              \
+    PARAM(PM_SEQ(K - 1, PM_SQ_GLIDE), "seq" #K "_glide", "seq" #K ".glide", 0.0f, 1.0f, 0.0f, PARAM_LIN, "", 1, NULL,  \
+          "step sequencer " #K ": how much of each step it spends gliding to the next (0: steps, 1: a smooth line)"), \
+    SQV(K, 1), SQV(K, 2), SQV(K, 3), SQV(K, 4), SQV(K, 5), SQV(K, 6), SQV(K, 7), SQV(K, 8), SQV(K, 9), SQV(K, 10),     \
+    SQV(K, 11), SQV(K, 12), SQV(K, 13), SQV(K, 14), SQV(K, 15), SQV(K, 16)
 #define LFO(K, rate)                                                                                                \
     PARAM(PM_LFO(K - 1, PM_LFO_RATE), "mlfo" #K "_rate", "mlfo" #K ".rate", 0.01f, 50.0f, rate, PARAM_EXP, "Hz", 1,  \
           NULL, "part LFO " #K " rate when not synced"),                                                           \
@@ -168,6 +181,7 @@ const param_desc_t partmod_params[PM_COUNT] = {
     MSEG_LOCK(1), MSEG_LOCK(2),
     ROUTE_TO(1), ROUTE_TO(2), ROUTE_TO(3), ROUTE_TO(4), ROUTE_TO(5), ROUTE_TO(6), ROUTE_TO(7), ROUTE_TO(8),
     VROUTE_TO(1), VROUTE_TO(2), VROUTE_TO(3), VROUTE_TO(4),
+    SEQ(1, 8.0f), SEQ(2, 16.0f),
 };
 _Static_assert(VM_ROUTES == 4, "partmod_params lists 4 per-voice routes");
 
@@ -443,6 +457,18 @@ void partmod_block(partmod_t *m, const tempo_t *t, int n, const engine_ops_t *op
             m->src[PM_SRC_MSEG1 + k] = mseg_at(&m->shape[k], fm_frac(x / len) * len);
         } else
             m->src[PM_SRC_MSEG1 + k] = mseg_advance(&m->mseg[k], &m->shape[k], sync ? dt_beats : dt_s);
+    }
+    /* the step sequencers, on the tempo grid: the step the beat is in, gliding into the next over its last part */
+    for (int k = 0; k < PM_SEQS; k++) {
+        const float *q = &m->p[PM_SEQ(k, 0)];
+        const int steps = dsp_clampi((int)q[PM_SQ_STEPS], 1, PM_SEQ_STEPS);
+        const float pos = t->beat / tempo_div_beats[dsp_clampi((int)q[PM_SQ_SYNC], 1, TEMPO_DIV_COUNT - 1)];
+        const int whole = (int)pos, i = whole % steps;
+        const float x = pos - (float)whole, g = q[PM_SQ_GLIDE];
+        float v = q[PM_SQ_VALUE + i];
+        if (g > 0.0f && x > 1.0f - g)
+            v += (q[PM_SQ_VALUE + (i + 1) % steps] - v) * (x - (1.0f - g)) / g;
+        m->src[PM_SRC_SEQ1 + k] = v;
     }
     if (!ops || (m->n_routes == 0 && m->n_live == 0 && m->n_maps == 0))
         return; /* nothing moving: the engine is untouched */

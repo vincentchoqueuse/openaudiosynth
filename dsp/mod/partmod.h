@@ -72,7 +72,13 @@ enum { PM_M_MACRO = 0, PM_M_DST, PM_M_FROM, PM_M_TO, PM_M_COUNT };
 /* the end of each route's range (appended): the part routes', then the per-voice routes' */
 #define PM_ROUTE_TO(r) (PM_MSEG_LOCK(PM_MSEGS) + (r))
 #define PM_VROUTE_TO(r) (PM_ROUTE_TO(PM_ROUTES) + (r))
-#define PM_COUNT (PM_VROUTE_TO(VM_ROUTES))
+/* two step sequencers (appended): their number of steps (1..16), the tempo division of a step, how far each step
+ * glides into the next (0: a step at once), and their 16 values 0..1; locked to the tempo grid */
+#define PM_SEQS 2
+#define PM_SEQ_STEPS 16
+enum { PM_SQ_STEPS = 0, PM_SQ_SYNC, PM_SQ_GLIDE, PM_SQ_VALUE, PM_SQ_N = PM_SQ_VALUE + PM_SEQ_STEPS };
+#define PM_SEQ(k, f) (PM_VROUTE_TO(VM_ROUTES) + (k) * PM_SQ_N + (f))
+#define PM_COUNT (PM_SEQ(PM_SEQS, 0))
 #define PM_WANDER_REACH 0.35f /* of a macro's travel, either way, at wander = 1 */
 #define PM_WAVE_FOURIER 5
 #define PM_WAVE_WIENER 6
@@ -80,7 +86,7 @@ enum { PM_M_MACRO = 0, PM_M_DST, PM_M_FROM, PM_M_TO, PM_M_COUNT };
 /* sources (index 0 = none) */
 enum { PM_SRC_NONE = 0, PM_SRC_MACRO1, PM_SRC_LFO1 = PM_SRC_MACRO1 + PM_MACROS, PM_SRC_MSEG1 = PM_SRC_LFO1 + PM_LFOS,
        PM_SRC_WHEEL = PM_SRC_MSEG1 + PM_MSEGS, PM_SRC_AFTERTOUCH, PM_SRC_BEND, PM_SRC_VELOCITY, PM_SRC_NOTE,
-       PM_SRC_RANDOM, PM_SRC_WANDER, PM_SRC_COUNT };
+       PM_SRC_RANDOM, PM_SRC_WANDER, PM_SRC_SEQ1, PM_SRC_COUNT = PM_SRC_SEQ1 + 2 }; /* the step sequencers: appended */
 
 /* the sources that swing either way (-1..1); a route reads them folded to 0..1 */
 static inline int pm_src_bipolar(int s)

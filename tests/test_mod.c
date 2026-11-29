@@ -226,6 +226,41 @@ static void wander_walks(void)
 
 /* a part MSEG locked to the grid: a ramp 0 -> 1 over one beat follows the beat's fraction, a note in the middle of a
  * beat does not restart it */
+/* a step sequencer on the grid: 4 steps of a quarter note, each value for its beat; with a glide of a half, half way
+ * between a step and the next three quarters of the way through it */
+static void step_seq(void)
+{
+    static partmod_t m;
+    static tempo_t tp;
+    tempo_init(&tp, SR, 120.0f);
+    partmod_init(&m, SR, 1);
+#define SETP(id, v) partmod_set(&m, (id), param_to_norm(&partmod_params[(id)], (v)))
+    static const float vals[4] = {0.0f, 1.0f, 0.5f, 0.25f};
+    SETP(PM_SEQ(0, PM_SQ_STEPS), 4.0f);
+    SETP(PM_SEQ(0, PM_SQ_SYNC), 9.0f); /* 1/4: a beat */
+    for (int i = 0; i < 4; i++)
+        SETP(PM_SEQ(0, PM_SQ_VALUE + i), vals[i]);
+    float worst = 0.0f, mid = -1.0f;
+    for (int b = 0; b < (int)(4.0f * SR / 32.0f); b++) {
+        const float beat = tp.beat;
+        partmod_block(&m, &tp, 32, 0, 0);
+        tempo_advance(&tp, 32);
+        worst = fmaxf(worst, fabsf(m.src[PM_SRC_SEQ1] - vals[(int)beat % 4]));
+    }
+    CHECK(worst < 1e-6f, "step sequencer: %.4f away from its steps", (double)worst);
+    SETP(PM_SEQ(0, PM_SQ_GLIDE), 0.5f);
+    tempo_init(&tp, SR, 120.0f);
+    for (int b = 0; b < (int)(4.0f * SR / 32.0f); b++) {
+        const float beat = tp.beat;
+        partmod_block(&m, &tp, 32, 0, 0);
+        tempo_advance(&tp, 32);
+        if (beat >= 0.75f && mid < 0.0f)
+            mid = m.src[PM_SRC_SEQ1]; /* 3/4 through step 1 (0) gliding to step 2 (1): half way */
+    }
+    CHECK(fabsf(mid - 0.5f) < 0.03f, "step sequencer glide: %.3f three quarters through (0.5 expected)", (double)mid);
+#undef SETP
+}
+
 static void mseg_lock(void)
 {
     static partmod_t m;
@@ -258,6 +293,7 @@ void suite_mod(void)
 {
     wander_walks();
     mseg_lock();
+    step_seq();
     routes_engine_switch();
     macro_targets();
     macro_global_and_cc();

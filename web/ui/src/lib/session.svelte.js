@@ -26,7 +26,8 @@ class Session {
   patches = $state([]); // the library (patches/index.json)
   current = $state(''); // patch file of the current sound, '' for a new one
   info = $state(null); // its index entry (name, engine, description)
-  description = $state(''); // what the sound is (edited in the Description tab, saved with it)
+  description = $state(''); // what the sound is (edited in the Info tab, saved with it)
+  tags = $state([]); // words to find it by in the library (edited in the Info tab, saved with it)
   macroNames = $state(Array(8).fill('')); // the patch's "macros" names (their values live in parameters)
   kit = $state.raw(null); // the sample kit the synth plays (parsed, for display), null none
   kitName = $state(''); // its name when it comes from kits/ (a patch can name it), '' for dropped files
@@ -64,6 +65,7 @@ class Session {
   };
   shortcutsOpen = $state(false); // the shortcuts sheet
   cpu = $state(0); // share of the audio time spent rendering, 0..1 (the worklet measures it)
+  ctxMenu = $state(null); // the right-click menu open: {x, y, title, items} (ContextMenu.svelte)
   srcNow = $state.raw([]); // what each route source gives now, by its index in the route sources' labels (synth_probe_source)
   // each setting a route or a macro moves: the travel it can take and where it is now (routes.js bands), for its slider
   modBands = $derived(this.engine ? modBandsOf(this) : {});
@@ -413,6 +415,7 @@ class Session {
     try {
       const o = JSON.parse(text);
       this.description = typeof o.description === 'string' ? o.description : '';
+      this.tags = Array.isArray(o.tags) ? o.tags.filter((t) => typeof t === 'string') : [];
       if (!Array.isArray(o.macros)) this.defaultMacros(); // a sound that sets its macros (names, values, routes from them) keeps them as they are
     } catch { /* the C reader has accepted it: it is JSON */ }
     if (r.kit && r.kit !== this.kitName) await this.loadNamedKit(r.kit); // the synth keeps the last kit across patches
@@ -484,7 +487,7 @@ class Session {
     }
     while (macros.length && !Object.keys(macros[macros.length - 1]).length) macros.pop();
     const name = this.current ? this.current.replace('.json', '') : engine.name + '_new';
-    const p = { version: PATCH_VERSION, engine: engine.name, name, description: this.description };
+    const p = { version: PATCH_VERSION, engine: engine.name, name, description: this.description, ...(this.tags.length ? { tags: [...this.tags] } : {}) };
     if (this.kitName && engine.name === 'sampler') p.kit = this.kitName; // a dropped kit has no name to save
     Object.assign(p, settings);
     if (macros.length) p.macros = macros;

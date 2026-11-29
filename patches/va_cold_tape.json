@@ -3,6 +3,7 @@
   "engine": "va",
   "name": "va_cold_tape",
   "description": "Cold tape pad, the hazy tape's winter sibling: glassy pulses and a thin saw drifting apart, a hollow resonance, the same worn tape wobble, a bright, airy hall; open add9 and maj7(#11) chords with a few high, lonely notes.",
+  "tags": ["pad", "bell", "bright", "cold"],
   "osc1": {"waveform": "saw", "octave": 0, "semitone": 0, "pulse_width": 0.5, "level": 0.45, "sync": "off"},
   "osc2": {"waveform": "pulse", "octave": 0, "semitone": 0, "detune": -6, "pulse_width": 0.22, "level": 0.9},
   "noise": {"level": 0.03},

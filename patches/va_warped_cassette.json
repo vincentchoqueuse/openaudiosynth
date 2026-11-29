@@ -3,6 +3,7 @@
   "engine": "va",
   "name": "va_warped_cassette",
   "description": "Warped cassette: the hazy tape's detuned saws played back from a tired cassette. The whole mix wanders out of tune and back, never twice the same, and now and then the tape drags and the chords sag. Wear deepens the wow, the sags and the dull top; Speed takes the wow from a slow breath to a warped record.",
+  "tags": ["tape", "ambient"],
   "osc1": {
     "waveform": "saw",
     "octave": 0,

@@ -3,6 +3,7 @@
   "engine": "va",
   "name": "va_talking_pad",
   "description": "Talking pad: two detuned saws through two formant filters in parallel (an adult voice and a smaller one), a looping MSEG walks the first filter through the vowels a-e-i-o-u, a slow LFO moves the second: the chord slowly speaks.",
+  "tags": ["pad", "choir", "evolving"],
   "osc1": {"waveform": "saw"},
   "osc2": {"waveform": "saw", "detune": 9},
   "filter": {

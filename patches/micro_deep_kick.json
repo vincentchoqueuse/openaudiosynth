@@ -3,6 +3,7 @@
   "engine": "micro",
   "name": "micro_deep_kick",
   "description": "A deep, exact kick: a 45 Hz sine starting three octaves up and falling in 40 ms, a 90-degree start for the transient, a lowpassed impulse on top, a short hold then a curved 450 ms decay; one shot, any key.",
+  "tags": ["drums", "dark"],
   "micro": {
     "pitch_mode": "fixed",
     "freq": 45,

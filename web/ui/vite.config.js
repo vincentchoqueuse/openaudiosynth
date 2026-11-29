@@ -22,7 +22,7 @@ function patchIndex() {
   for (const file of readdirSync(PATCHES).filter((f) => f.endsWith('.json')).sort()) {
     try {
       const p = JSON.parse(readFileSync(resolve(PATCHES, file), 'utf8'));
-      out.push({ file, name: p.name ?? '', engine: p.engine ?? '', description: p.description ?? '' });
+      out.push({ file, name: p.name ?? '', engine: p.engine ?? '', description: p.description ?? '', tags: Array.isArray(p.tags) ? p.tags : [] });
     } catch (e) { // one malformed patch must not empty the browser
       console.warn(`patches/${file} skipped: ${e.message}`);
     }

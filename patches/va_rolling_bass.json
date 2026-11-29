@@ -3,6 +3,7 @@
   "engine": "va",
   "name": "va_rolling_bass",
   "description": "Rolling progressive-house bass: saw + square one octave down, closed low-pass with a short filter blip, tight envelope; layer it with a sine sub.",
+  "tags": ["bass"],
   "osc1": {"waveform": "saw"},
   "osc2": {"waveform": "pulse", "octave": -1, "detune": 0, "level": 0.7},
   "filter": {"cutoff": 320, "resonance": 1.6, "envelope_amount": 1.8, "keytrack": 0.3},

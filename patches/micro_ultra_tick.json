@@ -3,6 +3,7 @@
   "engine": "micro",
   "name": "micro_ultra_tick",
   "description": "At the edge of hearing: 40 cycles of 13 kHz, three milliseconds, to one side.",
+  "tags": ["texture"],
   "micro": {
     "pitch_mode": "fixed",
     "freq": 13000,

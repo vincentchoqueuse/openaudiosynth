@@ -344,6 +344,9 @@ aside { grid-area: side; background: var(--side); display: flex; flex-direction:
 .dockbar { display: flex; gap: 4px; margin: 0 -8px 6px; }
 .docktab { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 8px; border-radius: 6px; color: var(--muted); font-size: 11px; letter-spacing: .04em; text-transform: uppercase; font-weight: 600; }
 .docktab.on { color: var(--text); }
+.dockbar .audition { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
+.dockbar .audition .docktab.on { color: var(--accent); }
+.dockbar .audition .select { min-width: 9em; }
 .docktab:hover { background: var(--faint); color: var(--text); }
 footer.closed { padding-bottom: 3px; }
 footer.closed .dockbar { margin-bottom: 0; }

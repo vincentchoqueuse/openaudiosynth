@@ -3,6 +3,7 @@
   "engine": "va",
   "name": "va_cold_tape_pad",
   "description": "Cold worn-tape pad: two saws behind a dark low-pass, very slow swell, and a strong slow pitch warble of the whole voice plus two desynchronized beating layers (warped cassette ambient); a 40 s LFO slowly opens and closes the filter.",
+  "tags": ["pad", "dark", "cold"],
   "osc1": {"waveform": "saw"},
   "osc2": {"waveform": "saw", "detune": 0, "level": 0.9},
   "filter": {"cutoff": 620, "resonance": 0.9, "envelope_amount": 0.6, "keytrack": 0.3, "velocity": 0},

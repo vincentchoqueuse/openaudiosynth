@@ -3,6 +3,7 @@
   "engine": "wt",
   "name": "wt_pluck",
   "description": "Glassy pluck: harmonics table whose position (number of harmonics) falls with a short env2, plus a quick filter decay; velocity adds brightness.",
+  "tags": ["pluck", "bell", "bright"],
   "osc1": {"wavetable": "harmonics", "position": 0.15, "level": 0.9, "unison_voices": 2, "unison_detune": 6},
   "filter": {"type": "lp12", "cutoff": 1800, "resonance": 0.2, "keytrack": 0.6},
   "amp": {"attack": 0.001, "decay": 0.6, "sustain": 0.0, "release": 0.4},

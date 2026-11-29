@@ -3,6 +3,7 @@
   "engine": "fm6",
   "name": "fm6_bell",
   "description": "Original FM bell: inharmonic 1:3.5 pairs with long carriers and quicker modulators, a fixed-frequency strike component.",
+  "tags": ["bell"],
   "fm": {
     "op1": {
       "rate1": 99,

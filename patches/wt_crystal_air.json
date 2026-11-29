@@ -3,6 +3,7 @@
   "engine": "wt",
   "name": "wt_crystal_air",
   "description": "Crystal air pad: a bright additive table an octave up with a gentle hard-sync shimmer pulsing from a looping MSEG, sample-and-hold steps of the table position on each bar, a sine two octaves up, breathy noise swelling on a second MSEG; high-passed, thin and wide like frost.",
+  "tags": ["pad", "bright"],
   "osc1": {
     "wavetable": "harmonics",
     "position": 0.75,

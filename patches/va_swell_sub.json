@@ -3,6 +3,7 @@
   "engine": "va",
   "name": "va_swell_sub",
   "description": "Sine sub that swells in and fades out slowly, with a second, quieter sine detuned by a few cents: the two beat very slowly (period ~10 s on D1) and an LFO makes the beat rate wander. osc 2 is kept lower so the beating ripples (about -10 dB dips) instead of cancelling. Mono.",
+  "tags": ["evolving"],
   "osc1": {"waveform": "sine"},
   "osc2": {"waveform": "sine", "detune": 4, "level": 0.5},
   "filter": {"cutoff": 400, "resonance": 0.7, "envelope_amount": 0, "keytrack": 0, "velocity": 1.0},

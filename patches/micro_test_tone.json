@@ -3,6 +3,7 @@
   "engine": "micro",
   "name": "micro_test_tone",
   "description": "A test tone: exactly 24 cycles of a pure sine at the key's pitch, starting and ending at zero, nothing else.",
+  "tags": ["texture"],
   "micro": {"phase": 0, "phase_reset": "on", "env_mode": "one_shot", "hold": 1, "burst": 24},
   "amp": {"attack": 2e-05, "decay": 0.001, "sustain": 0, "velocity": 0.5},
   "output": {"volume": 6},

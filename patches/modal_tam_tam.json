@@ -3,6 +3,7 @@
   "engine": "modal",
   "name": "modal_tam_tam",
   "description": "Tam-tam: a membrane-like modal body struck hard, full string/plate nonlinearity: the pitch of the whole sound swoops down as the energy fades, the characteristic gong glide.",
+  "tags": ["strings"],
   "resonator": {
     "model": "membrane",
     "modes": 32,

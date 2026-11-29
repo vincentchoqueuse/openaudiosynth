@@ -3,6 +3,7 @@
   "engine": "va",
   "name": "va_drum_open_hat",
   "description": "Open hi-hat: same noise, longer ring; play A#5.",
+  "tags": ["drums"],
   "osc1": {"level": 0},
   "osc2": {"level": 0},
   "noise": {"level": 1},

@@ -3,6 +3,7 @@
   "engine": "va",
   "name": "va_morph_growl",
   "description": "Talking bass: saw + sub square through the growl filter table, its mouth opened by an eighth-note LFO and by how hard the note hits, the filter's own feedback grunting under it.",
+  "tags": ["bass", "choir", "evolving", "aggressive"],
   "osc1": {"waveform": "saw", "unison_voices": 3, "unison_detune": 12, "unison_blend": 0.6},
   "osc2": {"waveform": "pulse", "octave": -1, "pulse_width": 0.5, "level": 0.6},
   "filter": {

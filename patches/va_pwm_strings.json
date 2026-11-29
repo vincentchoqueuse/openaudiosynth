@@ -3,6 +3,7 @@
   "engine": "va",
   "name": "va_pwm_strings",
   "description": "String-ensemble-like: two pulse waves with slow LFO pulse-width modulation, soft attack.",
+  "tags": ["strings"],
   "osc1": {"waveform": "pulse"},
   "osc2": {"waveform": "pulse", "detune": 6, "level": 0.8},
   "filter": {"cutoff": 2200, "resonance": 0.8, "envelope_amount": 0.5, "keytrack": 0.7},

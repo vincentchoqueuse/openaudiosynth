@@ -3,6 +3,7 @@
   "engine": "micro",
   "name": "micro_white_cut",
   "description": "A rectangle of white noise: full level from the first sample, 20 ms, cut on the sample. No filter, no fade.",
+  "tags": ["texture"],
   "osc1": {"level": -60},
   "micro": {
     "env_mode": "one_shot",

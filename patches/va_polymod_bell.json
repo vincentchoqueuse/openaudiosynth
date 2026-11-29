@@ -3,6 +3,7 @@
   "engine": "va",
   "name": "va_polymod_bell",
   "description": "Metallic poly-mod bell: osc 2 modulates osc 1 frequency at audio rate (FM), fast decay, no sustain.",
+  "tags": ["bell"],
   "osc1": {"waveform": "saw", "octave": 0, "semitone": 0, "pulse_width": 0.5, "level": 0.8, "sync": "off"},
   "osc2": {"waveform": "tri", "octave": 1, "semitone": 7, "detune": 7, "pulse_width": 0.5, "level": 0},
   "noise": {"level": 0},

@@ -129,7 +129,7 @@ static int set_one(patch_t *p, const char *key, const json_t *m, char *err, size
 /* the keys of a patch that are not settings */
 static int reserved(const char *k)
 {
-    static const char *const R[] = {"version", "engine", "name", "description", "kit", "macros", NULL};
+    static const char *const R[] = {"version", "engine", "name", "description", "tags", "kit", "macros", NULL};
     for (int i = 0; R[i]; i++)
         if (!strcmp(k, R[i]))
             return 1;

@@ -3,6 +3,7 @@
   "engine": "micro",
   "name": "micro_low_pressure",
   "description": "A room that fills: one very low hit that takes half a second to arrive, stays four seconds and leaves as slowly, with a second tone a fifth of a hertz away for the swell.",
+  "tags": ["texture", "evolving"],
   "micro": {
     "pitch_mode": "fixed",
     "freq": 62,

@@ -3,6 +3,7 @@
   "engine": "fm6",
   "name": "fm6_glass_pad",
   "description": "Original FM glass pad: slow-attack detuned pairs with a high-ratio shimmer modulator, slow vibrato, long release; dreamy 80s pad, slow chords over eight bars with high, glassy notes appearing one at a time.",
+  "tags": ["pad", "bell", "bright", "ambient"],
   "fm": {
     "op1": {
       "rate1": 40,

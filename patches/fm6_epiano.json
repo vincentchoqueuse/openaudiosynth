@@ -3,6 +3,7 @@
   "engine": "fm6",
   "name": "fm6_epiano",
   "description": "Original FM electric piano: three operator pairs (algorithm 5). A 1:1 pair for the body, a 1:14 pair for the bright tine attack that dies fast, a slightly detuned third pair for chorus; harder playing brightens.",
+  "tags": ["keys", "piano"],
   "fm": {
     "op1": {
       "rate1": 96,

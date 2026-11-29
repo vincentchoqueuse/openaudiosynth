@@ -18,6 +18,8 @@
       ['Name', s.label],
       ['File', s.current || 'not saved yet (Menu: Save to library, or Export sound)'],
       ['Description', { value: s.description, set: (v) => (s.description = v), placeholder: 'What this sound is' }],
+      ['Tags', { value: s.tags.join(', '), placeholder: 'bass, dark, evolving…',
+                 set: (v) => (s.tags = [...new Set(v.toLowerCase().split(/[,\s]+/).map((t) => t.replace(/[^a-z0-9-]/g, '')).filter(Boolean))]) }],
       ['Instrument', s.engine ? `${s.engine.name} — ${s.engine.description ?? ''}` : '—'],
       ...(s.engine?.voices ? [['Voices', String(s.engine.voices)]] : []),
       ...(s.engine?.name === 'sampler' ? [['Kit', `${s.kitName || 'dropped files'} · ${s.kit?.entries?.length ?? 0} samples`]] : []),

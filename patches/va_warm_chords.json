@@ -3,6 +3,7 @@
   "engine": "va",
   "name": "va_warm_chords",
   "description": "Warm analog poly chords: a triangle with a touch of saw, slightly detuned, a dark 24 dB filter that swells open over a second and a half, a soft attack and a long release, a triangle LFO breathing on the cutoff, chorus and a long hall; slow 5/4 chords in F# minor. Fitted against a reference cut, structure after the original analog poly's panel, then softened by ear.",
+  "tags": ["dark", "warm"],
   "osc1": {"waveform": "saw", "octave": 0, "semitone": 0, "pulse_width": 0.5, "level": 0.25, "sync": "off"},
   "osc2": {"waveform": "tri", "octave": 0, "semitone": 0, "detune": 13.3679, "pulse_width": 0.5, "level": 0.5028},
   "noise": {"level": 0},

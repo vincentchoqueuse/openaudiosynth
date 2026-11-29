@@ -3,6 +3,7 @@
   "engine": "drone",
   "name": "drone_halo",
   "description": "Halo: the cathedral chord with a tail that climbs. The reverb's own output comes back into it an octave up (shimmer), so every held note grows a glow above it that keeps rising and thinning. Hold a chord and wait.",
+  "tags": ["drone"],
   "drone": {
     "temperature": 0.4,
     "density": 0.9,

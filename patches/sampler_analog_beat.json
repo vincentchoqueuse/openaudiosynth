@@ -3,6 +3,7 @@
   "engine": "sampler",
   "name": "sampler_analog_beat",
   "description": "Drum sampler on the analog demo kit (recorded from the drums engine): closed and open hats in one choke group, hats and toms spread in stereo, the kick a touch shorter. A base to load your own samples into.",
+  "tags": ["drums"],
   "kit": "synth_analog",
   "output": {"volume": -0.2},
   "amp": {"velocity": 0.6},

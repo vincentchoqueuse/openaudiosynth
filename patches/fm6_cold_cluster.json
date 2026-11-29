@@ -3,6 +3,7 @@
   "engine": "fm6",
   "name": "fm6_cold_cluster",
   "description": "Cold FM cluster: three bell pairs (inharmonic 1:3.5 and 1:7.17 modulators, a fixed-frequency 1.2 kHz shimmer), slow attacks; while the key is held an MSEG loop trades brightness between the modulators, a bar-synced LFO swells the top. Glacial, slightly detuned, very wide.",
+  "tags": ["bell", "cold"],
   "fm": {
     "op1": {
       "rate1": 40,

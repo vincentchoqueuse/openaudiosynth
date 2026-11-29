@@ -3,6 +3,7 @@
   "engine": "drone",
   "name": "drone_minou_beach",
   "description": "Plage du Minou at sunset: sand, the long swell rolling in, the light turning gold. A Lydian, the warmest of the three: a low, muffled surf (the air layer, filtered down) under a gentle swell of the whole drone, a few sparkles on the water.",
+  "tags": ["drone"],
   "drone": {
     "temperature": 0.72,
     "density": 0.5,

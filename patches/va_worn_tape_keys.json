@@ -3,6 +3,7 @@
   "engine": "va",
   "name": "va_worn_tape_keys",
   "description": "Keys on a tape left in the sun: the soft chorused keys through the tape machine (slow pitch wander, flutter, rounded peaks, dull highs, hiss), then a dark reverb. The tape sits last in the rack, so the reverb wobbles with the notes.",
+  "tags": ["keys", "dark", "tape"],
   "osc1": {"waveform": "tri"},
   "osc2": {"waveform": "sine", "octave": 1, "detune": 0, "level": 0.3},
   "filter": {"cutoff": 1600, "resonance": 0.8, "envelope_amount": 1.2, "keytrack": 0.6, "velocity": 1.5},

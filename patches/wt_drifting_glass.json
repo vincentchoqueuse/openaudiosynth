@@ -3,6 +3,7 @@
   "engine": "wt",
   "name": "wt_drifting_glass",
   "description": "Drifting glass: the crystal pad left to itself. Six macros (table position, warp, cutoff, resonance, delay, reverb) each follow their own slow random walk (wander), so a held chord keeps changing colour and place and never passes twice through the same sound.",
+  "tags": ["pad", "bell"],
   "osc1": {
     "wavetable": "harmonics",
     "position": 0.75,

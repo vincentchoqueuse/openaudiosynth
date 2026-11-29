@@ -3,6 +3,7 @@
   "engine": "wt",
   "name": "wt_ice_glass",
   "description": "Cold glass texture in the spirit of early-2000s spectral synths: a resonant table ring-modulated by a digital one, a looping 6-point MSEG stepping the wavetable position (each step glides), slow LFOs on the second table and a band-pass, long plate and dotted-eighth echoes. No chorus: it stays glassy.",
+  "tags": ["bell", "cold"],
   "osc1": {"wavetable": "resonant", "position": 0.35, "warp_mode": "ring", "warp": 0.55, "level": 0.8, "octave": 1},
   "osc2": {
     "wavetable": "digital",

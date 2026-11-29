@@ -3,6 +3,7 @@
   "engine": "va",
   "name": "va_chorus_keys",
   "description": "Soft, slightly chorused electric-piano-like keys: triangle plus a quiet sine an octave up, fast attack and long natural decay, velocity darkens soft notes, a little detune motion. For slow Satie-like bass-then-chord accompaniments.",
+  "tags": ["keys", "piano", "dark"],
   "osc1": {"waveform": "tri"},
   "osc2": {"waveform": "sine", "octave": 1, "detune": 0, "level": 0.3},
   "filter": {"cutoff": 1600, "resonance": 0.8, "envelope_amount": 1.2, "keytrack": 0.6, "velocity": 1.5},

@@ -3,6 +3,7 @@
   "engine": "va",
   "name": "va_sub_bass",
   "description": "Clean round sub bass: triangle + sine one octave down, closed filter, no resonance.",
+  "tags": ["bass"],
   "osc1": {"waveform": "tri"},
   "osc2": {"waveform": "sine", "octave": -1, "detune": 0, "level": 0.8},
   "filter": {"cutoff": 300, "resonance": 0.7, "envelope_amount": 0.5, "keytrack": 0},

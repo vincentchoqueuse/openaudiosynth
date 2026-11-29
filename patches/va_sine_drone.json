@@ -3,6 +3,7 @@
   "engine": "va",
   "name": "va_sine_drone",
   "description": "Pure sine drone: two sines a few cents apart beat slowly (moving interference), no filter colour, slow swell. Microsound / installation backdrop.",
+  "tags": ["drone", "evolving"],
   "osc1": {"waveform": "sine"},
   "osc2": {"waveform": "sine", "detune": 2.5, "level": 1.0},
   "filter": {"cutoff": 20000, "resonance": 0.7, "envelope_amount": 0, "keytrack": 0},

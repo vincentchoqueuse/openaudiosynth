@@ -21,6 +21,12 @@
     "description": {
       "type": "string"
     },
+    "tags": {
+      "type": "array",
+      "items": {"type": "string", "pattern": "^[a-z0-9-]+$"},
+      "uniqueItems": true,
+      "description": "words to find the sound by in the library (its kind, its character: bass, pad, dark, evolving...)"
+    },
     "kit": {
       "type": "string",
       "pattern": "^[a-z0-9_]+$",
@@ -79,7 +85,7 @@
     }
   },
   "patternProperties": {
-    "^(?!(version|engine|name|description|kit|macros)$)[a-z0-9_]+$": {
+    "^(?!(version|engine|name|description|tags|kit|macros)$)[a-z0-9_]+$": {
       "$ref": "#/$defs/module"
     }
   },

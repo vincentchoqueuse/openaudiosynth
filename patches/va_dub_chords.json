@@ -3,6 +3,7 @@
   "engine": "va",
   "name": "va_dub_chords",
   "description": "Dub-style offbeat chords: short filtered saws thrown into a dark ping-pong tape echo with high feedback and a plate reverb.",
+  "tags": ["dark", "tape"],
   "osc2": {"detune": 9, "level": 0.8},
   "filter": {"cutoff": 900, "resonance": 2, "envelope_amount": 2.5},
   "amp": {"attack": 0.002, "decay": 0.25, "sustain": 0, "release": 0.1},

@@ -3,6 +3,7 @@
   "engine": "wt",
   "name": "wt_hyper_lead",
   "description": "Wide trance-style lead: 8-voice unison saw frames on both oscillators (B an octave up), lp12 opened by env2, slow LFO drifting the position for shimmer, glide in legato.",
+  "tags": ["lead", "bright"],
   "osc1": {"wavetable": "basic", "position": 0.667, "level": 0.8, "unison_voices": 8, "unison_detune": 22},
   "osc2": {
     "wavetable": "basic",

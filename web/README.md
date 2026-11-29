@@ -30,6 +30,12 @@ node web/test_wasm.mjs                      # smoke test: every patch loads and 
   switch in its section header (Sound and Effects tabs). The chain comes from the stage descriptors
   (`engine_stage_t`, `dsp/engines/engine.h`): `va`, `drone` and the effect bus among others; other engines group
   their parameters by name.
+- **Library**: chips above the sounds find them by Favorites (the star on a sound, kept in this browser) or by a tag
+  (the patch's `tags`, edited in the Info tab); the search reads names, instruments, descriptions and tags.
+- **Audition** (in the Live player's bar): a phrase (a note low, middle or high, a chord, repeats, a long note)
+  replays by itself on the tempo while a sound is shaped, and while the library is stepped through; the clip stops it.
+- **Right-click on a setting**: back to the sound's value or to the default, copy and paste a value, a modulator to
+  move it (a new route) or a macro to move it.
 - **Macros**, in the Synth view's Macros tab: the sound's 8 live controls with their names (the patch's
   `macros`), each a row with its slider, set right in the table, and what it moves (Wander, which moves them, is
   with them); a row opens the editor: rename, set the MIDI CC that turns

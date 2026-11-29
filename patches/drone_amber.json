@@ -3,6 +3,7 @@
   "engine": "drone",
   "name": "drone_amber",
   "description": "Amber: the warmest, dense detuned saws in a dark low-pass under round partials, a slow chorus; a vintage string machine left on.",
+  "tags": ["drone", "strings", "dark", "warm"],
   "drone": {
     "temperature": 1.0,
     "density": 0.75,

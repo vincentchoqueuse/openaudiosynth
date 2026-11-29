@@ -3,6 +3,7 @@
   "engine": "wt",
   "name": "wt_reese",
   "description": "Dark rolling reese: two saw-frame oscillators detuned against each other with unison, B a few cents off, low-passed; the slow beating is the sound.",
+  "tags": ["dark"],
   "osc1": {"wavetable": "basic", "position": 0.667, "level": 0.7, "unison_voices": 4, "unison_detune": 12},
   "osc2": {
     "wavetable": "basic",

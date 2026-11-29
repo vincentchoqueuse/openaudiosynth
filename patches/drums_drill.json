@@ -3,6 +3,7 @@
   "engine": "drums",
   "name": "drums_drill",
   "description": "Drill and bass: fast broken beats at 170 BPM on the hybrid kit, ghost notes between the snares, a thirty-second roll and a thirty-second-triplet roll that tumble into the next bar, busy hats; dry and bright.",
+  "tags": ["bass", "drums", "bright"],
   "drum": {
     "kit": "hybrid",
     "accent": 0.8,

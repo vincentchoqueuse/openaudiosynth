@@ -3,6 +3,7 @@
   "engine": "micro",
   "name": "micro_data_burst",
   "description": "A 1 kHz test tone cut on 1/32 notes, answered by a metallic periodic noise (a 7-bit register at 24 kHz, band-passed at 3 kHz) on its own pattern, left against right: a stream of data rather than a melody.",
+  "tags": ["texture"],
   "micro": {
     "pitch_mode": "fixed",
     "freq": 1000,

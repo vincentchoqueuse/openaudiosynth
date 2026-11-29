@@ -3,6 +3,7 @@
   "engine": "wt",
   "name": "wt_digital_pad",
   "description": "Evolving digital pad: random-spectrum table scanned by two slow LFOs, mirror warp breathing, wide unison, long tails.",
+  "tags": ["pad", "evolving"],
   "osc1": {
     "wavetable": "digital",
     "position": 0.18,

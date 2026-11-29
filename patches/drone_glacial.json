@@ -3,6 +3,7 @@
   "engine": "drone",
   "name": "drone_glacial",
   "description": "Glacial drone: pure glassy partials slightly stretched, high whistling air, slow wandering and rare bright bells, in a long clear reverb.",
+  "tags": ["bell", "drone", "bright", "cold"],
   "drone": {
     "temperature": 0.05,
     "density": 0.55,

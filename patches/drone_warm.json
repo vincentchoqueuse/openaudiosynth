@@ -3,6 +3,7 @@
   "engine": "drone",
   "name": "drone_warm",
   "description": "Warm drone: dark partials over a body of detuned saws in a breathing low-pass, low breathy air, slow drift, in a dark reverb.",
+  "tags": ["drone", "dark", "warm"],
   "drone": {
     "temperature": 0.9,
     "density": 0.6,

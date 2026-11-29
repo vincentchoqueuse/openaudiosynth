@@ -3,6 +3,7 @@
   "engine": "va",
   "name": "va_unison_bass",
   "description": "Unison bass: all 8 voices on one note, detuned, sub-heavy, plucky filter.",
+  "tags": ["bass", "pluck"],
   "osc1": {
     "waveform": "saw",
     "octave": 0,

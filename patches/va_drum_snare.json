@@ -3,6 +3,7 @@
   "engine": "va",
   "name": "va_drum_snare",
   "description": "Tight snare: triangle body with a small pitch snap plus low-passed noise rattle; play D3.",
+  "tags": ["drums"],
   "osc1": {"waveform": "tri", "level": 0.55},
   "osc2": {"level": 0},
   "noise": {"level": 0.9},

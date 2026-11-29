@@ -160,7 +160,7 @@ class Sequence {
   }
   play = () => {
     if (!this.notes.length) { session.notify('The clip is empty: draw notes, or pick a sound of the library.'); return; }
-    session.seqPlaying = true; this.beat = 0; this.send();
+    session.auditionStop?.(); session.seqPlaying = true; this.beat = 0; this.send();
   };
   stop = (toPlayer = true) => {
     clearTimeout(this.#pending);

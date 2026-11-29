@@ -3,6 +3,7 @@
   "engine": "modal",
   "name": "modal_alien_bell",
   "description": "Invented metal: bell partials bent upward (stretch 0.18), long shimmering decay. No physical object sounds like this.",
+  "tags": ["bell"],
   "resonator": {
     "model": "bell",
     "modes": 14,

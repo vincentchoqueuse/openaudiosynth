@@ -3,6 +3,7 @@
   "engine": "wt",
   "name": "wt_shifting_matter",
   "description": "Shifting matter: a digital wavetable whose position and warp jump on sample-and-hold locked to the sixteenths, a resonant low-pass that steps along, a crushed rate for metallic aliasing; a bass that never sounds the same twice.",
+  "tags": ["bass"],
   "osc1": {"wavetable": "digital", "position": 0.4, "warp_mode": "fm", "warp": 0.3, "level": 0.85},
   "sub": {"level": 0.4},
   "filter": {"type": "lp24", "cutoff": 900, "resonance": 0.55, "drive": 0.35},

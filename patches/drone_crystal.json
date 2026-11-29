@@ -3,6 +3,7 @@
   "engine": "drone",
   "name": "drone_crystal",
   "description": "Crystal: a few glassy partials, very high and slightly stretched, bells ringing out often, wide and clear; ice in a cathedral.",
+  "tags": ["bell", "drone", "cold"],
   "drone": {
     "temperature": 0.0,
     "density": 0.25,

@@ -18,6 +18,9 @@
   import { sequence } from './lib/sequence.svelte.js';
   import { history } from './lib/history.svelte.js';
   import Keyboard from './lib/Keyboard.svelte';
+  import Select from './lib/Select.svelte';
+  import ContextMenu from './lib/ContextMenu.svelte';
+  import { audition, PHRASES } from './lib/audition.svelte.js';
   import Icon from './lib/Icon.svelte';
   import SaveDialog from './lib/SaveDialog.svelte';
   import SettingsDialog from './lib/SettingsDialog.svelte';
@@ -98,6 +101,13 @@
         <button class="docktab" class:on={live} aria-expanded={live} onclick={() => (live = !live)}
                 title="{live ? 'Hide' : 'Show'} the Live player (the keyboard)">
           <Icon name={live ? 'down' : 'up'} size={11} />Live player</button>
+        <!-- audition: a phrase that replays by itself while the sound is shaped (audition.svelte.js) -->
+        <span class="audition">
+          <button class="docktab" class:on={audition.on} aria-pressed={audition.on} onclick={audition.toggle} disabled={!s.started}
+                  title="Audition: a phrase replays by itself while you shape the sound, and while you step through the library (the clip stops it)">
+            <span aria-hidden="true">{audition.on ? '■' : '▶'}</span>Audition</button>
+          <Select value={audition.phrase.id} options={PHRASES.map((p) => ({ value: p.id, label: p.label }))} label="What the audition plays" onchange={audition.pick} />
+        </span>
       </div>
       <div hidden={!live}>
         <Keyboard synth={s.synth} held={lit} active={live} />
@@ -109,5 +119,6 @@
     {#if s.settingsOpen}<SettingsDialog />{/if}
     {#if s.shortcutsOpen}<ShortcutsDialog />{/if}
     {#if s.shareOpen}<ShareDialog />{/if}
+    <ContextMenu />
   </div>
 {/if}

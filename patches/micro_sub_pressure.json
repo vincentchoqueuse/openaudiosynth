@@ -3,6 +3,7 @@
   "engine": "micro",
   "name": "micro_sub_pressure",
   "description": "Pure sub pressure: a keyed sine and its octave below, legato with an 80 ms glide, a soft 3 ms attack, a touch of drive so small speakers still hear it; clean, centred, no effects.",
+  "tags": ["texture"],
   "voice": {"mode": "legato", "glide": 0.08},
   "amp": {"attack": 0.003, "decay": 0.3, "sustain": 1, "release": 0.12, "velocity": 0.2},
   "micro": {"decay_curve": 0.5, "sub_octave": 1, "drive": 4},

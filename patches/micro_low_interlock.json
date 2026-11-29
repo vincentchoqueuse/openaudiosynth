@@ -3,6 +3,7 @@
   "engine": "micro",
   "name": "micro_low_interlock",
   "description": "Three materials that never overlap by accident: a gated tone, noise in its holes, and under them a low hit on its own pattern.",
+  "tags": ["texture"],
   "micro": {
     "pitch_mode": "fixed",
     "freq": 49,

@@ -3,6 +3,7 @@
   "engine": "drone",
   "name": "drone_beating",
   "description": "Beating: pure partials drifting far and slowly, so they beat against each other in long waves; hypnotic, for meditation.",
+  "tags": ["drone", "evolving"],
   "drone": {
     "temperature": 0.2,
     "density": 0.4,

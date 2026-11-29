@@ -3,6 +3,7 @@
   "engine": "micro",
   "name": "micro_grid_tick",
   "description": "Ticks on the grid: 40 cycles of a sine locked to the sixteenth (a whole number of cycles per step, every repeat identical to the sample), alternating hard left and hard right at each hit, the right channel 23 samples late so each tick splits in two; a low pole under it on the beat.",
+  "tags": ["texture"],
   "micro": {
     "pitch_mode": "fixed",
     "freq": 6400,

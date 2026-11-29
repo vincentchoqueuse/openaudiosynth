@@ -3,6 +3,7 @@
   "engine": "va",
   "name": "va_detroit_stab",
   "description": "Detroit chord stab: one minor-ninth chord shape moved by hand, short and plucky through a resonant filter, echoing on a dotted-eighth delay, pumping on every beat.",
+  "tags": ["pluck", "stab"],
   "osc1": {"waveform": "saw"},
   "osc2": {"waveform": "pulse", "detune": 8, "pulse_width": 0.4, "level": 0.7},
   "filter": {"cutoff": 900, "resonance": 1.3, "envelope_amount": 2.2, "keytrack": 0.5},

@@ -3,6 +3,7 @@
   "engine": "va",
   "name": "va_flute_lead",
   "description": "Breathy, flute-like melody voice: triangle with a hint of noise, soft attack, gentle delayed-feel vibrato, slight detune motion and drift. Meant to sing slowly above pads, drenched in reverb.",
+  "tags": ["lead"],
   "osc1": {"waveform": "tri"},
   "osc2": {"waveform": "sine", "detune": 6, "level": 0.5},
   "noise": {"level": 0.04},

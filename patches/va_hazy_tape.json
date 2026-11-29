@@ -3,6 +3,7 @@
   "engine": "va",
   "name": "va_hazy_tape",
   "description": "Hazy tape pad: two detuned saws whose oscillators wander on their own (tolerance, slow drift, phase jitter), a Wiener wobble on the pitch like old tape, dark filter, chorus, worn tape delay; slow minor-ninth chords with a faint line on top.",
+  "tags": ["pad", "dark", "tape"],
   "osc1": {"waveform": "saw", "octave": 0, "semitone": 0, "pulse_width": 0.5, "level": 0.8, "sync": "off"},
   "osc2": {"waveform": "saw", "octave": 0, "semitone": 0, "detune": 7, "pulse_width": 0.5, "level": 0.8},
   "noise": {"level": 0.04},

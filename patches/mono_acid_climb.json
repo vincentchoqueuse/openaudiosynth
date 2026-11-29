@@ -3,6 +3,7 @@
   "engine": "mono",
   "name": "mono_acid_climb",
   "description": "An acid line that climbs in C minor, accents piling up so the cutoff keeps rising over the bar, slides at the top; a hard, distorted saw. On the monosynth: one oscillator into the ladder, a short filter contour, slides only between tied notes (glide_mode legato), accents by velocity.",
+  "tags": ["acid"],
   "osc1": {"octave": "8", "waveform": "saw", "level": 0.8},
   "osc2": {"level": 0},
   "osc3": {"level": 0},

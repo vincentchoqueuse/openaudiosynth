@@ -3,6 +3,7 @@
   "engine": "wt",
   "name": "wt_frozen_choir",
   "description": "Frozen choir: vowel wavetables morphing slowly (each voice on its own MSEG) with breath noise through a bright comb two octaves up whose tuning steps randomly a little on each voice (sample-and-hold LFO): a cold, glittering choir in a huge space.",
+  "tags": ["choir", "bright", "cold"],
   "osc1": {"wavetable": "vowel", "position": 0.4, "level": 0.5, "unison_voices": 5, "unison_detune": 10},
   "osc2": {"wavetable": "harmonics", "position": 0.8, "level": 0.2, "octave": 1},
   "sub": {"level": 0.3},

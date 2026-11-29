@@ -5,7 +5,7 @@ tree (in the catalog's order: the engine's modules first, then the effects, the 
 import json
 import os
 
-RESERVED = ("version", "engine", "name", "description", "kit", "macros")
+RESERVED = ("version", "engine", "name", "description", "tags", "kit", "macros")
 _CAT = {}
 
 

@@ -3,6 +3,7 @@
   "engine": "wt",
   "name": "wt_sync_lead",
   "description": "Screaming sync lead: hard-sync warp swept by env2 and the mod wheel, pulse-width table, a touch of unison.",
+  "tags": ["lead", "aggressive"],
   "osc1": {
     "wavetable": "basic",
     "position": 0.8,

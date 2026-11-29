@@ -5,7 +5,8 @@
      moved since the sound was loaded; double-click on the
      label or the slider puts that value back. The descriptor's help text is the tooltip.
      A slider is exact to set (slider.js): Shift while dragging is ten times finer, the arrows step it, and a
-     double-click on the value types it (Enter sets it, Escape leaves it). -->
+     double-click on the value types it (Enter sets it, Escape leaves it). A right-click opens what can be done with it
+     (paramMenu.js: back to the sound's value or the default, copy and paste, a modulator or a macro to move it). -->
 <script>
   import { fromNorm, toNorm, format } from './synth.js';
   import { isWave, waveIcon } from './waves.js';
@@ -16,6 +17,7 @@
   import { session } from './session.svelte.js';
   import { precise, parseValue } from './slider.js';
   import { MASKS } from './engineui.js';
+  import { paramMenu } from './paramMenu.js';
   // the value, the sound's value and the setter default to the session's: pass them only for something else
   let { d, label, value: given, base: givenBase, onchange: given_set } = $props();
   const value = $derived(given ?? session.values[d.id] ?? d.def);
@@ -47,7 +49,8 @@
   const focus = (node) => { node.focus(); node.select(); };
 </script>
 
-<div class="param" class:changed title={d.help ?? ''} role="group" aria-label={label}>
+<div class="param" class:changed title={d.help ?? ''} role="group" aria-label={label}
+     oncontextmenu={(e) => { if (given !== undefined) return; e.preventDefault(); session.ctxMenu = { x: e.clientX, y: e.clientY, title: label, items: paramMenu(session, d, base) }; }}>
   <span class="label" role="button" tabindex="-1" title={changed ? 'moved · double-click: back to the sound\'s value' : ''} ondblclick={() => onchange(base)}>{label}</span>
   {#if steps}
     <div class="cell steps" role="group" aria-label={label}>

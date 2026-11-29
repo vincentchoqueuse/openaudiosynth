@@ -3,6 +3,7 @@
   "engine": "mono",
   "name": "mono_acid_square",
   "description": "Square-wave acid: hollower and woodier, lower cutoff, more drive. On the monosynth: one oscillator into the ladder, a short filter contour, slides only between tied notes (glide_mode legato), accents by velocity.",
+  "tags": ["acid"],
   "osc1": {"octave": "8", "waveform": "square", "level": 0.8},
   "osc2": {"level": 0},
   "osc3": {"level": 0},

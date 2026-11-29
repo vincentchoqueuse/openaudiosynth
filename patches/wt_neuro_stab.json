@@ -3,6 +3,7 @@
   "engine": "wt",
   "name": "wt_neuro_stab",
   "description": "Neuro stabs at 174: digital and hard-synced tables through a comb tuned on the note, hard clipped; each stab's comb drops in pitch like a zap while its table sweeps, a square LFO throws dotted echoes on the off-beats and sample-and-hold jumps on the output high-pass thin some stabs out.",
+  "tags": ["stab", "aggressive"],
   "osc1": {"wavetable": "digital", "position": 0.3, "level": 0.8, "unison_voices": 2, "unison_detune": 12},
   "osc2": {"wavetable": "sync", "position": 0.6, "warp_mode": "sync", "warp": 0.5, "level": 0.6},
   "sub": {"level": 0.6, "route": "direct"},

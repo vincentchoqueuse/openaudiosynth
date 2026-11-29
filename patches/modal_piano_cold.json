@@ -25,6 +25,6 @@
     "reverb": {"mix": 0.3, "decay": 0.9, "damping": 4500, "predelay": 0.05}
   },
   "vlfo": {"rate": 0.33, "waveform": "sine"},
-  "vroute1": {"source": "vlfo", "destination": "pitch", "amount": 0.0035},
-  "vroute2": {"source": "random", "destination": "pitch", "amount": 0.002}
+  "vroute1": {"source": "vlfo", "destination": "pitch", "from": -0.0035, "to": 0.0035},
+  "vroute2": {"source": "random", "destination": "pitch", "from": -0.002, "to": 0.002}
 }

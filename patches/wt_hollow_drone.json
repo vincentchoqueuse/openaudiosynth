@@ -37,7 +37,7 @@
     "point3": {"time": 11.0, "level": 0.0, "curve": 0.5}
   },
   "vlfo": {"rate": 0.045, "waveform": "tri"},
-  "vroute1": {"source": "vmseg", "destination": "brightness", "amount": 0.12},
-  "vroute2": {"source": "vlfo", "destination": "timbre", "amount": 0.3},
-  "vroute3": {"source": "random", "destination": "pan", "amount": 0.6}
+  "vroute1": {"source": "vmseg", "destination": "brightness", "from": 0, "to": 0.12},
+  "vroute2": {"source": "vlfo", "destination": "timbre", "from": -0.3, "to": 0.3},
+  "vroute3": {"source": "random", "destination": "pan", "from": -0.6, "to": 0.6}
 }

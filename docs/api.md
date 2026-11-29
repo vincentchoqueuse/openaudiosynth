@@ -311,16 +311,17 @@ parameter descriptors: the single source of truth for UIs, MIDI learn, presets, 
 - `int param_label(const param_desc_t *d, const char *label)` — Index of a label of an enumerated parameter, or -1.
 
 ## `dsp/mod/partmod.h`
-parameter and modulation layer of a part, the same for every engine. Parameter changes made while notes sound (knobs, CCs, macros, routes) glide to their target with a 5 ms one-pole, for every engine; with nothing sounding they apply at once (patch loading stays exact). Modulation: 8 macros, 2 LFOs (free or tempo-synced), 2 MSEGs, MIDI sources (mod wheel, aftertouch, pitch bend, velocity, note, random per note) and 8 routes {source, destination, amount, via} onto any `realtime` parameter of the part's engine. Evaluated once per block: each modulated parameter gets base + sum of its routes (normalized domain, clamped) through the engine's set_param; when a route goes away the base value is restored. One value per part (all voices). Wander: eight slow random walks, one per macro at rates that share no period; `wander` adds each to its macro (the sound drifts through what its macros reach, never twice the same way), and the first is a source.
+parameter and modulation layer of a part, the same for every engine. Parameter changes made while notes sound (knobs, CCs, macros, routes) glide to their target with a 5 ms one-pole, for every engine; with nothing sounding they apply at once (patch loading stays exact). Modulation: 8 macros, 2 LFOs (free or tempo-synced), 2 MSEGs, MIDI sources (mod wheel, aftertouch, pitch bend, velocity, note, random per note) and 8 routes {source, destination, from, to, via} onto any `realtime` parameter of the part's engine. A route is a range: every source is read 0..1 (the bipolar ones, LFOs, bend, note, random, wander, folded from -1..1), and takes its destination from `from` (source at 0) to `to` (source at 1), in the destination's normalized range. Evaluated once per block: each modulated parameter gets base + the sum of each route's departure from base (one route: exactly its range), times its via, clamped, through the engine's set_param; when a route goes away the base value is restored. One value per part (all voices). Wander: eight slow random walks, one per macro at rates that share no period; `wander` adds each to its macro (the sound drifts through what its macros reach, never twice the same way), and the first is a source.
 - types: `partmod_t`
 - constants: `PM_MACROS` = 8, `PM_LFOS` = 2, `PM_MSEGS` = 2, `PM_ROUTES` = 8, `PM_ENGINE_PARAMS` = 256, `PM_SMOOTH_S` = 0.005f, `PM_VBASE`, `PM_WANDER`, `PM_WANDER_RATE`, `PM_COUNT`, `PM_WAVE_FOURIER` = 5, `PM_WAVE_WIENER` = 6
 - data: `const param_desc_t partmod_params[PM_COUNT]`
 - `int pm_global_target(int id)` — ids below this one
+- `int pm_src_bipolar(int s)` — the sources that swing either way (-1..1); a route reads them folded to 0..1
 - `void partmod_init(partmod_t *m, float sample_rate, uint32_t seed)`
 - `void partmod_engine(partmod_t *m, const engine_ops_t *ops)` — New engine: base values back to the engine's defaults, nothing modulated.
 - `void partmod_set(partmod_t *m, int index, float norm)` — Modulation parameter index (0..PM_COUNT-1), normalized value.
 - `int partmod_macro_cc(const partmod_t *m, int cc)` — The macro (0..7) a CC turns on this part, or -1.
-- `void partmod_global_targets(const partmod_t *m, float *val, uint8_t *set, float *off, uint8_t *routed)` — Adds this part's macro targets on synth-level parameters (master, effects, output filter, crush) into val[id - SYNTH_PARAM_GLOBAL] (normalized; set[i] = 1 once a target is seen, the first target's `from` starting the ...
+- `void partmod_global_targets(const partmod_t *m, const float *base, float *val, uint8_t *set, float *off, uint8_t *routed)` — Adds this part's macro targets on synth-level parameters (master, effects, output filter, crush) into val[id - SYNTH_PARAM_GLOBAL] (normalized; set[i] = 1 once a target is seen, the first target's `from` starting the ...
 - `int partmod_base(partmod_t *m, const engine_ops_t *ops, int id, float norm, int sounding)` — Base value of an engine parameter set by the user or MIDI. Returns 1 if the layer takes care of it (it glides because notes sound, or it is modulated), 0 if the caller must give it to the engine now.
 - `void partmod_note_on(partmod_t *m, int note, float velocity)`
 - `void partmod_note_off(partmod_t *m)`
@@ -380,6 +381,7 @@ polyphonic voice allocation, engine independent. Same note already active: retri
 per-voice modulation, the same for every engine: each voice has its own MSEG and LFO, its note, velocity and random value, and its MPE expression (per-note pitch bend, pressure, slide); 4 routes send them to five voice destinations every engine understands: pitch (semitones), level (dB), pan, brightness (octaves of the engine's main brightness control) and timbre (-1..1 on the engine's main timbre control). Microtuning is a per-voice pitch offset too. Lives in vpoly; engines read vpoly_vmod().
 - types: `voicemod_cfg_t`, `voicemod_t`
 - constants: `VM_ROUTES` = 4, `VM_PITCH_RANGE` = 12.0f, `VM_LEVEL_RANGE` = 24.0f, `VM_BRIGHT_RANGE` = 4.0f, `VM_WIENER_N` = 32
+- `int voicemod_src_bipolar(int s)` — the sources that swing either way (-1..1): a route's range reads them folded to 0..1
 - `void voicemod_wiener_build(float *w, uint32_t seed)`
 - `float voicemod_wiener(const float *w, float ph)`
 - `float voicemod_fourier(const float *c, float ph)`

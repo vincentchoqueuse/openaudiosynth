@@ -13,8 +13,10 @@ enum { VM_PITCH = 0, VM_LEVEL, VM_PAN, VM_BRIGHT, VM_TIMBRE, VM_DST_COUNT };
 enum { VM_SRC_NONE = 0, VM_SRC_MSEG, VM_SRC_LFO, VM_SRC_VELOCITY, VM_SRC_NOTE, VM_SRC_RANDOM, VM_SRC_PRESSURE,
        VM_SRC_SLIDE, VM_SRC_COUNT };
 #define VM_ROUTES 4
+/* the sources that swing either way (-1..1): a route's range reads them folded to 0..1 */
+static inline int voicemod_src_bipolar(int s) { return s == VM_SRC_LFO || s == VM_SRC_NOTE || s == VM_SRC_RANDOM; }
 
-/* Full-scale effect of amount 1 on each destination. */
+/* Full-scale effect of a move of 1 on each destination. */
 #define VM_PITCH_RANGE 12.0f /* semitones */
 #define VM_LEVEL_RANGE 24.0f /* dB */
 #define VM_BRIGHT_RANGE 4.0f /* octaves */
@@ -88,7 +90,7 @@ typedef struct {
     float fourier[2 * VM_FOURIER_H];  /* the fourier shape's a, b of harmonics 1..8 */
     float wiener[VM_WIENER_N];        /* the wiener shape */
     int src[VM_ROUTES], dst[VM_ROUTES];
-    float amount[VM_ROUTES];
+    float offset[VM_ROUTES], slope[VM_ROUTES]; /* a route's move: offset + slope x its source, in full scales */
     int routes;                       /* number of usable routes (0: no per-voice modulation) */
     const float *tuning;              /* 12 offsets in semitones by pitch class from tuning_root, or NULL */
     int tuning_root;

@@ -18,7 +18,7 @@
   },
   "tempo": {"bpm": 64},
   "mlfo1": {"rate": 0.03},
-  "route1": {"source": "mlfo1", "destination": "osc1.position", "amount": 0.25},
+  "route1": {"source": "mlfo1", "destination": "osc1.position", "from": 0.15, "to": 0.65},
   "vmseg": {
     "mode": "loop_free",
     "points": 4,
@@ -31,7 +31,7 @@
     "point4": {"time": 7.0, "level": 0.7, "curve": -0.3}
   },
   "vlfo": {"rate": 0.11, "waveform": "sh"},
-  "vroute1": {"source": "vlfo", "destination": "brightness", "amount": 0.03},
-  "vroute2": {"source": "vmseg", "destination": "timbre", "amount": 0.4},
-  "vroute3": {"source": "velocity", "destination": "brightness", "amount": 0.05}
+  "vroute1": {"source": "vlfo", "destination": "brightness", "from": -0.03, "to": 0.03},
+  "vroute2": {"source": "vmseg", "destination": "timbre", "from": 0, "to": 0.4},
+  "vroute3": {"source": "velocity", "destination": "brightness", "from": 0, "to": 0.05}
 }

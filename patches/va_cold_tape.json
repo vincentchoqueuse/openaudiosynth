@@ -43,7 +43,7 @@
     "reverb": {"mix": 0.42, "decay": 0.92, "damping": 6500}
   },
   "mlfo1": {"rate": 0.05, "waveform": "wiener"},
-  "route1": {"source": "mlfo1", "destination": "filter.cutoff", "amount": 0.07},
+  "route1": {"source": "mlfo1", "destination": "filter.cutoff", "from": 678.255, "to": 1783.99},
   "vlfo": {"rate": 0.25, "waveform": "wiener"},
-  "vroute1": {"source": "vlfo", "destination": "pitch", "amount": 0.01}
+  "vroute1": {"source": "vlfo", "destination": "pitch", "from": -0.01, "to": 0.01}
 }

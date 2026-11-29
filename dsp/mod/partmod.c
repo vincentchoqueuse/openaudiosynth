@@ -73,10 +73,14 @@ static const char *const point_labels[] = {"none", "1", "2", "3", "4", "5", "6",
           (float)PM_MAP_DST_MAX, 0.0f, PARAM_INT, "", 0, NULL,                                                      \
           "route " #R ": the parameter modulated, the engine's or an effect's (by name in patches; must be "      \
           "realtime), none = 0"),                                                                                    \
-    PARAM(PM_ROUTE(R - 1, PM_R_AMOUNT), "route" #R "_amount", "route" #R ".amount", -1.0f, 1.0f, 0.0f, PARAM_LIN, "", \
-          1, NULL, "route " #R ": amount, in fractions of the destination's whole range (its knob travel)"),       \
+    PARAM(PM_ROUTE(R - 1, PM_R_FROM), "route" #R "_from", "route" #R ".from", -1.0f, 2.0f, 0.0f, PARAM_LIN, "", 1, \
+          NULL, "route " #R ": where the source at 0 takes the destination, in its normalized range (in patches, in "  \
+          "its units)"),                                                                                           \
     PARAM(PM_ROUTE(R - 1, PM_R_VIA), "route" #R "_via", "route" #R ".via", 0.0f, (float)(PM_SRC_COUNT - 1), 0.0f,    \
-          PARAM_INT, "", 0, src_labels, "route " #R ": optional second source scaling the amount")
+          PARAM_INT, "", 0, src_labels, "route " #R ": optional second source scaling the route's move")
+#define ROUTE_TO(R)                                                                                                  \
+    PARAM(PM_ROUTE_TO(R - 1), "route" #R "_to", "route" #R ".to", -1.0f, 2.0f, 0.0f, PARAM_LIN, "", 1, NULL,           \
+          "route " #R ": where the source at 1 takes the destination (from = to: the route does nothing)")
 
 static const char *const macro_labels[] = {"none", "macro1", "macro2", "macro3", "macro4", "macro5", "macro6", "macro7",
                                            "macro8", NULL};
@@ -109,8 +113,11 @@ static const char *const macro_labels[] = {"none", "macro1", "macro2", "macro3",
     PARAM(PM_VROUTE(R - 1, PM_VR_DST), "vroute" #R "_destination", "vroute" #R ".destination", 0.0f,                 \
           (float)(VM_DST_COUNT - 1), 0.0f, PARAM_INT, "", 0, vdst_labels,                                           \
           "per-voice route " #R ": pitch (+/-12 st), level (+/-24 dB), pan, brightness (+/-4 oct), timbre"),       \
-    PARAM(PM_VROUTE(R - 1, PM_VR_AMOUNT), "vroute" #R "_amount", "vroute" #R ".amount", -1.0f, 1.0f, 0.0f, PARAM_LIN, \
-          "", 1, NULL, "per-voice route " #R ": amount")
+    PARAM(PM_VROUTE(R - 1, PM_VR_FROM), "vroute" #R "_from", "vroute" #R ".from", -1.0f, 1.0f, 0.0f, PARAM_LIN, "",  \
+          1, NULL, "per-voice route " #R ": the move at source 0, in fractions of the destination's full scale")
+#define VROUTE_TO(R)                                                                                                 \
+    PARAM(PM_VROUTE_TO(R - 1), "vroute" #R "_to", "vroute" #R ".to", -1.0f, 1.0f, 0.0f, PARAM_LIN, "", 1, NULL,       \
+          "per-voice route " #R ": the move at source 1 (from = to: the route does nothing)")
 
 #define MACRO_CC(K)                                                                                                  \
     PARAM(PM_MACRO_CC(K - 1), "macro" #K "_cc", "macro" #K ".cc", 0.0f, 119.0f, (float)(101 + K), PARAM_INT, "", 0,  \
@@ -159,6 +166,8 @@ const param_desc_t partmod_params[PM_COUNT] = {
     PARAM(PM_WANDER_RATE, "wander_rate", "wander.rate", 0.01f, 2.0f, 0.08f, PARAM_EXP, "Hz", 1, NULL,
           "how often the walks change direction: 0.02 Hz glacial, 0.08 Hz a slow breath, 0.5 Hz and more restless"),
     MSEG_LOCK(1), MSEG_LOCK(2),
+    ROUTE_TO(1), ROUTE_TO(2), ROUTE_TO(3), ROUTE_TO(4), ROUTE_TO(5), ROUTE_TO(6), ROUTE_TO(7), ROUTE_TO(8),
+    VROUTE_TO(1), VROUTE_TO(2), VROUTE_TO(3), VROUTE_TO(4),
 };
 _Static_assert(VM_ROUTES == 4, "partmod_params lists 4 per-voice routes");
 
@@ -192,8 +201,12 @@ static void build_vcfg(partmod_t *m)
     for (int r = 0; r < VM_ROUTES; r++) {
         c->src[r] = (int)m->p[PM_VROUTE(r, PM_VR_SRC)];
         c->dst[r] = (int)m->p[PM_VROUTE(r, PM_VR_DST)];
-        c->amount[r] = m->p[PM_VROUTE(r, PM_VR_AMOUNT)];
-        if (c->src[r] > 0 && c->amount[r] != 0.0f)
+        /* the range as offset + slope on the source's own values: a bipolar source folded to 0..1 */
+        const float from = m->p[PM_VROUTE(r, PM_VR_FROM)], span = m->p[PM_VROUTE_TO(r)] - from;
+        const int bi = voicemod_src_bipolar(c->src[r]);
+        c->offset[r] = span == 0.0f ? 0.0f : bi ? from + 0.5f * span : from;
+        c->slope[r] = bi ? 0.5f * span : span;
+        if (c->src[r] > 0 && span != 0.0f)
             c->routes++;
     }
     m->vcfg_dirty = 0;
@@ -215,7 +228,8 @@ static void count_routes(partmod_t *m)
 {
     m->n_routes = 0;
     for (int r = 0; r < PM_ROUTES; r++)
-        if ((int)m->p[PM_ROUTE(r, PM_R_SRC)] > 0 && (int)m->p[PM_ROUTE(r, PM_R_DST)] > 0 && m->p[PM_ROUTE(r, PM_R_AMOUNT)] != 0.0f)
+        if ((int)m->p[PM_ROUTE(r, PM_R_SRC)] > 0 && (int)m->p[PM_ROUTE(r, PM_R_DST)] > 0 &&
+            m->p[PM_ROUTE(r, PM_R_FROM)] != m->p[PM_ROUTE_TO(r)])
             m->n_routes++;
 }
 
@@ -280,7 +294,7 @@ void partmod_engine(partmod_t *m, const engine_ops_t *ops)
         m->is_live[i] = 0;
     }
     /* a route's destination is an index into the previous engine's parameters: it means something else (or
-     * nothing) in this one, so the routes lose their destination (sources and amounts stay); one on the master or
+     * nothing) in this one, so the routes lose their destination (sources and ranges stay); one on the master or
      * an effect (a global id) is the same whatever the engine, and stays */
     for (int r = 0; r < PM_ROUTES; r++)
         if ((int)m->p[PM_ROUTE(r, PM_R_DST)] - 1 < SYNTH_PARAM_GLOBAL)
@@ -299,6 +313,8 @@ void partmod_set(partmod_t *m, int index, float norm)
     m->p[index] = param_from_norm(&partmod_params[index], norm);
     if (index >= PM_MSEG(0, 0) && index < PM_ROUTE(0, 0))
         m->shape_dirty = 1;
+    else if (index >= PM_ROUTE_TO(0) && index < PM_VROUTE_TO(0))
+        count_routes(m);
     else if (index >= PM_MAP(0, 0) && index < PM_MACRO_CC(0))
         count_maps(m);
     else if (index >= PM_VBASE)
@@ -360,6 +376,14 @@ void partmod_all_notes_off(partmod_t *m)
         m->held = 1;
         partmod_note_off(m);
     }
+}
+
+/* a route's move from base: where its range puts the destination for the source now (0..1), minus base, times its
+ * via (one route alone: exactly its range) */
+static inline float route_move(const partmod_t *m, int s, int via, float from, float to, float base)
+{
+    const float x = m->src[s], u = pm_src_bipolar(s) ? 0.5f + 0.5f * x : x;
+    return (from - base + (to - from) * u) * (via > 0 && via < PM_SRC_COUNT ? m->src[via] : 1.0f);
 }
 
 /* a macro as the targets and routes see it: its value, plus its walk (nothing while wander is 0) */
@@ -442,16 +466,16 @@ void partmod_block(partmod_t *m, const tempo_t *t, int n, const engine_ops_t *op
         mval[j] += (to - from) * macro_value(m, mac - 1);
     }
 
-    /* route offsets, gathered per destination (destinations join the live list) */
+    /* route departures from base, gathered per destination (destinations join the live list) */
     float off[PM_ROUTES];
     int dst[PM_ROUTES], nd = 0;
     for (int r = 0; r < PM_ROUTES; r++) {
         const int s = (int)m->p[PM_ROUTE(r, PM_R_SRC)], d = (int)m->p[PM_ROUTE(r, PM_R_DST)] - 1;
         const int via = (int)m->p[PM_ROUTE(r, PM_R_VIA)];
-        const float amount = m->p[PM_ROUTE(r, PM_R_AMOUNT)];
-        if (s <= 0 || s >= PM_SRC_COUNT || d < 0 || d >= ops->param_count || amount == 0.0f || !ops->params[d].realtime)
+        const float from = m->p[PM_ROUTE(r, PM_R_FROM)], to = m->p[PM_ROUTE_TO(r)];
+        if (s <= 0 || s >= PM_SRC_COUNT || d < 0 || d >= ops->param_count || from == to || !ops->params[d].realtime)
             continue;
-        const float v = amount * m->src[s] * (via > 0 && via < PM_SRC_COUNT ? m->src[via] : 1.0f);
+        const float v = route_move(m, s, via, from, to, m->base[d]);
         int j = 0;
         while (j < nd && dst[j] != d)
             j++;
@@ -497,7 +521,8 @@ int partmod_macro_cc(const partmod_t *m, int cc)
     return -1;
 }
 
-void partmod_global_targets(const partmod_t *m, float *val, uint8_t *set, float *off, uint8_t *routed)
+void partmod_global_targets(const partmod_t *m, const float *base, float *val, uint8_t *set, float *off,
+                            uint8_t *routed)
 {
     for (int k = 0; m->n_maps && k < PM_MAPS; k++) {
         const int mac = (int)m->p[PM_MAP(k, PM_M_MACRO)], id = (int)m->p[PM_MAP(k, PM_M_DST)] - 1;
@@ -512,11 +537,11 @@ void partmod_global_targets(const partmod_t *m, float *val, uint8_t *set, float 
     for (int r = 0; m->n_routes && r < PM_ROUTES; r++) {
         const int src = (int)m->p[PM_ROUTE(r, PM_R_SRC)], id = (int)m->p[PM_ROUTE(r, PM_R_DST)] - 1;
         const int via = (int)m->p[PM_ROUTE(r, PM_R_VIA)];
-        const float amount = m->p[PM_ROUTE(r, PM_R_AMOUNT)];
-        if (src <= 0 || src >= PM_SRC_COUNT || amount == 0.0f || !pm_global_target(id))
+        const float from = m->p[PM_ROUTE(r, PM_R_FROM)], to = m->p[PM_ROUTE_TO(r)];
+        if (src <= 0 || src >= PM_SRC_COUNT || from == to || !pm_global_target(id))
             continue;
         const int g = id - SYNTH_PARAM_GLOBAL;
-        off[g] += amount * m->src[src] * (via > 0 && via < PM_SRC_COUNT ? m->src[via] : 1.0f);
+        off[g] += route_move(m, src, via, from, to, base[g]);
         routed[g] = 1;
     }
 }

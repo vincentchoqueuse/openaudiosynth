@@ -2,9 +2,12 @@
  * notes sound (knobs, CCs, macros, routes) glide to their target with a 5 ms one-pole, for every engine; with
  * nothing sounding they apply at once (patch loading stays exact). Modulation: 8 macros, 2 LFOs (free or tempo-synced),
  * 2 MSEGs, MIDI sources (mod wheel, aftertouch, pitch bend, velocity, note, random per note) and 8 routes
- * {source, destination, amount, via} onto any `realtime` parameter of the part's engine. Evaluated once per
- * block: each modulated parameter gets base + sum of its routes (normalized domain, clamped) through the
- * engine's set_param; when a route goes away the base value is restored. One value per part (all voices).
+ * {source, destination, from, to, via} onto any `realtime` parameter of the part's engine. A route is a range: every
+ * source is read 0..1 (the bipolar ones, LFOs, bend, note, random, wander, folded from -1..1), and takes its
+ * destination from `from` (source at 0) to `to` (source at 1), in the destination's normalized range. Evaluated once
+ * per block: each modulated parameter gets base + the sum of each route's departure from base (one route: exactly its
+ * range), times its via, clamped, through the engine's set_param; when a route goes away the base value is restored.
+ * One value per part (all voices).
  * Wander: eight slow random walks, one per macro at rates that share no period; `wander` adds each to its macro
  * (the sound drifts through what its macros reach, never twice the same way), and the first is a source. */
 #ifndef PARTMOD_H
@@ -36,7 +39,7 @@ enum { PM_LFO_RATE = 0, PM_LFO_SYNC, PM_LFO_WAVE, PM_LFO_RETRIG, PM_LFO_COUNT };
 enum { PM_MSEG_MODE = 0, PM_MSEG_SYNC, PM_MSEG_POINTS, PM_MSEG_SUSTAIN, PM_MSEG_LOOP_START, PM_MSEG_LOOP_END,
        PM_MSEG_HEAD };
 enum { PM_PT_TIME = 0, PM_PT_LEVEL, PM_PT_CURVE, PM_PT_COUNT };
-enum { PM_R_SRC = 0, PM_R_DST, PM_R_AMOUNT, PM_R_VIA, PM_R_COUNT };
+enum { PM_R_SRC = 0, PM_R_DST, PM_R_FROM, PM_R_VIA, PM_R_COUNT }; /* `to` is appended (PM_ROUTE_TO) */
 #define PM_MSEG_PARAMS (PM_MSEG_HEAD + MSEG_POINTS * PM_PT_COUNT)
 #define PM_MACRO(k) (k)
 #define PM_LFO(k, f) (PM_MACROS + (k) * PM_LFO_COUNT + (f))
@@ -45,7 +48,7 @@ enum { PM_R_SRC = 0, PM_R_DST, PM_R_AMOUNT, PM_R_VIA, PM_R_COUNT };
 #define PM_ROUTE(r, f) (PM_MACROS + PM_LFOS * PM_LFO_COUNT + PM_MSEGS * PM_MSEG_PARAMS + (r) * PM_R_COUNT + (f))
 /* per-voice modulation (configuration of every voice of the part): one MSEG, one LFO, VM_ROUTES routes */
 enum { PM_VLFO_RATE = 0, PM_VLFO_SYNC, PM_VLFO_WAVE, PM_VLFO_COUNT };
-enum { PM_VR_SRC = 0, PM_VR_DST, PM_VR_AMOUNT, PM_VR_COUNT };
+enum { PM_VR_SRC = 0, PM_VR_DST, PM_VR_FROM, PM_VR_COUNT }; /* `to` is appended (PM_VROUTE_TO) */
 #define PM_VBASE PM_ROUTE(PM_ROUTES, 0)
 #define PM_VMSEG(f) (PM_VBASE + (f))
 #define PM_VMSEG_PT(i, f) PM_VMSEG(PM_MSEG_HEAD + (i) * PM_PT_COUNT + (f))
@@ -66,7 +69,10 @@ enum { PM_M_MACRO = 0, PM_M_DST, PM_M_FROM, PM_M_TO, PM_M_COUNT };
 #define PM_WANDER_RATE (PM_WANDER + 1)
 /* each part MSEG locked to the tempo grid (appended): one cycle of the whole shape per its length, wherever the notes start */
 #define PM_MSEG_LOCK(k) (PM_WANDER + 2 + (k))
-#define PM_COUNT (PM_WANDER + 2 + PM_MSEGS)
+/* the end of each route's range (appended): the part routes', then the per-voice routes' */
+#define PM_ROUTE_TO(r) (PM_MSEG_LOCK(PM_MSEGS) + (r))
+#define PM_VROUTE_TO(r) (PM_ROUTE_TO(PM_ROUTES) + (r))
+#define PM_COUNT (PM_VROUTE_TO(VM_ROUTES))
 #define PM_WANDER_REACH 0.35f /* of a macro's travel, either way, at wander = 1 */
 #define PM_WAVE_FOURIER 5
 #define PM_WAVE_WIENER 6
@@ -75,6 +81,13 @@ enum { PM_M_MACRO = 0, PM_M_DST, PM_M_FROM, PM_M_TO, PM_M_COUNT };
 enum { PM_SRC_NONE = 0, PM_SRC_MACRO1, PM_SRC_LFO1 = PM_SRC_MACRO1 + PM_MACROS, PM_SRC_MSEG1 = PM_SRC_LFO1 + PM_LFOS,
        PM_SRC_WHEEL = PM_SRC_MSEG1 + PM_MSEGS, PM_SRC_AFTERTOUCH, PM_SRC_BEND, PM_SRC_VELOCITY, PM_SRC_NOTE,
        PM_SRC_RANDOM, PM_SRC_WANDER, PM_SRC_COUNT };
+
+/* the sources that swing either way (-1..1); a route reads them folded to 0..1 */
+static inline int pm_src_bipolar(int s)
+{
+    return s == PM_SRC_LFO1 || s == PM_SRC_LFO1 + 1 || s == PM_SRC_BEND || s == PM_SRC_NOTE || s == PM_SRC_RANDOM ||
+           s == PM_SRC_WANDER;
+}
 
 extern const param_desc_t partmod_params[PM_COUNT];
 
@@ -93,7 +106,7 @@ typedef struct {
     float cur[PM_ENGINE_PARAMS];  /* value last given to the engine */
     int16_t live[PM_LIVE_MAX];    /* parameters gliding to their target or modulated */
     uint8_t is_live[PM_ENGINE_PARAMS];
-    int n_live, n_routes;         /* n_routes = routes with a source, a destination and an amount */
+    int n_live, n_routes;         /* n_routes = routes with a source, a destination and a range (from != to) */
     int n_maps;                   /* macro targets with a macro and a destination */
     float smooth_k;               /* one-pole coefficient per block */
     voicemod_cfg_t vcfg;          /* per-voice modulation of the part's voices (given to vpoly) */
@@ -112,9 +125,10 @@ void partmod_set(partmod_t *m, int index, float norm);
 int partmod_macro_cc(const partmod_t *m, int cc);
 /* Adds this part's macro targets on synth-level parameters (master, effects, output filter, crush) into
  * val[id - SYNTH_PARAM_GLOBAL] (normalized; set[i] = 1 once a target is seen, the first target's `from` starting
- * the sum), and its routes to them into off[] (normalized offsets; routed[i] = 1): an LFO or an MSEG can move the
- * effects. The sources are those of the part's last block. */
-void partmod_global_targets(const partmod_t *m, float *val, uint8_t *set, float *off, uint8_t *routed);
+ * the sum), and its routes to them into off[] (normalized departures from base[i], the values set; routed[i] = 1):
+ * an LFO or an MSEG can move the effects. The sources are those of the part's last block. */
+void partmod_global_targets(const partmod_t *m, const float *base, float *val, uint8_t *set, float *off,
+                            uint8_t *routed);
 /* Base value of an engine parameter set by the user or MIDI. Returns 1 if the layer takes care of it (it glides
  * because notes sound, or it is modulated), 0 if the caller must give it to the engine now. */
 int partmod_base(partmod_t *m, const engine_ops_t *ops, int id, float norm, int sounding);

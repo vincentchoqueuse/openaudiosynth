@@ -39,8 +39,8 @@
     "point5": {"time": 0.45, "level": 0.15, "curve": -0.6},
     "point6": {"time": 0.45, "level": 0.6, "curve": -0.6}
   },
-  "route1": {"source": "mseg1", "destination": "osc1.position", "amount": 0.55},
-  "route2": {"source": "mlfo1", "destination": "osc2.position", "amount": 0.4},
-  "route3": {"source": "mlfo2", "destination": "filter.cutoff", "amount": 0.12},
-  "route4": {"source": "mod_wheel", "destination": "osc1.warp", "amount": 0.4}
+  "route1": {"source": "mseg1", "destination": "osc1.position", "from": 0.35, "to": 0.9},
+  "route2": {"source": "mlfo1", "destination": "osc2.position", "from": 0.1, "to": 0.9},
+  "route3": {"source": "mlfo2", "destination": "filter.cutoff", "from": 1134.94, "to": 5956.26},
+  "route4": {"source": "mod_wheel", "destination": "osc1.warp", "from": 0.55, "to": 0.95}
 }

@@ -13,7 +13,7 @@
   "fx": {"reverb": {"mix": 0.08}},
   "mlfo1": {"sync": "1/8", "waveform": "sine"},
   "mlfo2": {"sync": "1/16", "waveform": "sine"},
-  "route1": {"source": "mlfo1", "destination": "filter.cutoff", "amount": 0.32},
-  "route2": {"source": "mlfo2", "destination": "filter.cutoff", "amount": 0.32, "via": "macro1"},
-  "route3": {"source": "mlfo1", "destination": "osc1.position", "amount": 0.15}
+  "route1": {"source": "mlfo1", "destination": "filter.cutoff", "from": 38.3767, "to": 3192.04},
+  "route2": {"source": "mlfo2", "destination": "filter.cutoff", "from": 38.3767, "to": 3192.04, "via": "macro1"},
+  "route3": {"source": "mlfo1", "destination": "osc1.position", "from": 0.2, "to": 0.5}
 }

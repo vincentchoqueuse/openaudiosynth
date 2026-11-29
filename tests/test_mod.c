@@ -24,11 +24,25 @@ static void setmod(int index, float physical)
 {
     synth_set_param(synth_default(), SYNTH_MOD_PARAM + index, param_to_norm(synth_mod_param_info(index), physical));
 }
-static void route(int r, int src, int dst_param, float amount)
+/* a route that moves its destination by `amount` (normalized) from `base`: one way for a source 0..1, either way for
+ * a bipolar one, as a range */
+static void route_at(int r, int src, int dst_param, float base, float amount)
 {
+    const int bi = pm_src_bipolar(src);
     setmod(PM_ROUTE(r, PM_R_SRC), (float)src);
     setmod(PM_ROUTE(r, PM_R_DST), (float)(dst_param + 1));
-    setmod(PM_ROUTE(r, PM_R_AMOUNT), amount);
+    setmod(PM_ROUTE(r, PM_R_FROM), bi ? base - amount : base);
+    setmod(PM_ROUTE_TO(r), base + amount);
+}
+/* the same from the default of an engine parameter */
+static void route(int r, int src, const param_desc_t *d, int dst_param, float amount)
+{
+    route_at(r, src, dst_param, param_to_norm(&d[dst_param], d[dst_param].def), amount);
+}
+static void unroute(int r)
+{
+    setmod(PM_ROUTE(r, PM_R_FROM), 0.0f);
+    setmod(PM_ROUTE_TO(r), 0.0f);
 }
 static void midi3(uint8_t a, uint8_t b, uint8_t c)
 {
@@ -71,7 +85,7 @@ static void routes_engine_switch(void)
     partmod_engine(&m, &va_engine);
     partmod_set(&m, PM_ROUTE(0, PM_R_SRC), param_to_norm(&partmod_params[PM_ROUTE(0, PM_R_SRC)], (float)PM_SRC_LFO1));
     partmod_set(&m, PM_ROUTE(0, PM_R_DST), param_to_norm(&partmod_params[PM_ROUTE(0, PM_R_DST)], (float)(VA_P_CUTOFF + 1)));
-    partmod_set(&m, PM_ROUTE(0, PM_R_AMOUNT), param_to_norm(&partmod_params[PM_ROUTE(0, PM_R_AMOUNT)], 0.5f));
+    partmod_set(&m, PM_ROUTE_TO(0), param_to_norm(&partmod_params[PM_ROUTE_TO(0)], 0.5f));
     CHECK(m.n_routes == 1, "route not counted");
     partmod_engine(&m, &fm6_engine);
     CHECK(m.n_routes == 0 && m.p[PM_ROUTE(0, PM_R_DST)] == 0.0f && m.p[PM_ROUTE(0, PM_R_SRC)] == (float)PM_SRC_LFO1,
@@ -79,7 +93,7 @@ static void routes_engine_switch(void)
     /* one on the master (a global id) means the same with any engine: it stays */
     partmod_set(&m, PM_ROUTE(1, PM_R_SRC), param_to_norm(&partmod_params[PM_ROUTE(1, PM_R_SRC)], (float)PM_SRC_LFO1));
     partmod_set(&m, PM_ROUTE(1, PM_R_DST), param_to_norm(&partmod_params[PM_ROUTE(1, PM_R_DST)], (float)(SYNTH_PARAM_MASTER_DB + 1)));
-    partmod_set(&m, PM_ROUTE(1, PM_R_AMOUNT), param_to_norm(&partmod_params[PM_ROUTE(1, PM_R_AMOUNT)], 0.5f));
+    partmod_set(&m, PM_ROUTE_TO(1), param_to_norm(&partmod_params[PM_ROUTE_TO(1)], 0.5f));
     partmod_engine(&m, &va_engine);
     CHECK(m.p[PM_ROUTE(1, PM_R_DST)] == (float)(SYNTH_PARAM_MASTER_DB + 1), "a route to the master lost its destination on an engine switch");
 }
@@ -351,11 +365,11 @@ void suite_mod(void)
     const float z = mseg_advance(&m, &s, 1000.0f);
     CHECK(dsp_isfinite(z), "mseg zero times: %g", (double)z);
 
-    /* macro route: macro1 -> va cutoff closes the (default, wide open) filter; amount 0 = no route, bit for bit */
+    /* macro route: macro1 -> va cutoff closes the (default, wide open) filter; an empty range (from = to) = no route, bit for bit */
     float c[2];
     for (int k = 0; k < 2; k++) {
         synth_init(synth_default(), SR);
-        route(0, PM_SRC_MACRO1, VA_P_CUTOFF, -1.0f);
+        route(0, PM_SRC_MACRO1, va_params, VA_P_CUTOFF, -1.0f);
         setmod(PM_MACRO(0), (float)k * 0.6f);
         midi3(0x90, 45, 100);
         render(L, R, N);
@@ -366,22 +380,22 @@ void suite_mod(void)
     for (int k = 0; k < 2; k++) {
         synth_init(synth_default(), SR);
         if (k)
-            route(0, PM_SRC_MACRO1, VA_P_CUTOFF, 0.0f);
+            route(0, PM_SRC_MACRO1, va_params, VA_P_CUTOFF, 0.0f);
         midi3(0x90, 45, 100);
         render(k ? L2 : L, k ? R2 : R, N);
     }
-    CHECK(memcmp(L, L2, sizeof L) == 0, "route with amount 0 changed the sound");
+    CHECK(memcmp(L, L2, sizeof L) == 0, "route with an empty range changed the sound");
 
     /* removing a route restores the base value: sine volume pulled down by a macro, then released */
     sine_part();
     midi3(0x90, 69, 100);
     render(L, R, N / 4);
     const float ref = rms(L + N / 8, N / 8);
-    route(0, PM_SRC_MACRO1, MICRO_P_VOLUME, -0.5f);
+    route(0, PM_SRC_MACRO1, micro_params, MICRO_P_VOLUME, -0.5f);
     setmod(PM_MACRO(0), 1.0f);
     render(L, R, N / 4);
     const float down = rms(L + N / 8, N / 8);
-    setmod(PM_ROUTE(0, PM_R_AMOUNT), 0.0f);
+    unroute(0);
     render(L, R, N / 4);
     const float back = rms(L + N / 8, N / 8);
     CHECK(down < 0.5f * ref && fabsf(back / ref - 1.0f) < 0.01f, "route removed: %.4f -> %.4f -> %.4f", (double)ref,
@@ -391,7 +405,7 @@ void suite_mod(void)
     for (int k = 0; k < 2; k++) {
         synth_init(synth_default(), SR);
         if (k) {
-            route(0, PM_SRC_MACRO1, VA_P_VOICE_MODE, 1.0f);
+            route(0, PM_SRC_MACRO1, va_params, VA_P_VOICE_MODE, 1.0f);
             setmod(PM_MACRO(0), 1.0f);
         }
         midi3(0x90, 45, 100);
@@ -404,7 +418,7 @@ void suite_mod(void)
     sine_part();
     synth_set_param(synth_default(), SYNTH_PARAM_TEMPO, param_to_norm(synth_global_param(SYNTH_PARAM_TEMPO - SYNTH_PARAM_GLOBAL), 120.0f));
     setmod(PM_LFO(0, PM_LFO_SYNC), 9.0f); /* 1/4 */
-    route(0, PM_SRC_LFO1, MICRO_P_VOLUME, 0.3f);
+    route(0, PM_SRC_LFO1, micro_params, MICRO_P_VOLUME, 0.3f);
     midi3(0x90, 69, 100);
     render(L, R, N);
     float env[100];
@@ -420,8 +434,8 @@ void suite_mod(void)
     setmod(PM_MSEG(0, PM_MSEG_SUSTAIN), 0.0f);
     setmod(PM_MSEG(0, PM_MSEG_POINTS), 2.0f);
     setmod(PM_MSEG_PT(0, 1, PM_PT_TIME), 1.0f);
-    route(0, PM_SRC_MSEG1, MICRO_P_VOLUME, 0.5f);
     synth_set_param(synth_default(), MICRO_P_VOLUME, param_to_norm(&micro_params[MICRO_P_VOLUME], -30.0f));
+    route_at(0, PM_SRC_MSEG1, MICRO_P_VOLUME, param_to_norm(&micro_params[MICRO_P_VOLUME], -30.0f), 0.5f);
     midi3(0x90, 69, 100);
     render(L, R, N);
     CHECK(rms(L + N - 4800, 4800) > 3.0f * rms(L + 2400, 4800), "mseg -> volume: %.4f then %.4f",

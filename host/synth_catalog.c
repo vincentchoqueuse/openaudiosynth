@@ -177,8 +177,9 @@ static void print_md(void)
         md_row(synth_part_param_info(k), -1);
     printf("\n## Modulation (every engine, per part)\n\n"
            "Sources: macros, part LFOs (`mlfo`), MSEGs, mod wheel, aftertouch, pitch bend, velocity, note, random. "
-           "A route adds `amount x source (x via)` to an engine parameter marked live, in fractions of its whole "
-           "range. MSEG points 2..16 have the same three parameters as point 1 (`mseg1_t<i>`, `_l<i>`, `_c<i>`).\n\n");
+           "A route is a range: its source read 0..1 (LFOs, bend, note, random folded from -1..1) takes a live "
+           "parameter from `from` (source at 0) to `to` (source at 1), in its normalized range (in patches, in its "
+           "units); several routes on one parameter add their moves from its value, times their via. MSEG points 2..16 have the same three parameters as point 1 (`mseg1_t<i>`, `_l<i>`, `_c<i>`).\n\n");
     md_head();
     for (int k = 0; k < SYNTH_MOD_COUNT; k++) {
         const param_desc_t *d = synth_mod_param_info(k);

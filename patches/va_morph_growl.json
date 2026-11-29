@@ -23,7 +23,7 @@
   "output": {"volume": 10.5},
   "voice": {"drift": 2, "pan_spread": 0},
   "mlfo1": {"sync": "1/8", "waveform": "tri"},
-  "route1": {"source": "mlfo1", "destination": "filter.morph", "amount": 0.35},
+  "route1": {"source": "mlfo1", "destination": "filter.morph", "from": -0.2, "to": 0.5},
   "macros": [
     {"name": "Mouth", "value": 0.15, "targets": [{"param": "filter.morph", "from": 0, "to": 1}]},
     {

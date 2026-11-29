@@ -368,9 +368,10 @@
     "resonator.tension": "string nonlinearity: tension rises with the vibration (pitch glide)",
     "resonator.unison": "strings per note detune",
     "resonator.variation": "random per-note partial detune",
-    "route<n>.amount": "modulation route amount",
     "route<n>.destination": "modulation route destination (engine parameter)",
+    "route<n>.from": "modulation route range: where the source at 0 takes the destination (in its units)",
     "route<n>.source": "modulation route source",
+    "route<n>.to": "modulation route range: where the source at 1 takes the destination (in its units)",
     "route<n>.via": "modulation route scaling source",
     "sub.level": "sub oscillator level",
     "sub.octave": "sub oscillator: octaves under the main oscillator",
@@ -412,9 +413,10 @@
     "voice.transpose": "transposition",
     "voice.unison": "all voices on one note",
     "voice.unison_detune": "detune spread of unison voices (cents)",
-    "vroute<n>.amount": "per-voice route amount",
     "vroute<n>.destination": "per-voice route destination",
-    "vroute<n>.source": "per-voice route source"
+    "vroute<n>.from": "per-voice route range: the move at source 0, in fractions of the destination's full scale",
+    "vroute<n>.source": "per-voice route source",
+    "vroute<n>.to": "per-voice route range: the move at source 1"
   },
   "conventions": "Roles are unique within an engine. '<n>' stands for an index (osc1, osc2, motion.detune1...), '<instrument>' for a named note (drum.kick.level)."
 }

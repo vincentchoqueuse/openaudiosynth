@@ -137,7 +137,7 @@ Other MIDI: pitch bend (engine `bend_range`), CC 1 `mod_wheel`, CC 64 `sustain`,
 
 ## Modulation (every engine, per part)
 
-Sources: macros, part LFOs (`mlfo`), MSEGs, mod wheel, aftertouch, pitch bend, velocity, note, random. A route adds `amount x source (x via)` to an engine parameter marked live, in fractions of its whole range. MSEG points 2..16 have the same three parameters as point 1 (`mseg1_t<i>`, `_l<i>`, `_c<i>`).
+Sources: macros, part LFOs (`mlfo`), MSEGs, mod wheel, aftertouch, pitch bend, velocity, note, random. A route is a range: its source read 0..1 (LFOs, bend, note, random folded from -1..1) takes a live parameter from `from` (source at 0) to `to` (source at 1), in its normalized range (in patches, in its units); several routes on one parameter add their moves from its value, times their via. MSEG points 2..16 have the same three parameters as point 1 (`mseg1_t<i>`, `_l<i>`, `_c<i>`).
 
 | name | range / choices | default | live | role | what it does |
 |---|---|---|---|---|---|
@@ -177,36 +177,36 @@ Sources: macros, part LFOs (`mlfo`), MSEGs, mod wheel, aftertouch, pitch bend, v
 | `mseg2_c1` | -1 .. 1 | 0 | yes | `mseg2.point1.curve` | curve of the segment ending at point 1 (0 straight, + fast start, - slow start) |
 | `route1_source` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander | none |  | `route1.source` | route 1: modulation source |
 | `route1_destination` | 0 .. 345 | 0 |  | `route1.destination` | route 1: the parameter modulated, the engine's or an effect's (by name in patches; must be realtime), none = 0 |
-| `route1_amount` | -1 .. 1 | 0 | yes | `route1.amount` | route 1: amount, in fractions of the destination's whole range (its knob travel) |
-| `route1_via` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander | none |  | `route1.via` | route 1: optional second source scaling the amount |
+| `route1_from` | -1 .. 2 | 0 | yes | `route1.from` | route 1: where the source at 0 takes the destination, in its normalized range (in patches, in its units) |
+| `route1_via` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander | none |  | `route1.via` | route 1: optional second source scaling the route's move |
 | `route2_source` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander | none |  | `route2.source` | route 2: modulation source |
 | `route2_destination` | 0 .. 345 | 0 |  | `route2.destination` | route 2: the parameter modulated, the engine's or an effect's (by name in patches; must be realtime), none = 0 |
-| `route2_amount` | -1 .. 1 | 0 | yes | `route2.amount` | route 2: amount, in fractions of the destination's whole range (its knob travel) |
-| `route2_via` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander | none |  | `route2.via` | route 2: optional second source scaling the amount |
+| `route2_from` | -1 .. 2 | 0 | yes | `route2.from` | route 2: where the source at 0 takes the destination, in its normalized range (in patches, in its units) |
+| `route2_via` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander | none |  | `route2.via` | route 2: optional second source scaling the route's move |
 | `route3_source` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander | none |  | `route3.source` | route 3: modulation source |
 | `route3_destination` | 0 .. 345 | 0 |  | `route3.destination` | route 3: the parameter modulated, the engine's or an effect's (by name in patches; must be realtime), none = 0 |
-| `route3_amount` | -1 .. 1 | 0 | yes | `route3.amount` | route 3: amount, in fractions of the destination's whole range (its knob travel) |
-| `route3_via` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander | none |  | `route3.via` | route 3: optional second source scaling the amount |
+| `route3_from` | -1 .. 2 | 0 | yes | `route3.from` | route 3: where the source at 0 takes the destination, in its normalized range (in patches, in its units) |
+| `route3_via` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander | none |  | `route3.via` | route 3: optional second source scaling the route's move |
 | `route4_source` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander | none |  | `route4.source` | route 4: modulation source |
 | `route4_destination` | 0 .. 345 | 0 |  | `route4.destination` | route 4: the parameter modulated, the engine's or an effect's (by name in patches; must be realtime), none = 0 |
-| `route4_amount` | -1 .. 1 | 0 | yes | `route4.amount` | route 4: amount, in fractions of the destination's whole range (its knob travel) |
-| `route4_via` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander | none |  | `route4.via` | route 4: optional second source scaling the amount |
+| `route4_from` | -1 .. 2 | 0 | yes | `route4.from` | route 4: where the source at 0 takes the destination, in its normalized range (in patches, in its units) |
+| `route4_via` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander | none |  | `route4.via` | route 4: optional second source scaling the route's move |
 | `route5_source` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander | none |  | `route5.source` | route 5: modulation source |
 | `route5_destination` | 0 .. 345 | 0 |  | `route5.destination` | route 5: the parameter modulated, the engine's or an effect's (by name in patches; must be realtime), none = 0 |
-| `route5_amount` | -1 .. 1 | 0 | yes | `route5.amount` | route 5: amount, in fractions of the destination's whole range (its knob travel) |
-| `route5_via` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander | none |  | `route5.via` | route 5: optional second source scaling the amount |
+| `route5_from` | -1 .. 2 | 0 | yes | `route5.from` | route 5: where the source at 0 takes the destination, in its normalized range (in patches, in its units) |
+| `route5_via` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander | none |  | `route5.via` | route 5: optional second source scaling the route's move |
 | `route6_source` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander | none |  | `route6.source` | route 6: modulation source |
 | `route6_destination` | 0 .. 345 | 0 |  | `route6.destination` | route 6: the parameter modulated, the engine's or an effect's (by name in patches; must be realtime), none = 0 |
-| `route6_amount` | -1 .. 1 | 0 | yes | `route6.amount` | route 6: amount, in fractions of the destination's whole range (its knob travel) |
-| `route6_via` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander | none |  | `route6.via` | route 6: optional second source scaling the amount |
+| `route6_from` | -1 .. 2 | 0 | yes | `route6.from` | route 6: where the source at 0 takes the destination, in its normalized range (in patches, in its units) |
+| `route6_via` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander | none |  | `route6.via` | route 6: optional second source scaling the route's move |
 | `route7_source` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander | none |  | `route7.source` | route 7: modulation source |
 | `route7_destination` | 0 .. 345 | 0 |  | `route7.destination` | route 7: the parameter modulated, the engine's or an effect's (by name in patches; must be realtime), none = 0 |
-| `route7_amount` | -1 .. 1 | 0 | yes | `route7.amount` | route 7: amount, in fractions of the destination's whole range (its knob travel) |
-| `route7_via` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander | none |  | `route7.via` | route 7: optional second source scaling the amount |
+| `route7_from` | -1 .. 2 | 0 | yes | `route7.from` | route 7: where the source at 0 takes the destination, in its normalized range (in patches, in its units) |
+| `route7_via` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander | none |  | `route7.via` | route 7: optional second source scaling the route's move |
 | `route8_source` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander | none |  | `route8.source` | route 8: modulation source |
 | `route8_destination` | 0 .. 345 | 0 |  | `route8.destination` | route 8: the parameter modulated, the engine's or an effect's (by name in patches; must be realtime), none = 0 |
-| `route8_amount` | -1 .. 1 | 0 | yes | `route8.amount` | route 8: amount, in fractions of the destination's whole range (its knob travel) |
-| `route8_via` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander | none |  | `route8.via` | route 8: optional second source scaling the amount |
+| `route8_from` | -1 .. 2 | 0 | yes | `route8.from` | route 8: where the source at 0 takes the destination, in its normalized range (in patches, in its units) |
+| `route8_via` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8, mlfo1, mlfo2, mseg1, mseg2, mod_wheel, aftertouch, pitch_bend, velocity, note, random, wander | none |  | `route8.via` | route 8: optional second source scaling the route's move |
 | `vmseg_mode` | oneshot, loop_held, loop_free | oneshot |  | `vmseg.mode` | per-voice MSEG (one per note, starts with the note): oneshot, loop_held, loop_free |
 | `vmseg_sync` | seconds, beats | seconds |  | `vmseg.sync` | per-voice MSEG times in seconds or beats |
 | `vmseg_points` | 2 .. 16 | 4 |  | `vmseg.points` | per-voice MSEG: number of points |
@@ -266,16 +266,16 @@ Sources: macros, part LFOs (`mlfo`), MSEGs, mod wheel, aftertouch, pitch bend, v
 | `vlfo_wave` | sine, tri, saw, square, sh, fourier, wiener | sine |  | `vlfo.waveform` | per-voice LFO shape (fourier = its harmonics; wiener = a periodic random walk) |
 | `vroute1_source` | none, vmseg, vlfo, velocity, note, random, pressure, slide | none |  | `vroute1.source` | per-voice route 1: source (each note has its own value) |
 | `vroute1_destination` | pitch, level, pan, brightness, timbre | pitch |  | `vroute1.destination` | per-voice route 1: pitch (+/-12 st), level (+/-24 dB), pan, brightness (+/-4 oct), timbre |
-| `vroute1_amount` | -1 .. 1 | 0 | yes | `vroute1.amount` | per-voice route 1: amount |
+| `vroute1_from` | -1 .. 1 | 0 | yes | `vroute1.from` | per-voice route 1: the move at source 0, in fractions of the destination's full scale |
 | `vroute2_source` | none, vmseg, vlfo, velocity, note, random, pressure, slide | none |  | `vroute2.source` | per-voice route 2: source (each note has its own value) |
 | `vroute2_destination` | pitch, level, pan, brightness, timbre | pitch |  | `vroute2.destination` | per-voice route 2: pitch (+/-12 st), level (+/-24 dB), pan, brightness (+/-4 oct), timbre |
-| `vroute2_amount` | -1 .. 1 | 0 | yes | `vroute2.amount` | per-voice route 2: amount |
+| `vroute2_from` | -1 .. 1 | 0 | yes | `vroute2.from` | per-voice route 2: the move at source 0, in fractions of the destination's full scale |
 | `vroute3_source` | none, vmseg, vlfo, velocity, note, random, pressure, slide | none |  | `vroute3.source` | per-voice route 3: source (each note has its own value) |
 | `vroute3_destination` | pitch, level, pan, brightness, timbre | pitch |  | `vroute3.destination` | per-voice route 3: pitch (+/-12 st), level (+/-24 dB), pan, brightness (+/-4 oct), timbre |
-| `vroute3_amount` | -1 .. 1 | 0 | yes | `vroute3.amount` | per-voice route 3: amount |
+| `vroute3_from` | -1 .. 1 | 0 | yes | `vroute3.from` | per-voice route 3: the move at source 0, in fractions of the destination's full scale |
 | `vroute4_source` | none, vmseg, vlfo, velocity, note, random, pressure, slide | none |  | `vroute4.source` | per-voice route 4: source (each note has its own value) |
 | `vroute4_destination` | pitch, level, pan, brightness, timbre | pitch |  | `vroute4.destination` | per-voice route 4: pitch (+/-12 st), level (+/-24 dB), pan, brightness (+/-4 oct), timbre |
-| `vroute4_amount` | -1 .. 1 | 0 | yes | `vroute4.amount` | per-voice route 4: amount |
+| `vroute4_from` | -1 .. 1 | 0 | yes | `vroute4.from` | per-voice route 4: the move at source 0, in fractions of the destination's full scale |
 | `map1_macro` | none, macro1, macro2, macro3, macro4, macro5, macro6, macro7, macro8 | none |  | `map1.macro` | macro target 1: the macro that drives it (none = off) |
 | `map1_destination` | 0 .. 345 | 0 |  | `map1.destination` | macro target 1: the parameter moved, an engine one or the master / an effect (by name in patches) |
 | `map1_from` | 0 .. 1 | 0 | yes | `map1.from` | macro target 1: the destination's value with the macro at 0, as a fraction of its range |
@@ -464,6 +464,18 @@ Sources: macros, part LFOs (`mlfo`), MSEGs, mod wheel, aftertouch, pitch bend, v
 | `wander_rate` | 0.01 .. 2 Hz | 0.08 | yes | `wander.rate` | how often the walks change direction: 0.02 Hz glacial, 0.08 Hz a slow breath, 0.5 Hz and more restless |
 | `mseg1_lock` | off, on | off |  | `mseg1.lock` | locked to the tempo grid: the whole shape repeats over its length (in beats when synced) from the song's start, whatever the notes: a periodic envelope, as a side-chain pump on every beat |
 | `mseg2_lock` | off, on | off |  | `mseg2.lock` | locked to the tempo grid: the whole shape repeats over its length (in beats when synced) from the song's start, whatever the notes: a periodic envelope, as a side-chain pump on every beat |
+| `route1_to` | -1 .. 2 | 0 | yes | `route1.to` | route 1: where the source at 1 takes the destination (from = to: the route does nothing) |
+| `route2_to` | -1 .. 2 | 0 | yes | `route2.to` | route 2: where the source at 1 takes the destination (from = to: the route does nothing) |
+| `route3_to` | -1 .. 2 | 0 | yes | `route3.to` | route 3: where the source at 1 takes the destination (from = to: the route does nothing) |
+| `route4_to` | -1 .. 2 | 0 | yes | `route4.to` | route 4: where the source at 1 takes the destination (from = to: the route does nothing) |
+| `route5_to` | -1 .. 2 | 0 | yes | `route5.to` | route 5: where the source at 1 takes the destination (from = to: the route does nothing) |
+| `route6_to` | -1 .. 2 | 0 | yes | `route6.to` | route 6: where the source at 1 takes the destination (from = to: the route does nothing) |
+| `route7_to` | -1 .. 2 | 0 | yes | `route7.to` | route 7: where the source at 1 takes the destination (from = to: the route does nothing) |
+| `route8_to` | -1 .. 2 | 0 | yes | `route8.to` | route 8: where the source at 1 takes the destination (from = to: the route does nothing) |
+| `vroute1_to` | -1 .. 1 | 0 | yes | `vroute1.to` | per-voice route 1: the move at source 1 (from = to: the route does nothing) |
+| `vroute2_to` | -1 .. 1 | 0 | yes | `vroute2.to` | per-voice route 2: the move at source 1 (from = to: the route does nothing) |
+| `vroute3_to` | -1 .. 1 | 0 | yes | `vroute3.to` | per-voice route 3: the move at source 1 (from = to: the route does nothing) |
+| `vroute4_to` | -1 .. 1 | 0 | yes | `vroute4.to` | per-voice route 4: the move at source 1 (from = to: the route does nothing) |
 
 ## Engine `va` (8 voices)
 

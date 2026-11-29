@@ -4,6 +4,7 @@
 #include "mod/partmod.h"
 
 #include <ctype.h>
+#include <math.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -42,6 +43,125 @@ static int patch_put(patch_t *p, int id, const param_desc_t *d, float v, char *e
     return 0;
 }
 
+const param_desc_t *patch_route_dest(const engine_ops_t *en, int dst_plus1)
+{
+    const int id = dst_plus1 - 1;
+    if (en && id >= 0 && id < en->param_count)
+        return &en->params[id];
+    if (id >= SYNTH_PARAM_GLOBAL && pm_global_target(id))
+        return synth_global_param(id - SYNTH_PARAM_GLOBAL);
+    return NULL;
+}
+
+float patch_route_units(const param_desc_t *d, float norm)
+{
+    if (d->curve == PARAM_EXP && d->min > 0.0f)
+        return d->min * powf(d->max / d->min, norm);
+    return d->min + norm * (d->max - d->min);
+}
+
+float patch_route_norm(const param_desc_t *d, float units)
+{
+    if (d->max == d->min)
+        return 0.0f;
+    if (d->curve == PARAM_EXP && d->min > 0.0f)
+        return units > 0.0f ? logf(units / d->min) / logf(d->max / d->min) : -1.0f;
+    return (units - d->min) / (d->max - d->min);
+}
+
+/* the value a patch gives parameter id so far (physical), or its default */
+static float patch_value(const patch_t *p, int id, const param_desc_t *d)
+{
+    for (int i = 0; i < p->n; i++)
+        if (p->ids[i] == id)
+            return p->values[i];
+    return d->def;
+}
+
+/* "routeN.from", "routeN.to", "routeN.amount", "vrouteN.amount": kept for resolve_routes (1 = taken) */
+static int route_pending(patch_t *p, const char *key, const json_t *m, char *err, size_t errlen)
+{
+    int r = 0, n = 0;
+    char f[8] = "";
+    const int voice = key[0] == 'v';
+    if (sscanf(key + voice, "route%d.%7s%n", &r, f, &n) != 2 || key[voice + n] || r < 1 || r > (voice ? 4 : 8))
+        return 0;
+    const int amount = !strcmp(f, "amount"), end = !strcmp(f, "from") ? 0 : !strcmp(f, "to") ? 1 : -1;
+    if (!amount && (voice || end < 0))
+        return 0; /* the per-voice routes' from and to are plain numbers (fractions of their full scale) */
+    if (m->type != JSON_NUM) {
+        snprintf(err, errlen, "\"%s\": a number expected", key);
+        return -1;
+    }
+    if (amount) {
+        p->legacy_amount[(voice ? 8 : 0) + r - 1] = (float)m->num;
+        p->legacy_has[(voice ? 8 : 0) + r - 1] = 1;
+    } else {
+        p->route_units[r - 1][end] = (float)m->num;
+        p->route_has[r - 1][end] = 1;
+    }
+    return 1;
+}
+
+static int put_mod(patch_t *p, int index, float v, char *err, size_t errlen)
+{
+    return patch_put(p, SYNTH_MOD_PARAM + index, synth_mod_param_info(index), v, err, errlen);
+}
+
+/* The ranges of the routes, once every setting is read: "from"/"to" from the destination's units to its normalized
+ * range; an older patch's "amount" (a move of amount x the source from the destination's value) as the range that
+ * plays the same: from the value to value + amount for a source 0..1, value - amount to value + amount for a
+ * bipolar one. */
+static int resolve_routes(patch_t *p, char *err, size_t errlen)
+{
+    for (int r = 0; r < 8; r++) {
+        const int legacy = p->legacy_has[r] && !p->route_has[r][0] && !p->route_has[r][1];
+        if (!legacy && !p->route_has[r][0] && !p->route_has[r][1])
+            continue;
+        const int di = PM_ROUTE(r, PM_R_DST), si = PM_ROUTE(r, PM_R_SRC);
+        const int dst = (int)patch_value(p, SYNTH_MOD_PARAM + di, synth_mod_param_info(di));
+        const int src = (int)patch_value(p, SYNTH_MOD_PARAM + si, synth_mod_param_info(si));
+        const param_desc_t *d = patch_route_dest(p->engine, dst);
+        if (!d) {
+            if (legacy)
+                continue; /* an amount with no destination did nothing */
+            snprintf(err, errlen, "route %d: \"from\" and \"to\" need a \"destination\"", r + 1);
+            return -1;
+        }
+        float from, to;
+        if (legacy) {
+            const float base = param_to_norm(d, patch_value(p, dst - 1, d)), a = p->legacy_amount[r];
+            from = pm_src_bipolar(src) ? base - a : base;
+            to = base + a;
+        } else {
+            if (!p->route_has[r][0] || !p->route_has[r][1]) {
+                snprintf(err, errlen, "route %d: both \"from\" and \"to\" (in the units of %s)", r + 1, d->name);
+                return -1;
+            }
+            from = patch_route_norm(d, p->route_units[r][0]);
+            to = patch_route_norm(d, p->route_units[r][1]);
+        }
+        from = dsp_clampf(from, -1.0f, 2.0f), to = dsp_clampf(to, -1.0f, 2.0f);
+        if (put_mod(p, PM_ROUTE(r, PM_R_FROM), from, err, errlen) != 0 || put_mod(p, PM_ROUTE_TO(r), to, err, errlen) != 0)
+            return -1;
+    }
+    for (int r = 0; r < 4; r++) {
+        if (!p->legacy_has[8 + r])
+            continue;
+        const int si = PM_VROUTE(r, PM_VR_SRC), fi = PM_VROUTE(r, PM_VR_FROM), ti = PM_VROUTE_TO(r);
+        int given = 0;
+        for (int i = 0; i < p->n; i++)
+            given |= p->ids[i] == SYNTH_MOD_PARAM + fi || p->ids[i] == SYNTH_MOD_PARAM + ti;
+        if (given)
+            continue; /* its from and to say it already */
+        const int src = (int)patch_value(p, SYNTH_MOD_PARAM + si, synth_mod_param_info(si));
+        const float a = dsp_clampf(p->legacy_amount[8 + r], -1.0f, 1.0f);
+        if (put_mod(p, fi, voicemod_src_bipolar(src) ? -a : 0.0f, err, errlen) != 0 || put_mod(p, ti, a, err, errlen) != 0)
+            return -1;
+    }
+    return 0;
+}
+
 /* "unknown setting": what the module of a key holds (the roles under its first part), or the modules there are */
 static void list_module(const engine_ops_t *e, const char *key, char *err, size_t errlen)
 {
@@ -65,6 +185,9 @@ static void list_module(const engine_ops_t *e, const char *key, char *err, size_
  * (a number in its units, or one of its labels). */
 static int set_one(patch_t *p, const char *key, const json_t *m, char *err, size_t errlen, char *warn, size_t warnlen)
 {
+    const int pend = route_pending(p, key, m, err, errlen);
+    if (pend != 0)
+        return pend < 0 ? -1 : 0;
     catalog_param_t cp;
     const int found = catalog_lookup(p->engine, key, &cp);
     if (found == -2) {
@@ -416,6 +539,8 @@ static int patch_read(const json_t *root, patch_t *p, char *err, size_t errlen, 
     }
     char path[128] = "";
     if (set_tree(p, root, path, sizeof path, 1, err, errlen, warn, warnlen) != 0)
+        goto out;
+    if (resolve_routes(p, err, errlen) != 0)
         goto out;
     if (patch_set_macros(p, json_get(root, "macros"), err, errlen) != 0)
         goto out;

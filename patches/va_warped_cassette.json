@@ -97,7 +97,7 @@
   "route1": {
     "source": "mlfo1",
     "destination": "filter.cutoff",
-    "amount": 0.06
+    "from": 991.04, "to": 2270.34
   },
   "vlfo": {
     "rate": 0.3,
@@ -106,7 +106,7 @@
   "vroute1": {
     "source": "vlfo",
     "destination": "pitch",
-    "amount": 0.012
+    "from": -0.012, "to": 0.012
   },
   "macros": [
     {

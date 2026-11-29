@@ -546,7 +546,7 @@ static void global_targets(synth_t *s)
         off[g] = 0.0f;
     for (int k = 0; k < SYNTH_PARTS; k++)
         if (s->part[k].ops)
-            partmod_global_targets(&s->part[k].mod, val, set, off, routed);
+            partmod_global_targets(&s->part[k].mod, s->gbase, val, set, off, routed);
     for (int g = 0; g < G; g++) {
         if (set[g] || routed[g]) {
             const float want = dsp_clampf((set[g] ? val[g] : s->gbase[g]) + off[g], 0.0f, 1.0f);

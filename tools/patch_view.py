@@ -201,16 +201,20 @@ def rl_points(rates, levels, db_domain=True):
 def matrix(rows):
     slots = {}
     for n, d, v, ch in rows:
-        m = re.match(r"(mod\.slot|route)(\d+)\.(source|destination|amount|via)$", d["role"])
+        m = re.match(r"(mod\.slot|route)(\d+)\.(source|destination|amount|from|to|via)$", d["role"])
         if m:
             key = (m.group(1), int(m.group(2)))
             slots.setdefault(key, {})[m.group(3)] = fmt(v, d) if d["type"] == "enum" or m.group(3) == "destination" else float(v)
     out = []
     for k in sorted(slots):
         s = slots[k]
-        if s.get("source", "none") != "none" and s.get("destination", "none") != "none" and s.get("amount", 0):
-            via = f", scaled by {s['via']}" if s.get("via", "none") != "none" else ""
+        if s.get("source", "none") == "none" or s.get("destination", "none") == "none":
+            continue
+        via = f", scaled by {s['via']}" if s.get("via", "none") != "none" else ""
+        if "amount" in s and s["amount"]:  # an engine's own matrix slot
             out.append(f"{s['source']} -> {s['destination']}  x {s['amount']:+.2f}{via}")
+        elif s.get("from", 0) != s.get("to", 0):  # a route: a range of its destination (normalized)
+            out.append(f"{s['source']} -> {s['destination']}  {s['from']:.2f} .. {s['to']:.2f}{via}")
     return out
 
 

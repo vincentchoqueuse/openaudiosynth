@@ -60,7 +60,7 @@ static void vmseg_in_beats(void)
     c.shape.sustain = c.shape.loop_start = c.shape.loop_end = -1;
     c.shape.mode = MSEG_ONESHOT;
     c.shape.level[0] = 0.0f, c.shape.level[1] = 1.0f, c.shape.time[1] = 1.0f;
-    c.src[0] = VM_SRC_MSEG, c.dst[0] = VM_LEVEL, c.amount[0] = 1.0f, c.routes = 1;
+    c.src[0] = VM_SRC_MSEG, c.dst[0] = VM_LEVEL, c.offset[0] = 0.0f, c.slope[0] = 1.0f, c.routes = 1;
     c.dt = (float)SYNTH_BLOCK / SR, c.beats_per_s = 2.0f;
     float at[2];
     for (int sync = 0; sync < 2; sync++) {
@@ -167,7 +167,12 @@ void suite_voicemod(void)
         setmod(PM_LFO(0, PM_LFO_WAVE), 3.0f); /* square */
         setmod(PM_ROUTE(0, PM_R_SRC), (float)PM_SRC_LFO1);
         setmod(PM_ROUTE(0, PM_R_DST), (float)(SYNTH_PARAM_OUT_CUTOFF + 1));
-        setmod(PM_ROUTE(0, PM_R_AMOUNT), 0.5f);
+        { /* the cutoff swings 0.5 of its range either way from 200 Hz */
+            const param_desc_t *oc = synth_global_param(SYNTH_PARAM_OUT_CUTOFF - SYNTH_PARAM_GLOBAL);
+            const float b = param_to_norm(oc, 200.0f);
+            setmod(PM_ROUTE(0, PM_R_FROM), b - 0.5f);
+            setmod(PM_ROUTE_TO(0), b + 0.5f);
+        }
         midi3(0x90, 81, 100);
         render(N);
         float lo = 1e9f, hi = 0.0f;
@@ -178,7 +183,8 @@ void suite_voicemod(void)
         CHECK(hi > 10.0f * lo, "route on the output filter: level %.4f .. %.4f, no pumping", (double)lo, (double)hi);
         setmod(PM_ROUTE(0, PM_R_SRC), 0.0f);
         setmod(PM_ROUTE(0, PM_R_DST), 0.0f);
-        setmod(PM_ROUTE(0, PM_R_AMOUNT), 0.0f);
+        setmod(PM_ROUTE(0, PM_R_FROM), 0.0f);
+        setmod(PM_ROUTE_TO(0), 0.0f);
     }
 
     /* crush: at 2 kHz an A5 (880 Hz) folds back to 1120 Hz; at 3 bits it gains odd harmonics (2640 Hz) */
@@ -258,7 +264,8 @@ void suite_voicemod(void)
     setmod(PM_VLFO(PM_VLFO_RATE), 5.0f);
     setmod(PM_VROUTE(0, PM_VR_SRC), (float)VM_SRC_LFO);
     setmod(PM_VROUTE(0, PM_VR_DST), (float)VM_PITCH);
-    setmod(PM_VROUTE(0, PM_VR_AMOUNT), 0.01f);
+    setmod(PM_VROUTE(0, PM_VR_FROM), -0.01f);
+    setmod(PM_VROUTE_TO(0), 0.01f);
     midi3(0x90, 69, 100);
     render(N);
     float lo = 1e9f, hi = 0.0f;
@@ -277,7 +284,8 @@ void suite_voicemod(void)
     setmod(PM_VMSEG_PT(1, PM_PT_TIME), 1.0f);
     setmod(PM_VROUTE(0, PM_VR_SRC), (float)VM_SRC_MSEG);
     setmod(PM_VROUTE(0, PM_VR_DST), (float)VM_LEVEL);
-    setmod(PM_VROUTE(0, PM_VR_AMOUNT), 1.0f);
+    setmod(PM_VROUTE(0, PM_VR_FROM), 0.0f);
+    setmod(PM_VROUTE_TO(0), 1.0f);
     setmod(PM_VROUTE(1, PM_VR_SRC), (float)VM_SRC_NONE);
     synth_set_param(synth_default(), MICRO_P_VOLUME, param_to_norm(&micro_params[MICRO_P_VOLUME], -24.0f));
     midi3(0x90, 69, 100);
@@ -293,7 +301,8 @@ void suite_voicemod(void)
     setmod(PM_VMSEG_PT(1, PM_PT_TIME), 1.0f);
     setmod(PM_VROUTE(0, PM_VR_SRC), (float)VM_SRC_MSEG);
     setmod(PM_VROUTE(0, PM_VR_DST), (float)VM_LEVEL);
-    setmod(PM_VROUTE(0, PM_VR_AMOUNT), 0.5f);
+    setmod(PM_VROUTE(0, PM_VR_FROM), 0.0f);
+    setmod(PM_VROUTE_TO(0), 0.5f);
     const float idle = synth_probe_mseg(synth_default(), 0, 0);
     midi3(0x90, 69, 100);
     render(24000);

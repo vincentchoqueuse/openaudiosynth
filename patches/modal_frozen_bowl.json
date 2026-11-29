@@ -37,8 +37,8 @@
     "point4": {"time": 3.5, "level": 0.9, "curve": 0.2},
     "point5": {"time": 5.0, "level": 0.2, "curve": -0.2}
   },
-  "route1": {"source": "mseg1", "destination": "exciter.position", "amount": 0.35},
-  "route2": {"source": "mlfo1", "destination": "resonator.stretch", "amount": 0.02},
-  "route3": {"source": "mlfo2", "destination": "resonator.brightness", "amount": 0.15},
-  "route4": {"source": "aftertouch", "destination": "exciter.bow", "amount": 0.4}
+  "route1": {"source": "mseg1", "destination": "exciter.position", "from": 0.3, "to": 0.475},
+  "route2": {"source": "mlfo1", "destination": "resonator.stretch", "from": 0.238, "to": 0.262},
+  "route3": {"source": "mlfo2", "destination": "resonator.brightness", "from": 0.6, "to": 0.9},
+  "route4": {"source": "aftertouch", "destination": "exciter.bow", "from": 0.45, "to": 0.85}
 }

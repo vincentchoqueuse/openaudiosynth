@@ -678,6 +678,27 @@ static bool state_save(const clap_plugin_t *pl, const clap_ostream_t *stream)
         if (v->shared[k] == d->def)
             continue;
         set[n].role = d->role;
+        int r = 0;
+        char tail[8] = "";
+        if (sscanf(d->name, "route%d_%7s", &r, tail) == 2 && (!strcmp(tail, "from") || !strcmp(tail, "to"))) {
+            /* a route's range end: in its destination's units, as the patches write it */
+            char dn[32];
+            snprintf(dn, sizeof dn, "route%d_destination", r);
+            const param_desc_t *g = NULL;
+            for (int j = 0; j < shared_count() && !g; j++) {
+                int sj;
+                if (!strcmp(catalog_shared(j, &sj)->name, dn))
+                    g = patch_route_dest(en, (int)(v->shared[j] + 0.5f));
+            }
+            if (!g)
+                continue; /* no destination: the range means nothing */
+            snprintf(set[n].value, sizeof set[n].value, "%.9g", (double)patch_route_units(g, v->shared[k]));
+            for (char *c = set[n].value; *c; c++)
+                if (*c == ',')
+                    *c = '.';
+            n++;
+            continue;
+        }
         value_text(set[n++].value, en, d, v->shared[k]);
     }
     if (set && n) {

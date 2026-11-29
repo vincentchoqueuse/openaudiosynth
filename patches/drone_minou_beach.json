@@ -24,8 +24,8 @@
   },
   "mlfo1": {"rate": 0.06, "waveform": "sine"},
   "mlfo2": {"rate": 0.1, "waveform": "wiener"},
-  "route1": {"source": "mlfo1", "destination": "output.volume", "amount": 0.018},
-  "route2": {"source": "mlfo2", "destination": "output.volume", "amount": 0.012},
+  "route1": {"source": "mlfo1", "destination": "output.volume", "from": -5.812, "to": -2.788},
+  "route2": {"source": "mlfo2", "destination": "output.volume", "from": -5.308, "to": -3.292},
   "vlfo": {"rate": 0.2, "waveform": "wiener"},
-  "vroute1": {"source": "vlfo", "destination": "pitch", "amount": 0.004}
+  "vroute1": {"source": "vlfo", "destination": "pitch", "from": -0.004, "to": 0.004}
 }

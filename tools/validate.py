@@ -86,7 +86,14 @@ class Checker:
 
     def params(self, where, engine, params):
         for key, value in params.items():
+            if re.fullmatch(r"v?route\d+\.amount", key):  # the older form, read as the range that plays the same
+                self.warn(where, f"'{key}': an older patch's amount (now a range: from and to)")
+                continue
             d = self.resolve(engine, key)
+            if re.fullmatch(r"route\d+\.(from|to)", key):  # in the destination's units, past its ends allowed
+                if not isinstance(value, (int, float)):
+                    self.err(where, f"'{key}': a number in the units of the route's destination")
+                continue
             if d is None:
                 self.err(where, f"unknown {engine} parameter or role '{key}'")
                 continue

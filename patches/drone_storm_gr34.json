@@ -19,10 +19,10 @@
   "fx": {"reverb": {"mix": 0.5, "decay": 0.92, "damping": 3000, "predelay": 0.03}},
   "mlfo1": {"rate": 0.25, "waveform": "wiener"},
   "mlfo2": {"rate": 0.12, "waveform": "wiener"},
-  "route1": {"source": "mlfo1", "destination": "drone.air_level", "amount": 0.25},
-  "route2": {"source": "mlfo2", "destination": "drone.brightness", "amount": 0.3},
-  "route3": {"source": "mlfo1", "destination": "drone.motion", "amount": 0.2},
-  "route4": {"source": "mlfo2", "destination": "drone.temperature", "amount": 0.12},
+  "route1": {"source": "mlfo1", "destination": "drone.air_level", "from": -13.5, "to": 19.5},
+  "route2": {"source": "mlfo2", "destination": "drone.brightness", "from": 0.1, "to": 0.7},
+  "route3": {"source": "mlfo1", "destination": "drone.motion", "from": 0.65, "to": 1.05},
+  "route4": {"source": "mlfo2", "destination": "drone.temperature", "from": 0.03, "to": 0.27},
   "vlfo": {"rate": 0.3, "waveform": "wiener"},
-  "vroute1": {"source": "vlfo", "destination": "pitch", "amount": 0.006}
+  "vroute1": {"source": "vlfo", "destination": "pitch", "from": -0.006, "to": 0.006}
 }

@@ -149,5 +149,5 @@
     "reverb": {"mix": 0.12, "decay": 0.5}
   },
   "mlfo2": {"sync": "1/4", "waveform": "saw"},
-  "route2": {"source": "mlfo2", "destination": "output.volume", "amount": 0.07}
+  "route2": {"source": "mlfo2", "destination": "output.volume", "from": 13.32, "to": 25.08}
 }

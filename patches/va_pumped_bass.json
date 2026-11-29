@@ -23,5 +23,5 @@
     "point3": {"time": 0.152, "level": 0.0, "curve": 0},
     "point4": {"time": 0.837, "level": 1.0, "curve": 0.6}
   },
-  "route1": {"source": "mseg1", "destination": "output.volume", "amount": 0.16}
+  "route1": {"source": "mseg1", "destination": "output.volume", "from": 2.4, "to": 15.84}
 }

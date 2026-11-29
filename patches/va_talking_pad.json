@@ -33,6 +33,6 @@
     "point4": {"time": 3.0, "level": 0.5, "curve": 0},
     "point5": {"time": 2.5, "level": 1.0, "curve": -0.3}
   },
-  "route1": {"source": "mseg1", "destination": "filter.character", "amount": 1.0},
-  "route2": {"source": "mlfo1", "destination": "filter2.character", "amount": 0.3}
+  "route1": {"source": "mseg1", "destination": "filter.character", "from": 0, "to": 1},
+  "route2": {"source": "mlfo1", "destination": "filter2.character", "from": 0.3, "to": 0.9}
 }

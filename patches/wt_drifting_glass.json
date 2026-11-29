@@ -49,10 +49,10 @@
     "point2": {"time": 4.0, "level": 0.9, "curve": 0},
     "point3": {"time": 6.0, "level": 0.2, "curve": 0}
   },
-  "route1": {"source": "mseg1", "destination": "osc1.warp", "amount": 0.25},
-  "route2": {"source": "mlfo1", "destination": "osc1.position", "amount": 0.15},
-  "route3": {"source": "mseg2", "destination": "noise.level", "amount": 0.15},
-  "route4": {"source": "mlfo2", "destination": "osc2.position", "amount": 0.3},
+  "route1": {"source": "mseg1", "destination": "osc1.warp", "from": 0.1, "to": 0.35},
+  "route2": {"source": "mlfo1", "destination": "osc1.position", "from": 0.6, "to": 0.9},
+  "route3": {"source": "mseg2", "destination": "noise.level", "from": 0.04, "to": 0.19},
+  "route4": {"source": "mlfo2", "destination": "osc2.position", "from": -0.3, "to": 0.3},
   "wander": {"amount": 0.8, "rate": 0.11},
   "macros": [
     {"name": "Position", "value": 0.5, "targets": [{"param": "osc1.position", "from": 0.2, "to": 1.0}]},

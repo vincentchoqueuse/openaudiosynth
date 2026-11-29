@@ -161,8 +161,8 @@
     "point4": {"time": 2.5, "level": 0.7, "curve": 0.0},
     "point5": {"time": 3.0, "level": 0.1, "curve": -0.4}
   },
-  "route1": {"source": "mseg1", "destination": "fm.op2.output", "amount": 0.25},
-  "route2": {"source": "mseg1", "destination": "fm.op4.output", "amount": -0.2},
-  "route3": {"source": "mlfo1", "destination": "fm.op6.output", "amount": 0.15},
-  "route4": {"source": "velocity", "destination": "fm.op2.output", "amount": 0.1}
+  "route1": {"source": "mseg1", "destination": "fm.op2.output", "from": 78, "to": 102.75},
+  "route2": {"source": "mseg1", "destination": "fm.op4.output", "from": 70, "to": 50.2},
+  "route3": {"source": "mlfo1", "destination": "fm.op6.output", "from": 45.15, "to": 74.85},
+  "route4": {"source": "velocity", "destination": "fm.op2.output", "from": 78, "to": 87.9}
 }

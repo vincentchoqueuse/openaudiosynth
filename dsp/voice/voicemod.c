@@ -65,7 +65,7 @@ void voicemod_block(voicemod_t *m, const voicemod_cfg_t *c)
         for (int r = 0; r < VM_ROUTES; r++) {
             const int s = c->src[r], d = c->dst[r];
             if (s > 0 && s < VM_SRC_COUNT && d >= 0 && d < VM_DST_COUNT)
-                m->out[d] += c->amount[r] * m->src[s] * dst_scale[d];
+                m->out[d] += (c->offset[r] + c->slope[r] * m->src[s]) * dst_scale[d];
         }
     }
     m->out[VM_PITCH] += m->tune + (c->mpe ? m->bend * c->mpe_bend_range : 0.0f);

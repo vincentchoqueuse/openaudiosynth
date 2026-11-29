@@ -132,19 +132,25 @@ Every engine accepts the shared modules of `docs/catalog.md`:
   `sync` seconds, beats; `points`, `sustain`, `loop_start`, `loop_end`; and per point `point1`.. with `time` from
   the previous point, `level` 0..1, `curve` -1..1); routes `route1`..`route8` (`source`: macro1.., mlfo1, mseg1,
   mod_wheel, aftertouch, pitch_bend, velocity, note, random; `destination`: **a parameter's role** that moves
-  live, the engine's or an effect's, `fx.delay.mix`, `output.filter.cutoff`...; `amount` -1..1, a fraction of
-  the destination's whole range; `via`, an optional scaling source).
+  live, the engine's or an effect's, `fx.delay.mix`, `output.filter.cutoff`...; `from` and `to`, a range **in the
+  destination's units**: every source is read 0..1 (the LFOs, the bend, the note and random swing -1..1 and are
+  folded), at 0 the setting sits at `from`, at 1 at `to`; `to` below `from` turns it the other way; a range may
+  pass the ends of its setting, the part beyond is cut; with several routes on one setting, their moves from its
+  value add; `via`, an optional source that scales the move). An older patch's `amount` (a fraction of the
+  range, added as amount x source) is read as the range that plays the same.
 - **tempo**: `tempo` (`bpm`, `clock` internal, midi); the delay's `fx.delay.sync` ("1/8d"...).
 - **part**: `part` (`level`, `pan`, `channel`, `key_low`, `key_high`, `transpose`, `fx_send`, `mpe`, `mpe_bend`).
 
 ```json
 "filter": {"cutoff": 900},
 "mlfo1": {"sync": "1/8"},
-"route1": {"source": "mlfo1", "destination": "filter.cutoff", "amount": 0.25},
-"route2": {"source": "macro1", "destination": "filter.resonance", "amount": 0.5}
+"route1": {"source": "mlfo1", "destination": "filter.cutoff", "from": 400, "to": 2400},
+"route2": {"source": "macro1", "destination": "filter.resonance", "from": 0.1, "to": 0.6}
 ```
 - **per-voice modulation**: `vmseg` (as `mseg1`), `vlfo` (`rate`, `sync`, `waveform`), `vroute1`..`vroute4`
   (`source`: vmseg, vlfo, velocity, note, random, pressure, slide; `destination`: pitch, level, pan, brightness,
-  timbre; `amount`).
+  timbre; `from` and `to`, the move at the source's 0 and 1 in fractions of the destination's full scale: pitch
+  +/-12 st, level +/-24 dB, pan, brightness +/-4 oct, timbre; `{"source": "vlfo", "destination": "pitch",
+  "from": -0.01, "to": 0.01}` is a vibrato of +/-0.12 st).
 - **tuning** (global): `tuning` (`scale`, `root`, `a4`, and `degree0`..`degree11` with their `offset` in cents,
   custom).

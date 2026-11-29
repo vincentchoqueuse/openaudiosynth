@@ -24,6 +24,10 @@ typedef struct {
     int ids[PATCH_MAX_PARAMS];                  /* synth_set_param ids (engine or global) */
     const param_desc_t *desc[PATCH_MAX_PARAMS];
     float values[PATCH_MAX_PARAMS];             /* physical units */
+    /* while reading: a route's "from"/"to" in its destination's units, and the "amount" of older patches, resolved
+     * once every setting is read (they need the destination and its value) */
+    float route_units[8][2], legacy_amount[8 + 4]; /* part routes 1..8, then per-voice routes 1..4 */
+    unsigned char route_has[8][2], legacy_has[8 + 4];
     /* what plays it: a phrase (the default one, or a song track's) or the clip of patch_load_clip */
     char notes[2048];
     float bpm, step_beats, gate;
@@ -69,6 +73,13 @@ typedef struct {
  * members only (the caller writes the braces around and a comma before when other members precede); nothing for
  * n = 0. */
 void patch_write_settings(void (*put)(void *ctx, const char *text), void *ctx, patch_setting_t *s, int n, int indent);
+
+/* A route's destination (its value: a synth parameter id + 1) as a descriptor, the engine's or the master's and the
+ * effects', or NULL; and a range end between its normalized value and its units, without clamping (a range may
+ * reach past the ends of its setting: the part beyond is cut where it plays). */
+const param_desc_t *patch_route_dest(const engine_ops_t *en, int dst_plus1);
+float patch_route_units(const param_desc_t *d, float norm);
+float patch_route_norm(const param_desc_t *d, float units);
 
 /* Adds engine selection + parameter events at t = 0. */
 void patch_apply(const patch_t *p, seq_t *s);

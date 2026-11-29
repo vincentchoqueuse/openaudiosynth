@@ -3,7 +3,7 @@
      (setting, control, value; the engine's main ones first, those its present choices do not use hidden: engineui.js),
      then, for one of the instrument's modulators, Moves: what it moves (its slots of the instrument's matrix:
      RouteList, or the stages it acts on), and Moved by: what moves its settings (ModLinks), each section with its
-     own "+ Add". An effect of the rack opens on a menu that puts another effect in its slot. The footer: Reset to
+     own "+ Add". Which effect sits at a place of the rack is chosen in the Effects table, not here. The footer: Reset to
      defaults, and Remove for an effect of the rack. -->
 <script>
   import Param from './Param.svelte';
@@ -15,8 +15,7 @@
   import WavetableView from './WavetableView.svelte';
   import Section from './Section.svelte';
   import { session as s } from './session.svelte.js';
-  import { placeOf, labelOf, fxStages } from './stages.js';
-  import Select from './Select.svelte';
+  import { placeOf, labelOf } from './stages.js';
   import { rack } from './rack.svelte.js';
   let { row, engine = true, about = null } = $props(); // a row of stages.js; engine: the instrument's (its own presentation)
 
@@ -37,16 +36,8 @@
   const msrc = $derived(engine && row.st ? M.srcOfStage(s, row.st.id) : null);
   const acts = $derived(engine && row.st?.kind === 'mod' && !msrc
     ? (row.st.targets ?? '').split(' ').filter(Boolean).map((id) => s.engine?.stages?.find((x) => x.id === id)).filter(Boolean) : []);
-  // an effect of the rack: the others not in the rack can take its place (same slot of the chain)
-  const slotOptions = $derived([row.key, ...rack.free()].map((id) => ({ value: id, label: fxStages(s).find((r) => r.key === id)?.title ?? id })));
 </script>
 
-{#if rack.has(row.key)}
-  <Section icon="slot" title="Effect">
-    <div class="slotpick"><span class="muted">In this place of the chain</span>
-      <Select value={row.key} options={slotOptions} label="Effect in this place" onchange={(v) => rack.replace(row.key, v)} /></div>
-  </Section>
-{/if}
 {#if s.engine?.name === 'wt' && (row.key === 'osca' || row.key === 'oscb')}
   <Section icon="shape" title="Wavetable"><WavetableView osc={row.key === 'osca' ? 0 : 1} prefix={row.key === 'osca' ? 'a_' : 'b_'} /></Section>
 {:else if row.key === 'eq'}<Section icon="shape" title="Response"><EqView /></Section>
@@ -69,5 +60,4 @@
   .acts { margin: 0; font-size: 12px; }
   .linkish { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; cursor: pointer; }
   .linkish:hover { text-decoration: underline; }
-  .slotpick { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12px; }
 </style>

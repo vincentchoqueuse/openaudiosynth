@@ -24,7 +24,6 @@
   "output": {"volume": 14.6},
   "voice": {"pan_spread": 0.5},
   "fx": {
-    "distortion": {"drive": 8.1},
     "delay": {
       "mix": 0.645,
       "time": 0.087706,

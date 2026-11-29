@@ -12,7 +12,7 @@
   "voice": {"mode": "mono", "pan_spread": 0.0},
   "output": {"volume": 17.0, "filter": {"mode": "hp", "cutoff": 30}},
   "fx": {
-    "distortion": {"mode": "hard", "drive": 20, "tone": 9000},
+    "drive": {"mode": "hard", "amount": 20, "tone": 9000, "mix": 1},
     "delay": {"mix": 0.0, "feedback": 0.35, "sync": "1/8d"},
     "reverb": {"mix": 0.06}
   },

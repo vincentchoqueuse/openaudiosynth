@@ -209,12 +209,6 @@ void suite_wt(void)
                 setp(WT_P_NOISE, 1.0f);
                 setp(WT_P_FILTER_TYPE, (float)(t % 6));
                 setp(WT_P_RESO, 1.0f);
-                setp(WT_P_DIST_MODE, (float)(w % DIST_MODE_COUNT)); /* every shaper, at full drive, moved by LFO 2 */
-                setp(WT_P_DIST_DRIVE, 36.0f);
-                setp(WT_P_DIST_PLACE, (float)(t & 1));
-                setp(WT_MOD(2, WT_M_SRC), WT_SRC_LFO2);
-                setp(WT_MOD(2, WT_M_DST), WT_DST_DIST);
-                setp(WT_MOD(2, WT_M_AMOUNT), 1.0f);
                 setp(WT_MOD(0, WT_M_SRC), WT_SRC_LFO1);
                 setp(WT_MOD(0, WT_M_DST), WT_DST_A_POS);
                 setp(WT_MOD(0, WT_M_AMOUNT), 1.0f);
@@ -240,7 +234,6 @@ void suite_wt(void)
             setp(WT_P_SUB, 1.0f);
             setp(WT_P_FILTER_TYPE, 8.0f); /* formant */
             setp(WT_P_CUTOFF, 1000.0f);
-            setp(WT_P_DIST_MODE, 3.0f); /* a hard clip after the filter: the direct sub skips it too */
             setp(WT_P_SUB_ROUTE, (float)direct);
             midi3(0x90, 45, 127);
             render(L, R, 24000);

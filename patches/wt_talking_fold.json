@@ -11,7 +11,7 @@
   "voice": {"mode": "legato", "glide": 0.06, "pan_spread": 0.0},
   "output": {"volume": 16.4},
   "fx": {
-    "distortion": {"mode": "fold", "drive": 10, "tone": 9000, "mix": 1.0, "place": "pre"},
+    "drive": {"mode": "fold", "amount": 10, "tone": 9000, "mix": 1},
     "reverb": {"mix": 0.07}
   },
   "mlfo1": {"sync": "1/8t", "waveform": "tri"},
@@ -30,7 +30,7 @@
     "point5": {"time": 0.5, "level": 0.1, "curve": -0.6}
   },
   "route1": {"source": "mseg1", "destination": "filter.drive", "from": 0.3, "to": 0.9},
-  "route2": {"source": "mseg1", "destination": "fx.distortion.drive", "from": 10, "to": 24.4},
-  "route3": {"source": "mlfo1", "destination": "fx.distortion.drive", "from": 4.6, "to": 15.4, "via": "mseg1"},
+  "route2": {"source": "mseg1", "destination": "fx.drive.amount", "from": 10, "to": 24.4},
+  "route3": {"source": "mlfo1", "destination": "fx.drive.amount", "from": 4.6, "to": 15.4, "via": "mseg1"},
   "route4": {"source": "mlfo2", "destination": "filter.cutoff", "from": 575.44, "to": 1737.8}
 }

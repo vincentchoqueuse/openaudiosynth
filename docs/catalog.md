@@ -945,7 +945,7 @@ classic monosynth (the early-70s portable one, panel by panel): 3 free-running o
 
 ## Engine `wt` (8 voices)
 
-wavetable synth (modern wavetable spirit): 2 wavetable oscillators with position morphing, unison and warps (sync, bend, mirror, FM, ring), sub, noise, SVF or ladder filter, distortion, 2 envelopes, 2 LFOs, 6-slot modulation matrix, mono/legato/glide (8 voices)
+wavetable synth (modern wavetable spirit): 2 wavetable oscillators with position morphing, unison and warps (sync, bend, mirror, FM, ring), sub, noise, SVF or ladder filter, 2 envelopes, 2 LFOs, 6-slot modulation matrix, mono/legato/glide (8 voices)
 
 | name | range / choices | default | live | role | what it does |
 |---|---|---|---|---|---|
@@ -991,27 +991,27 @@ wavetable synth (modern wavetable spirit): 2 wavetable oscillators with position
 | `lfo2_wave` | sine, tri, saw, square, sh | sine |  | `lfo2.waveform` | LFO 2 shape (sh = random steps) |
 | `lfo2_retrig` | off, on | on |  | `lfo2.retrigger` | LFO 2 restarts on each note (off = free running, voices drift apart) |
 | `mod1_source` | none, env2, amp_env, lfo1, lfo2, velocity, note, mod_wheel, random | none |  | `mod.slot1.source` | modulation slot 1: source |
-| `mod1_destination` | none, pitch, a_position, a_warp, a_level, b_position, b_warp, b_level, cutoff, resonance, sub, noise, detune, pan, amp, dist | none |  | `mod.slot1.destination` | destination; full scale: pitch +/-24 st, cutoff +/-8 oct, detune +/-50 cents, dist +/-24 dB of drive, others +/-1 |
+| `mod1_destination` | none, pitch, a_position, a_warp, a_level, b_position, b_warp, b_level, cutoff, resonance, sub, noise, detune, pan, amp | none |  | `mod.slot1.destination` | destination; full scale: pitch +/-24 st, cutoff +/-8 oct, detune +/-50 cents, others +/-1 |
 | `mod1_amount` | -1 .. 1 | 0 | yes | `mod.slot1.amount` | amount (negative = inverted) |
 | `mod1_via` | none, env2, amp_env, lfo1, lfo2, velocity, note, mod_wheel, random | none |  | `mod.slot1.via` | optional second source scaling the amount (e.g. mod wheel) |
 | `mod2_source` | none, env2, amp_env, lfo1, lfo2, velocity, note, mod_wheel, random | none |  | `mod.slot2.source` | modulation slot 2: source |
-| `mod2_destination` | none, pitch, a_position, a_warp, a_level, b_position, b_warp, b_level, cutoff, resonance, sub, noise, detune, pan, amp, dist | none |  | `mod.slot2.destination` | destination; full scale: pitch +/-24 st, cutoff +/-8 oct, detune +/-50 cents, dist +/-24 dB of drive, others +/-1 |
+| `mod2_destination` | none, pitch, a_position, a_warp, a_level, b_position, b_warp, b_level, cutoff, resonance, sub, noise, detune, pan, amp | none |  | `mod.slot2.destination` | destination; full scale: pitch +/-24 st, cutoff +/-8 oct, detune +/-50 cents, others +/-1 |
 | `mod2_amount` | -1 .. 1 | 0 | yes | `mod.slot2.amount` | amount (negative = inverted) |
 | `mod2_via` | none, env2, amp_env, lfo1, lfo2, velocity, note, mod_wheel, random | none |  | `mod.slot2.via` | optional second source scaling the amount (e.g. mod wheel) |
 | `mod3_source` | none, env2, amp_env, lfo1, lfo2, velocity, note, mod_wheel, random | none |  | `mod.slot3.source` | modulation slot 3: source |
-| `mod3_destination` | none, pitch, a_position, a_warp, a_level, b_position, b_warp, b_level, cutoff, resonance, sub, noise, detune, pan, amp, dist | none |  | `mod.slot3.destination` | destination; full scale: pitch +/-24 st, cutoff +/-8 oct, detune +/-50 cents, dist +/-24 dB of drive, others +/-1 |
+| `mod3_destination` | none, pitch, a_position, a_warp, a_level, b_position, b_warp, b_level, cutoff, resonance, sub, noise, detune, pan, amp | none |  | `mod.slot3.destination` | destination; full scale: pitch +/-24 st, cutoff +/-8 oct, detune +/-50 cents, others +/-1 |
 | `mod3_amount` | -1 .. 1 | 0 | yes | `mod.slot3.amount` | amount (negative = inverted) |
 | `mod3_via` | none, env2, amp_env, lfo1, lfo2, velocity, note, mod_wheel, random | none |  | `mod.slot3.via` | optional second source scaling the amount (e.g. mod wheel) |
 | `mod4_source` | none, env2, amp_env, lfo1, lfo2, velocity, note, mod_wheel, random | none |  | `mod.slot4.source` | modulation slot 4: source |
-| `mod4_destination` | none, pitch, a_position, a_warp, a_level, b_position, b_warp, b_level, cutoff, resonance, sub, noise, detune, pan, amp, dist | none |  | `mod.slot4.destination` | destination; full scale: pitch +/-24 st, cutoff +/-8 oct, detune +/-50 cents, dist +/-24 dB of drive, others +/-1 |
+| `mod4_destination` | none, pitch, a_position, a_warp, a_level, b_position, b_warp, b_level, cutoff, resonance, sub, noise, detune, pan, amp | none |  | `mod.slot4.destination` | destination; full scale: pitch +/-24 st, cutoff +/-8 oct, detune +/-50 cents, others +/-1 |
 | `mod4_amount` | -1 .. 1 | 0 | yes | `mod.slot4.amount` | amount (negative = inverted) |
 | `mod4_via` | none, env2, amp_env, lfo1, lfo2, velocity, note, mod_wheel, random | none |  | `mod.slot4.via` | optional second source scaling the amount (e.g. mod wheel) |
 | `mod5_source` | none, env2, amp_env, lfo1, lfo2, velocity, note, mod_wheel, random | none |  | `mod.slot5.source` | modulation slot 5: source |
-| `mod5_destination` | none, pitch, a_position, a_warp, a_level, b_position, b_warp, b_level, cutoff, resonance, sub, noise, detune, pan, amp, dist | none |  | `mod.slot5.destination` | destination; full scale: pitch +/-24 st, cutoff +/-8 oct, detune +/-50 cents, dist +/-24 dB of drive, others +/-1 |
+| `mod5_destination` | none, pitch, a_position, a_warp, a_level, b_position, b_warp, b_level, cutoff, resonance, sub, noise, detune, pan, amp | none |  | `mod.slot5.destination` | destination; full scale: pitch +/-24 st, cutoff +/-8 oct, detune +/-50 cents, others +/-1 |
 | `mod5_amount` | -1 .. 1 | 0 | yes | `mod.slot5.amount` | amount (negative = inverted) |
 | `mod5_via` | none, env2, amp_env, lfo1, lfo2, velocity, note, mod_wheel, random | none |  | `mod.slot5.via` | optional second source scaling the amount (e.g. mod wheel) |
 | `mod6_source` | none, env2, amp_env, lfo1, lfo2, velocity, note, mod_wheel, random | none |  | `mod.slot6.source` | modulation slot 6: source |
-| `mod6_destination` | none, pitch, a_position, a_warp, a_level, b_position, b_warp, b_level, cutoff, resonance, sub, noise, detune, pan, amp, dist | none |  | `mod.slot6.destination` | destination; full scale: pitch +/-24 st, cutoff +/-8 oct, detune +/-50 cents, dist +/-24 dB of drive, others +/-1 |
+| `mod6_destination` | none, pitch, a_position, a_warp, a_level, b_position, b_warp, b_level, cutoff, resonance, sub, noise, detune, pan, amp | none |  | `mod.slot6.destination` | destination; full scale: pitch +/-24 st, cutoff +/-8 oct, detune +/-50 cents, others +/-1 |
 | `mod6_amount` | -1 .. 1 | 0 | yes | `mod.slot6.amount` | amount (negative = inverted) |
 | `mod6_via` | none, env2, amp_env, lfo1, lfo2, velocity, note, mod_wheel, random | none |  | `mod.slot6.via` | optional second source scaling the amount (e.g. mod wheel) |
 | `voice_mode` | poly, mono, legato | poly |  | `voice.mode` | poly; mono = last note, retriggers; legato = overlapping notes slide without retriggering |
@@ -1021,12 +1021,7 @@ wavetable synth (modern wavetable spirit): 2 wavetable oscillators with position
 | `pan_spread` | 0 .. 1 | 0.4 |  | `voice.pan_spread` | random stereo position per note |
 | `bend_range` | 0 .. 24 st | 2 |  | `voice.bend_range` | pitch-bend range |
 | `oversample` | 1x, 2x, 4x | 2x |  | `filter.oversample` | oversampling of the nonlinear filters (lp24 ladder, scream): 1x lightest, 2x default, 4x cleanest (about twice the filter cost of 2x) |
-| `dist_mode` | off, soft, tube, hard, fold | off |  | `fx.distortion.mode` | distortion per voice: soft (round, tanh), tube (warm, even harmonics), hard (flat tops, aggressive), fold (wavefolder: metallic, folds further as the drive rises; move the drive for growls) |
-| `dist_drive` | 0 .. 36 dB | 12 | yes | `fx.distortion.drive` | gain into the distortion: 6 warm, 18 dirty, 30+ destroyed (level kept even); a matrix destination |
-| `dist_tone` | 500 .. 20000 Hz | 8000 | yes | `fx.distortion.tone` | low-pass after the distortion: lower tames the fizz |
-| `dist_mix` | 0 .. 1 | 1 | yes | `fx.distortion.mix` | distorted signal against the clean one (parallel distortion keeps the body) |
-| `dist_place` | post, pre | post |  | `fx.distortion.place` | post: after the filter (the filter shapes, the distortion bites); pre: before it (the filter tames the distortion, classic for growling basses) |
-| `sub_route` | filter, direct | filter |  | `sub.route` | filter: the sub goes through the filter and the distortion with the oscillators; direct: it joins after them, clean and steady under a growling or vowel-filtered bass |
+| `sub_route` | filter, direct | filter |  | `sub.route` | filter: the sub goes through the filter with the oscillators; direct: it joins after them, clean and steady under a growling or vowel-filtered bass |
 | `a_zone` | off, on | off |  | `osc1.zone` | oscillator A: its MIDI filter, the notes it plays on (off: every note) |
 | `a_key_low` | C-1, C#-1, D-1, D#-1, E-1, F-1, F#-1, G-1, G#-1, A-1, A#-1, B-1, C0, C#0, D0, D#0, E0, F0, F#0, G0, G#0, A0, A#0, B0, C1, C#1, D1, D#1, E1, F1, F#1, G1, G#1, A1, A#1, B1, C2, C#2, D2, D#2, E2, F2, F#2, G2, G#2, A2, A#2, B2, C3, C#3, D3, D#3, E3, F3, F#3, G3, G#3, A3, A#3, B3, C4, C#4, D4, D#4, E4, F4, F#4, G4, G#4, A4, A#4, B4, C5, C#5, D5, D#5, E5, F5, F#5, G5, G#5, A5, A#5, B5, C6, C#6, D6, D#6, E6, F6, F#6, G6, G#6, A6, A#6, B6, C7, C#7, D7, D#7, E7, F7, F#7, G7, G#7, A7, A#7, B7, C8, C#8, D8, D#8, E8, F8, F#8, G8, G#8, A8, A#8, B8, C9, C#9, D9, D#9, E9, F9, F#9, G9 | C-1 |  | `osc1.key_low` | oscillator A: the lowest note it plays on (with its filter on) |
 | `a_key_high` | C-1, C#-1, D-1, D#-1, E-1, F-1, F#-1, G-1, G#-1, A-1, A#-1, B-1, C0, C#0, D0, D#0, E0, F0, F#0, G0, G#0, A0, A#0, B0, C1, C#1, D1, D#1, E1, F1, F#1, G1, G#1, A1, A#1, B1, C2, C#2, D2, D#2, E2, F2, F#2, G2, G#2, A2, A#2, B2, C3, C#3, D3, D#3, E3, F3, F#3, G3, G#3, A3, A#3, B3, C4, C#4, D4, D#4, E4, F4, F#4, G4, G#4, A4, A#4, B4, C5, C#5, D5, D#5, E5, F5, F#5, G5, G#5, A5, A#5, B5, C6, C#6, D6, D#6, E6, F6, F#6, G6, G#6, A6, A#6, B6, C7, C#7, D7, D#7, E7, F7, F#7, G7, G#7, A7, A#7, B7, C8, C#8, D8, D#8, E8, F8, F#8, G8, G#8, A8, A#8, B8, C9, C#9, D9, D#9, E9, F9, F#9, G9 | G9 |  | `osc1.key_high` | oscillator A: the highest note it plays on (with its filter on) |

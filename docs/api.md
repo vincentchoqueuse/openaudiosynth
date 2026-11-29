@@ -597,7 +597,7 @@ a drum sampler: plays the samples of a kit (core/kit.h, given by synth_part_kit)
 - data: `const param_desc_t va_params[VA_P_COUNT]`, `const engine_ops_t va_engine`
 
 ## `dsp/engines/wt.h`
-wavetable synthesizer in the spirit of modern wavetable instruments: two wavetable oscillators (9 generated tables, position morphing, unison up to 8, warps: sync, bend, mirror, FM from B, ring by B; osc B's FM/ring source is the sub), sine sub one octave down, noise, one filter (12 dB state-variable LP/BP/HP/notch, 24 dB ladder with drive, comb, formant or screaming 2-pole), amp envelope, a modulation envelope, two per-voice LFOs and a 6-slot modulation matrix (dsp/mod/modmatrix.h), a distortion per voice before or after the filter (dsp/fx/dist.h: soft, tube, hard, fold; its drive a matrix destination, for growls). Mono, legato and glide. No code from any product.
+wavetable synthesizer in the spirit of modern wavetable instruments: two wavetable oscillators (9 generated tables, position morphing, unison up to 8, warps: sync, bend, mirror, FM from B, ring by B; osc B's FM/ring source is the sub), sine sub one octave down, noise, one filter (12 dB state-variable LP/BP/HP/notch, 24 dB ladder with drive, comb, formant or screaming 2-pole), amp envelope, a modulation envelope, two per-voice LFOs and a 6-slot modulation matrix (dsp/mod/modmatrix.h); its distortion is the effect rack's Drive. Mono, legato and glide. No code from any product.
 - types: `wt_voice_t`, `wt_t`
 - constants: `WT_VOICES` = 8, `WT_SLOTS` = 6
 - data: `const param_desc_t wt_params[WT_P_COUNT]`, `const engine_ops_t wt_engine`

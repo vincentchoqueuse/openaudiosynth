@@ -192,8 +192,42 @@ static void list_module(const engine_ops_t *e, const char *key, char *err, size_
 
 /* One setting: its key (a parameter's role, "filter.cutoff", or for the patch's own lookups its name) and its value
  * (a number in its units, or one of its labels). */
+static int set_one(patch_t *p, const char *key, const json_t *m, char *err, size_t errlen, char *warn, size_t warnlen);
+
+/* an older wt patch's distortion per voice ("fx.distortion.*"): the effect rack's Drive now (its mode, drive, tone and
+ * mix; switched on all wet unless a mix says otherwise, "off" leaves it out; its place before the filter is gone).
+ * 1: taken, 0: not such a key, -1: an error */
+static int legacy_distortion(patch_t *p, const char *key, const json_t *m, char *err, size_t errlen, char *warn,
+                             size_t warnlen)
+{
+    static const char pre[] = "fx.distortion.";
+    if (strncmp(key, pre, sizeof pre - 1))
+        return 0;
+    const char *f = key + sizeof pre - 1;
+    if (!strcmp(f, "place"))
+        return 1;
+    if (!strcmp(f, "mode")) {
+        if (m->type == JSON_STR && !strcmp(m->str, "off"))
+            return 1;
+        catalog_param_t mix;
+        int given = 0;
+        if (catalog_lookup(p->engine, "fx.drive.mix", &mix) == 0)
+            for (int i = 0; i < p->n; i++)
+                given |= p->ids[i] == mix.id;
+        if (!given && catalog_lookup(p->engine, "fx.drive.mix", &mix) == 0 && patch_put(p, mix.id, mix.desc, 1.0f, err, errlen))
+            return -1;
+        return set_one(p, "fx.drive.mode", m, err, errlen, warn, warnlen) ? -1 : 1;
+    }
+    char k2[48];
+    snprintf(k2, sizeof k2, "fx.drive.%s", !strcmp(f, "drive") ? "amount" : f);
+    return set_one(p, k2, m, err, errlen, warn, warnlen) ? -1 : 1;
+}
+
 static int set_one(patch_t *p, const char *key, const json_t *m, char *err, size_t errlen, char *warn, size_t warnlen)
 {
+    const int old = legacy_distortion(p, key, m, err, errlen, warn, warnlen);
+    if (old != 0)
+        return old < 0 ? -1 : 0;
     const int pend = route_pending(p, key, m, err, errlen);
     if (pend != 0)
         return pend < 0 ? -1 : 0;
@@ -219,13 +253,17 @@ static int set_one(patch_t *p, const char *key, const json_t *m, char *err, size
                (!strncmp(d->name, "route", 5) || !strncmp(d->name, "map", 3)) && strstr(d->name, "_destination")) {
         /* route or macro target destination: an engine parameter, by name or role, that moves in real time */
         catalog_param_t dst;
+        char moved[48]; /* an older wt patch's distortion drive: the rack's Drive amount now */
+        const char *name = !strncmp(m->str, "fx.distortion.", 14) ? (snprintf(moved, sizeof moved, "fx.drive.%s",
+                                                                              !strcmp(m->str + 14, "drive") ? "amount" : m->str + 14), moved)
+                                                                  : m->str;
         if (!strcmp(m->str, "none")) {
             v = 0.0f;
-        } else if (catalog_lookup(p->engine, m->str, &dst) == 0 &&
+        } else if (catalog_lookup(p->engine, name, &dst) == 0 &&
                    (dst.id < SYNTH_PARAM_GLOBAL || pm_global_target(dst.id))) {
             if (!dst.desc->realtime) {
                 snprintf(err, errlen, "\"%s\": %s is not a realtime parameter of %s (cannot be modulated)", key,
-                         m->str, p->engine->name);
+                         name, p->engine->name);
                 return -1;
             }
             v = (float)(dst.id + 1);

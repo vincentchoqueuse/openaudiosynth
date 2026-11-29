@@ -18,7 +18,7 @@
   const e = $derived(pad === null ? null : entries[pad] ?? null);
   const get = s.getP, set = s.setP;
   const p = (n) => `pad${pad + 1}_${n}`;
-  const note = $derived(pad === null ? null : (Math.round(get(p('note'))) >= 0 ? Math.round(get(p('note'))) : e?.note));
+  const note = $derived(pad === null ? null : (Math.round(get(p('note'))) > 0 ? Math.round(get(p('note'))) - 1 : e?.note)); // 0: kit
   const secs = (x) => (x.frames / 48000).toFixed(2) + ' s';
 
   let drag = $state(false), wave = $state(), width = $state(0), input;

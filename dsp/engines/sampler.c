@@ -47,7 +47,7 @@ static const char *const note_labels[] = {
     "D#7", "E7", "F7", "F#7", "G7", "G#7", "A7", "A#7", "B7", "C8", "C#8", "D8", "D#8", "E8", "F8", "F#8", "G8",
     "G#8", "A8", "A#8", "B8", "C9", "C#9", "D9", "D#9", "E9", "F9", "F#9", "G9", NULL};
 #define PAD_NOTE(k, n)                                                                                           \
-    PARAM(SAMPLER_P_NOTE(k), "pad" #n "_note", "pad" #n ".note", -1.0f, 127.0f, -1.0f, PARAM_INT, "", 0, note_labels, \
+    PARAM(SAMPLER_P_NOTE(k), "pad" #n "_note", "pad" #n ".note", 0.0f, 128.0f, 0.0f, PARAM_INT, "", 0, note_labels, \
           "the MIDI note this sampler listens to (its filter): kit = its sample's own note in the kit; a note played "  \
           "plays the first sampler that listens to it")
 
@@ -189,7 +189,7 @@ static void map_notes(sampler_t *e)
     for (int k = 0; k < 128; k++)
         e->note_map[k] = -1;
     for (int k = 0; k < e->count; k++) {
-        const int want = k < SAMPLER_PADS ? (int)e->p[SAMPLER_P_NOTE(k)] : -1;
+        const int want = k < SAMPLER_PADS ? (int)e->p[SAMPLER_P_NOTE(k)] - 1 : -1; /* 0: kit, 1..128: notes 0..127 */
         const int note = want >= 0 ? want : e->kit_note[k];
         if (note >= 0 && note < 128 && e->note_map[note] < 0)
             e->note_map[note] = (int8_t)k;

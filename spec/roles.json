@@ -337,6 +337,7 @@
     "pad<n>.end": "per-pad end point in the sample",
     "pad<n>.level": "per-pad level",
     "pad<n>.loop": "per-pad loop between start and end",
+    "pad<n>.note": "the MIDI note a sampler listens to (its filter): kit = its sample's own note",
     "pad<n>.pan": "per-pad stereo position",
     "pad<n>.reverse": "per-pad reverse playback",
     "pad<n>.start": "per-pad start point in the sample",

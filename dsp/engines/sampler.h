@@ -31,8 +31,8 @@ enum {
     SAMPLER_PAD_N
 };
 #define SAMPLER_P(pad, k) (SAMPLER_P_PAD0 + (pad) * SAMPLER_PAD_N + (k))
-/* the note each sampler listens to (appended after the pads' settings: their ids stay): -1 its sample's note in the
- * kit, or a MIDI note 0..127 */
+/* the note each sampler listens to (appended after the pads' settings: their ids stay): 0 its sample's note in the
+ * kit, 1..128 the MIDI notes 0..127 */
 #define SAMPLER_P_NOTE(pad) (SAMPLER_P(SAMPLER_PADS, 0) + (pad))
 #define SAMPLER_P_COUNT SAMPLER_P_NOTE(SAMPLER_PADS)
 

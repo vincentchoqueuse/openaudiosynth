@@ -1,5 +1,5 @@
-<!-- SettingsDialog.svelte — the part's settings, apart from the sound's design: MIDI channel, key range,
-     transposition, level and pan in the mix, MPE, and the global clock (the tempo itself is in the top bar) and tuning
+<!-- SettingsDialog.svelte — the part's settings, apart from the sound's design: level, pan, mute and effect send in
+     the mix (its channel, keys, transposition and MPE are in the Synth view's Event tab), and the global clock (the tempo itself is in the top bar) and tuning
      (temperament, concert pitch; the twelve custom offsets only with the custom temperament). Opened from the gear in
      the sidebar; Escape or a click outside closes it. -->
 <script>
@@ -9,7 +9,8 @@
   import { unclaimed, human } from './naming.js';
 
   const groups = $derived.by(() => {
-    const part = s.shared.filter((d) => d.id >= PART_PARAM && d.id < MOD_PARAM);
+    // the part's mix (level, pan, mute, send): its input and note effects are in the Event tab
+    const part = unclaimed(s.catalog?.event ?? [], s.shared.filter((d) => d.id >= PART_PARAM && d.id < MOD_PARAM));
     const globals = s.catalog?.fx ? unclaimed(s.catalog.fx, s.shared.filter((d) => d.id < PART_PARAM)) : [];
     const custom = s.byName.tuning?.labels?.[Math.round(s.getP('tuning'))] === 'custom';
     const tuning = globals.filter((d) => /^(tuning|a4_hz|tune_\d+)/.test(d.name) && (custom || !/^tune_\d+$/.test(d.name)));

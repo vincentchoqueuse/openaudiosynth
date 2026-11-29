@@ -61,7 +61,8 @@ node web/test_wasm.mjs                      # smoke test: every patch loads and 
   CPU load (time spent rendering over the audio's time, measured in the worklet) and the output level as meters,
   the volume and Sequencer ▶, each set apart by a rule (play / stop). **Sequence**: Live, wave or spectrum, then the sequencer
   (tempo, loop, position, piano roll). **Synth**: laid out like a database admin. Its title is a path (instrument / sound / module open). Its tabs:
-  Instrument (the instrument's modules, every one listed on or off, as the records of one table: `SynthTable` on
+  Event (the note's way to the engine: the part's input (channel, keys, transposition, MPE), the note effects
+  chord, scale, arpeggiator and random, then the voice), Instrument (the instrument's modules, every one listed on or off, as the records of one table: `SynthTable` on
   `DataTable`), Effects (the chain in its order: `EffectChain`), Modulation (envelopes, LFOs and the controllers in
   one table), Macros, Graph, Code and Info (the sound as fields). The table's columns are fields: Name, Type (source: makes the sound;
   transform: filters, amp and every effect up to the output; modulation; macro), On, Summary (the main settings), Moves (what a source or a macro moves); a click on a head sorts, the count is

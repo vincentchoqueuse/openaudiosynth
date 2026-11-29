@@ -3,10 +3,10 @@
 // of its main settings and its on / off switch. Shared by the tables of the Synth view and the side panel.
 import { byStage, grouped } from './naming.js';
 import { format } from './synth.js';
-import { PART_PARAM } from './synth.js';
+import { PART_PARAM, MOD_PARAM } from './synth.js';
 import { ENGINE_UI } from './engineui.js';
 
-export const ROLE = { source: 'Source', filter: 'Filter', amp: 'Amp', mod: 'Modulator', voice: 'Voice', fx: 'Effect' };
+export const ROLE = { source: 'Source', filter: 'Filter', amp: 'Amp', mod: 'Modulator', voice: 'Voice', fx: 'Effect', event: 'Note' };
 const RANK = { source: 0, filter: 1, amp: 2, mod: 3, voice: 4 };
 
 // the instrument's stages: [{key, title, ps: [{d, label}], st}] (st null for an engine without stage descriptors)
@@ -22,8 +22,14 @@ export function fxStages(s) {
   const shared = s.shared.filter((d) => d.id < PART_PARAM);
   return byStage(s.fxStages, shared, false).map(([title, ps, st]) => ({ key: st.id, title, ps, st }));
 }
-// a stage of either, by key
-export const stageByKey = (s, key) => [...engineStages(s), ...fxStages(s)].find((x) => x.key === key);
+// the way of a note before the engine (dsp/global_params.c synth_event_stages): the part's input, then the note effects
+export function eventStages(s) {
+  const part = s.shared.filter((d) => d.id >= PART_PARAM && d.id < MOD_PARAM);
+  return byStage(s.catalog?.event ?? [], part, false)
+    .map(([title, ps, st]) => ({ key: st.id, title, ps: ps.map((p) => ({ ...p, label: p.label.replace(/^Part (\w)/, (_, c) => c.toUpperCase()) })), st }));
+}
+// a stage of any, by key
+export const stageByKey = (s, key) => [...engineStages(s), ...fxStages(s), ...eventStages(s)].find((x) => x.key === key);
 
 // how an engine presents a parameter (engineui.js): 'main', 'more' or 'hide', and its label
 export const placeOf = (s, d) => ENGINE_UI[s.engine?.name]?.place?.(d, s) ?? 'main';
@@ -36,7 +42,8 @@ export function summary(s, row, n = 3, engine = true) {
 }
 // the same settings, as [{d, label}]: what a table's summary shows and lets be dragged (Scrub.svelte)
 export function summaryParams(s, row, n = 3, engine = true) {
-  const onoff = (d) => d.name === row.st?.enable && (d.labels || d.curve === 'int');
+  // its switch is left out when it is only off / on; a switch with more choices (a mode) says which
+  const onoff = (d) => d.name === row.st?.enable && (d.labels ? d.labels.length <= 2 : d.curve === 'int');
   const ps = (row.ps ?? []).filter(({ d }) => !onoff(d) && (!engine || placeOf(s, d) === 'main'));
   return ps.slice(0, n).map(({ d, label }) => ({ d, label: engine ? labelOf(s, d, label) : label }));
 }

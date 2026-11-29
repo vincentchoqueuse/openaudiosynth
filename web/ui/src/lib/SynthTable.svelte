@@ -11,7 +11,7 @@
   import Switch from './Switch.svelte';
   import Icon from './Icon.svelte';
   import { session as s } from './session.svelte.js';
-  import { engineStages, fxStages, summary, summaryParams, stageOn, ROLE } from './stages.js';
+  import { engineStages, fxStages, eventStages, summary, summaryParams, stageOn, ROLE } from './stages.js';
   import Scrub from './Scrub.svelte';
   import { rack } from './rack.svelte.js';
   import { modRows } from './mods.js';
@@ -22,16 +22,16 @@
   import Menu from './Menu.svelte';
   import Param from './Param.svelte';
   import { precise } from './slider.js';
-  // audio: what makes and shapes the sound (sources, transforms); mod: what moves it (envelopes, LFOs, controllers);
+  // event: the note's way to the engine (the part's input, the note effects, the voice); audio: what makes and shapes the sound (sources, transforms); mod: what moves it (envelopes, LFOs, controllers);
   // macro: the eight macros, and Wander, which moves them
   let { scope = 'audio' } = $props();
-  const SCOPE = { audio: ['source', 'transform'], mod: ['modulation'], macro: ['macro'] };
+  const SCOPE = { event: ['event'], audio: ['source', 'transform'], mod: ['modulation'], macro: ['macro'] };
   import { isOn, locked, toggle } from './onoff.js';
 
   /* every module is one of four: a source makes the sound (oscillators, noise, the kit, the voice that plays them), a
    * transform works on it (filters, amp, every effect up to the output), a modulation moves settings over time, a macro
    * moves several at once from one control */
-  const TYPE_ICON = { source: 'source', transform: 'transform', modulation: 'modsrc', macro: 'macro' }; // icons.js
+  const TYPE_ICON = { source: 'source', transform: 'transform', modulation: 'modsrc', macro: 'macro', event: 'sequence' }; // icons.js
   // a modulator's pictogram says its kind, as in the Graph (graphmods.js): envelope, LFO, controller, random walk
   const iconOf = (r) => {
     if (r.tag !== 'modulation') return TYPE_ICON[r.tag];
@@ -40,7 +40,7 @@
     const env = r.type === 'envelope' || (r.kind === 'stage' && /env/i.test(r.title));
     return MOD_ICON[env ? 'env' : 'lfo'];
   };
-  const CLASS = { source: 'source', voice: 'source', filter: 'transform', amp: 'transform', mod: 'modulation' };
+  const CLASS = { source: 'source', voice: 'event', filter: 'transform', amp: 'transform', mod: 'modulation' };
 
   const fx = $derived(fxStages(s));
   const inRack = (id) => s.rack.includes(id);
@@ -67,9 +67,10 @@
     if (s.engine?.name === 'sampler') out.push({ key: 'kit', kind: 'kit', title: 'Kit', tag: 'source', type: 'samples', words: 'kit pads samples',
                                                  sum: `${s.kit?.entries?.length ?? 0} samples${s.kitName ? ` · ${s.kitName}` : ''}`, moves: '' });
     // a stage: its class (tag), and what it is more precisely (type: filter, amp, effect...), for the search
-    const stage = (r, tag, type, engine) => out.push({ ...r, kind: 'stage', tag, type, engine, fx: !engine, sum: stageOn(s, r.st) ? summary(s, r, 3, engine) : '',
+    const stage = (r, tag, type, engine, fx = !engine) => out.push({ ...r, kind: 'stage', tag, type, engine, fx, sum: stageOn(s, r.st) ? summary(s, r, 3, engine) : '',
                                                        sumPs: summaryParams(s, r, 3, engine), moves: '' });
     // the instrument's matrix is no row: each of its slots is with its source and on what it moves (matrix.js)
+    for (const r of eventStages(s)) stage(r, 'event', r.key === 'input' ? 'input' : 'note effect', false, false); // the note's way in
     for (const r of engineStages(s)) if (!(r.key === 'matrix' && M.hasMatrix(s))) stage(r, CLASS[r.st?.kind] ?? 'source', (ROLE[r.st?.kind] ?? 'stage').toLowerCase(), true);
     const slotsOf = (src) => (src ? M.from(s, src).map((x) => M.dstName(x.dst)) : []);
     for (const r of out) if (r.tag === 'modulation') { r.cat = s.engine?.name ?? 'Instrument'; 
@@ -99,7 +100,7 @@
   // the search: every word of the query in the row's name, tag, type, its settings' names, its summary or what it moves
   const text = (r) => [r.title, r.tag, r.type, r.sum, r.moves, r.words ?? '', ...(r.ps ?? []).map(({ d, label }) => `${label} ${human(d.name)}`)].join(' ').toLowerCase();
   let sort = $state(null); // {id, dir}: a head clicked; null: the order of the signal
-  const ORDER = { source: 0, transform: 1, modulation: 2, macro: 3 };
+  const ORDER = { event: -1, source: 0, transform: 1, modulation: 2, macro: 3 };
   const SORT = { cat: (r) => r.cat ?? '', name: (r) => r.title.toLowerCase(), type: (r) => ORDER[r.tag], on: (r) => (isOn(s, r) ? 0 : 1) };
   const shown = $derived.by(() => {
     const words = s.synthQuery.toLowerCase().split(/\s+/).filter(Boolean);
@@ -135,7 +136,7 @@
                    { id: 'on', label: 'On', w: '58px', sort: true },
                    ...(scope === 'mod' ? [{ id: 'now', label: 'Now', w: '72px', title: 'What it gives now, while the sound plays' }] : []),
                    { id: 'sum', label: scope === 'macro' ? 'Value' : 'Summary', cls: 'sum' },
-                   ...(scope !== 'audio' ? [{ id: 'moves', label: 'Moves', w: '22%', cls: 'sum' }] : [])]);
+                   ...(scope === 'mod' || scope === 'macro' ? [{ id: 'moves', label: 'Moves', w: '22%', cls: 'sum' }] : [])]);
 </script>
 
 <div class="finder">

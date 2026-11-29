@@ -1,4 +1,5 @@
-<!-- SynthTab.svelte — the Synth view, a record with its tabs: Instrument (its modules in one table with a search, every
+<!-- SynthTab.svelte — the Synth view, a record with its tabs: Event (the note's way to the engine: the part's input,
+     the note effects (chord, scale, arpeggiator, random) and the voice), Instrument (its modules in one table with a search, every
      module listed on or off: SynthTable, a row opening in the side panel), Effects (the chain, in the order the sound
      goes through it: EffectChain), Modulation (what moves it: envelopes, LFOs, controllers), Macros (the eight, and
      Wander), Graph (its signal path on one line, from the notes to the speakers, only what is on: GraphView), Code (the
@@ -23,7 +24,7 @@
   import { isOn } from './onoff.js';
   import { session as s } from './session.svelte.js';
   import { modRows } from './mods.js';
-  import { engineStages, fxStages, ROLE } from './stages.js';
+  import { engineStages, fxStages, eventStages, ROLE } from './stages.js';
   import { human } from './naming.js';
   import * as R from './routes.js';
 
@@ -36,7 +37,8 @@
     const p = s.panel;
     if (!p) return null;
     if (p.kind === 'stage') {
-      const eng = engineStages(s), fx = fxStages(s), all = [...eng, ...fx], inEng = eng.some((x) => x.key === p.id);
+      const eng = engineStages(s), fx = fxStages(s), ev = eventStages(s), all = [...ev, ...eng, ...fx], inEng = eng.some((x) => x.key === p.id);
+      const inEv = ev.some((x) => x.key === p.id);
       const row = all.find((x) => x.key === p.id);
       if (!row) return null;
       const name = (id) => all.find((x) => x.key === id)?.title ?? (id === 'engine' ? 'the instrument' : id);
@@ -44,9 +46,9 @@
       const to = all.filter((x) => x.st?.inputs?.split(' ').includes(row.key)).map((x) => x.title).join(', ');
       const by = R.keys('part').map((k) => R.get(s, k)).filter((x) => x.src && row.ps.some(({ d }) => x.dst === d.id + 1))
         .map((x) => `${R.srcName(x.srcLabel)} → ${R.dstName(s, x)}`);
-      return { title: row.title, sub: inEng ? `${row.st?.kind === 'mod' ? (/env/i.test(row.title) ? 'envelope' : 'LFO') : (ROLE[row.st?.kind] ?? 'stage').toLowerCase()} · ${s.engine.name}` : 'effect · chain', row, engine: inEng,
-               params: row.ps, fields: [['Type', inEng ? ({ source: 'source', voice: 'source', filter: 'transform', amp: 'transform', mod: 'modulation' })[row.st?.kind] ?? 'source' : 'transform'],
-                                        ['Role', ROLE[row.st?.kind] ?? (inEng ? 'stage' : 'effect')],
+      return { title: row.title, sub: inEng ? `${row.st?.kind === 'mod' ? (/env/i.test(row.title) ? 'envelope' : 'LFO') : (ROLE[row.st?.kind] ?? 'stage').toLowerCase()} · ${s.engine.name}` : inEv ? `${row.key === 'input' ? 'input' : 'note effect'} · event` : 'effect · chain', row, engine: inEng,
+               params: row.ps, fields: [['Type', inEv ? 'event' : inEng ? ({ source: 'source', voice: 'event', filter: 'transform', amp: 'transform', mod: 'modulation' })[row.st?.kind] ?? 'source' : 'transform'],
+                                        ['Role', ROLE[row.st?.kind] ?? (inEng ? 'stage' : inEv ? 'note' : 'effect')],
                                         ['State', isOn(s, { kind: 'stage', st: row.st }) ? 'on' : 'off'], ...(from ? [['From', from]] : []), ...(to ? [['To', to]] : []),
                                         ['Modulated by', by.join(', ') || 'nothing'], ['Settings', String(row.ps.length)]] };
     }
@@ -83,14 +85,15 @@
   const count = $derived.by(() => {
     const eng = engineStages(s), on = (r) => isOn(s, { ...r, kind: 'stage' });
     return {
-      audio: eng.filter((r) => r.st?.kind !== 'mod' && on(r)).length,
+      event: eventStages(s).filter((r) => r.st?.enable && on(r)).length,
+      audio: eng.filter((r) => r.st?.kind !== 'mod' && r.st?.kind !== 'voice' && on(r)).length,
       fx: fxStages(s).filter((r) => s.rack.includes(r.key) && on(r)).length,
       mod: eng.filter((r) => r.st?.kind === 'mod' && on(r)).length
         + modRows().filter((m) => m.key !== 'wander' && isOn(s, { ...m, kind: 'mod' })).length,
       macro: s.macroNames.filter((_, k) => isOn(s, { kind: 'macro', k })).length,
     };
   });
-  const TABS = $derived([{ id: 'audio', label: 'Instrument', icon: 'engine', count: count.audio }, { id: 'fx', label: 'Effects', icon: 'effects', count: count.fx },
+  const TABS = $derived([{ id: 'event', label: 'Event', icon: 'sequence', count: count.event }, { id: 'audio', label: 'Instrument', icon: 'engine', count: count.audio }, { id: 'fx', label: 'Effects', icon: 'effects', count: count.fx },
                          { id: 'mod', label: 'Modulation', icon: 'modulation', count: count.mod }, { id: 'macro', label: 'Macros', icon: 'macros', count: count.macro },
                          { id: 'graph', label: 'Graph', icon: 'link' }, { id: 'code', label: 'Code', icon: 'code' }, { id: 'general', label: 'Info', icon: 'summary' }]);
 </script>
@@ -100,7 +103,7 @@
 {:else if s.synthTab === 'graph'}<div class="graph"><GraphView onpick={pick} /></div>
 {:else if s.synthTab === 'code'}<CodeView doc="sound" />
 {:else if s.synthTab === 'fx'}<p class="note muted">In the order the sound goes through them</p><EffectChain />
-{:else if s.synthTab === 'mod' || s.synthTab === 'macro'}<SynthTable scope={s.synthTab} />
+{:else if s.synthTab === 'mod' || s.synthTab === 'macro' || s.synthTab === 'event'}<SynthTable scope={s.synthTab} />
 {:else}<SynthTable scope="audio" />{/if}
 
 {#if P}

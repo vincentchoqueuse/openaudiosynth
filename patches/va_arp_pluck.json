@@ -1,0 +1,67 @@
+{
+  "version": 2,
+  "engine": "va",
+  "name": "va_arp_pluck",
+  "description": "Arpeggiated pluck: chords held under the arpeggiator (up over two octaves, sixteenths, short gate) through the A minor scale, a little random velocity; a saw and a pulse through a resonant low-pass snapped shut, a dotted-eighth echo. Its demo holds four chords, one a bar.",
+  "osc1": {
+    "waveform": "saw"
+  },
+  "osc2": {
+    "waveform": "pulse",
+    "detune": 6,
+    "pulse_width": 0.35,
+    "level": 0.6
+  },
+  "filter": {
+    "cutoff": 1400,
+    "resonance": 1.4,
+    "envelope_amount": 2.0,
+    "keytrack": 0.5
+  },
+  "amp": {
+    "attack": 0.002,
+    "decay": 0.22,
+    "sustain": 0.0,
+    "release": 0.15
+  },
+  "filter_env": {
+    "attack": 0.001,
+    "decay": 0.14,
+    "sustain": 0.0
+  },
+  "output": {
+    "volume": 11.5
+  },
+  "voice": {
+    "drift": 2,
+    "pan_spread": 0.4
+  },
+  "event": {
+    "scale": {
+      "type": "minor",
+      "root": "A"
+    },
+    "arp": {
+      "mode": "up",
+      "rate": "1/16",
+      "octaves": 2,
+      "gate": 0.45
+    },
+    "random": {
+      "mode": "on",
+      "velocity": 0.35
+    }
+  },
+  "fx": {
+    "delay": {
+      "mix": 0.2,
+      "feedback": 0.35,
+      "tone": 3000,
+      "sync": "1/8d"
+    },
+    "reverb": {
+      "mix": 0.18,
+      "decay": 0.65
+    }
+  }
+}

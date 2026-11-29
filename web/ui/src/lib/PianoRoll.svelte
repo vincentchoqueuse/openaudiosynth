@@ -18,6 +18,7 @@
      time about the pointer, Alt + wheel the rows' height; a sideways scroll (or Shift + wheel) moves in time; the
      toolbar's Time and Notes − / +, and Fit (or a double-click on the ruler) for the whole clip. -->
 <script>
+  import { writeText, readText, notesOf } from './clipboard.js';
   import { untrack } from 'svelte';
   import Seg from './Seg.svelte';
   const TOOLS = [{ id: 'draw', label: 'Draw', title: 'Draw notes' }, { id: 'select', label: 'Select', title: 'Select with a rectangle (or Cmd-drag in Draw)' }];
@@ -275,12 +276,23 @@
   function velUp() { if (velDrag) history.release(); velDrag = null; }
 
   // ---- editing commands (the toolbar's buttons and the keys) ----
+  // the selection, from its first note, here and in the system clipboard as JSON ({"notes": [...]}, a clip's notes)
   function copy() {
     if (!selected.length) return false;
     const first = Math.min(...selected.map((n) => n.start));
-    q.clipboard = { notes: selected.map(({ id, ...n }) => ({ ...n, start: n.start - first })),
-      span: Math.ceil((Math.max(...selected.map((n) => n.start + n.length)) - first) / q.grid - 1e-9) * q.grid };
+    q.clipboard = clipOfNotes(selected.map(({ id, ...n }) => ({ ...n, start: n.start - first })));
+    writeText(JSON.stringify({ notes: q.clipboard.notes }));
     return true;
+  }
+  const clipOfNotes = (notes) => {
+    const first = Math.min(...notes.map((n) => n.start)), rel = notes.map((n) => ({ ...n, start: n.start - first }));
+    return { notes: rel, span: Math.ceil(Math.max(...rel.map((n) => n.start + n.length)) / q.grid - 1e-9) * q.grid };
+  };
+  // the system clipboard's notes (JSON: a clip, or a list of notes) when it has some, else what was copied here
+  async function pasteFrom(at) {
+    const notes = notesOf((await readText()) ?? '');
+    if (notes) q.clipboard = clipOfNotes(notes);
+    pasteAt(at);
   }
   function pasteAt(at) {
     const c = q.clipboard;
@@ -296,7 +308,7 @@
   const cmd = {
     cut: () => { if (copy()) { q.deleteMany(sel); sel = new Set(); } },
     copy,
-    paste: () => pasteAt(q.cursor >= 0 ? q.cursor : sel.size ? selEnd() : 0),
+    paste: () => pasteFrom(q.cursor >= 0 ? q.cursor : sel.size ? selEnd() : 0),
     duplicate: () => { if (copy()) pasteAt(selEnd()); },
     remove: () => { q.deleteMany(sel); sel = new Set(); },
     legato: () => q.apply(op.legato, target(), clipOf()),
@@ -317,7 +329,7 @@
     '-',
     { label: 'Cut', kbd: '⌘X', run: () => run('cut'), disabled: !any },
     { label: 'Copy', kbd: '⌘C', run: () => run('copy'), disabled: !any },
-    { label: 'Paste', kbd: '⌘V', run: () => run('paste'), disabled: !q.clipboard?.notes.length },
+    { label: 'Paste', kbd: '⌘V', run: () => run('paste') },
     { label: 'Duplicate', kbd: '⌘D', run: () => run('duplicate'), disabled: !any },
     { label: 'Delete', kbd: '⌫', run: () => run('remove'), disabled: !any },
     '-',
@@ -433,8 +445,8 @@
   <span class="vsep" aria-hidden="true"></span>
   <button class="ghost" onclick={() => run('cut')} disabled={!sel.size} title="Cut the selection (Cmd+X)">Cut</button>
   <button class="ghost" onclick={() => run('copy')} disabled={!sel.size} title="Copy the selection (Cmd+C)">Copy</button>
-  <button class="ghost" onclick={() => run('paste')} disabled={!q.clipboard?.notes.length}
-          title="Paste at the insertion point (click the ruler to set it), else after the selection (Cmd+V)">Paste</button>
+  <button class="ghost" onclick={() => run('paste')}
+          title="Paste notes at the insertion point (click the ruler to set it), else after the selection (Cmd+V): the clipboard's JSON (a clip, or notes), or what was copied here">Paste</button>
   <button class="ghost" onclick={() => run('duplicate')} disabled={!sel.size} title="Duplicate after the selection (Cmd+D)">Duplicate</button>
   <span class="vsep" aria-hidden="true"></span>
   <span class="zoom" role="group" aria-label="Zoom">

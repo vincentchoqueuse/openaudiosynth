@@ -167,8 +167,8 @@ class SynthProcessor extends AudioWorkletProcessor {
       const pos = this.w.w_player_pos();
       if (pos >= 0 || this.lastPos >= 0) this.port.postMessage({ type: 'pos', frames: pos, sampleRate });
       this.lastPos = pos;
-      if (this.w.w_mseg) { // where the envelopes are, for the envelope editor's playhead
-        const e = [this.w.w_mseg(0), this.w.w_mseg(1), this.w.w_mseg(2)];
+      if (this.w.w_mseg && (this.probe || this.msegOn)) { // where the envelopes are, for the envelope editor's playhead (while a route uses them)
+        const e = this.probe ? [this.w.w_mseg(0), this.w.w_mseg(1), this.w.w_mseg(2)] : [-1, -1, -1]; // stopped: idle, said once
         const on = e[0] >= 0 || e[1] >= 0 || e[2] >= 0;
         if (on || this.msegOn) this.port.postMessage({ type: 'mseg', pos: e });
         this.msegOn = on;

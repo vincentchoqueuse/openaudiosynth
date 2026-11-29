@@ -124,7 +124,8 @@
     }
     return out;
   });
-  // the live bars of the Modulation tab: a row's source by its index in the route sources (session.srcNow)
+  // the live bars of the Modulation tab: a row's source by its index in the route sources (session.srcNow); drawn
+  // only for a modulator that is on (an idle one does not move anything worth watching, and costs nothing)
   const srcLabels = $derived(s.byName.route1_source?.labels ?? []);
   const srcIndex = (r) => srcLabels.indexOf(r.kind === 'macro' ? `macro${r.k + 1}` : r.src ?? '');
   // the rows the panel's arrows step through: those of the table as it is shown
@@ -171,7 +172,7 @@
     {:else if c.id === 'cat'}<span class="muted">{r.cat}</span>
     {:else if c.id === 'now'}
       {@const i = srcIndex(r)}
-      {#if i > 0}{@const v = s.srcNow[i] ?? 0}{@const bi = /^mlfo/.test(srcLabels[i])}
+      {#if i > 0 && isOn(s, r)}{@const v = s.srcNow[i] ?? 0}{@const bi = /^mlfo/.test(srcLabels[i])}
         <span class="now" class:bi title="now {bi ? v.toFixed(2) : Math.round(v * 100) + ' %'}" aria-hidden="true">
           <span class="fill" style={bi ? `left:${50 + Math.min(0, v) * 50}%; width:${Math.abs(v) * 50}%` : `left:0; width:${Math.max(0, Math.min(1, v)) * 100}%`}></span></span>{/if}
     {:else if c.id === 'sum' && r.kind === 'macro'}

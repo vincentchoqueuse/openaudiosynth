@@ -69,8 +69,9 @@ class Session {
   cpu = $state(0); // share of the audio time spent rendering, 0..1 (the worklet measures it)
   ctxMenu = $state(null); // the right-click menu open: {x, y, title, items} (ContextMenu.svelte)
   srcNow = $state.raw([]); // what each route source gives now, by its index in the route sources' labels (synth_probe_source)
-  // a route of the whole sound moves something: only then does the synth read its sources for the page (App.svelte)
-  modulated = $derived(!!this.engine && routeKeys('part').some((k) => routeActive(routeGet(this, k))));
+  // a route moves something (the whole sound's or a note's): only then does the synth read its sources and where its
+  // envelopes are for the page (App.svelte); nothing modulated, nothing read, nothing redrawn
+  modulated = $derived(!!this.engine && [...routeKeys('part'), ...routeKeys('voice')].some((k) => routeActive(routeGet(this, k))));
   // each setting a route or a macro moves: its lanes (one per modulator, its range) and where it is now (routes.js)
   modLanes = $derived(this.engine ? modLanesOf(this) : {});
   msegPos = $state([-1, -1, -1]); // where the part's envelopes and the newest note's are, 0..1 (-1: idle)

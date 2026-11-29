@@ -1,6 +1,6 @@
 // graphmods.js — the sound as the Graph draws it: four parts along the signal (Event: the notes and the voice that
 // plays them; Engine: what makes the sound; Transform: filters, amp, output filter, crush and the effects of the
-// chain; Output: master, saturation, limiter), and for each block what moves it, as small pictograms: the
+// chain; Output: master, limiter), and for each block what moves it, as small pictograms: the
 // engine's own modulators (its envelopes and LFOs), the routes of the whole sound (Global env / LFO, controllers)
 // and the macros. Each pictogram knows what to open.
 import * as R from './routes.js';
@@ -11,9 +11,9 @@ export const PARTS = [
   { id: 'event', label: 'Event', icon: 'sequence', about: 'the notes and the voice that plays them' },
   { id: 'engine', label: 'Engine', icon: 'source', about: 'what makes the sound' },
   { id: 'transform', label: 'Transform', icon: 'transform', about: 'filters, amp and effects' },
-  { id: 'output', label: 'Output', icon: 'volume', about: 'master, saturation, limiter' },
+  { id: 'output', label: 'Output', icon: 'volume', about: 'master, limiter' },
 ];
-const OUTPUT = new Set(['master', 'saturation', 'limiter']);
+const OUTPUT = new Set(['master', 'limiter']);
 
 // the part a stage belongs to (engine stages by their kind, effect stages by their place)
 export function partOf(st) {

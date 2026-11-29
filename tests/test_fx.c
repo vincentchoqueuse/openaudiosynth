@@ -368,7 +368,7 @@ static void rack_render(const int *slots, float *L, float *R, int n)
     synth_set_param(s, SYNTH_PARAM_TAPE, 1.0f);
     if (slots)
         for (int k = 0; k < 6; k++)
-            synth_set_param(s, SYNTH_PARAM_FX_SLOT_1 + k, ((float)slots[k] + 0.25f) / 13.0f); /* 13 effects and none: 0 .. 13 */
+            synth_set_param(s, SYNTH_PARAM_FX_SLOT_1 + k, ((float)slots[k] + 0.25f) / 12.0f); /* 12 effects and none: 0 .. 12 */
     const uint8_t on[3] = {0x90, 57, 100}, off[3] = {0x80, 57, 0};
     synth_midi(s, on, 3, 0);
     for (int i = 0; i < n; i += 64) {
@@ -425,7 +425,7 @@ static void test_rack(void)
             synth_set_param(s, SYNTH_PARAM_SATURATION, 0.34f);      /* soft */
             synth_set_param(s, SYNTH_PARAM_SATURATION_DRIVE, 1.0f); /* 24 dB */
             if (run)
-                synth_set_param(s, SYNTH_PARAM_FX_SLOT_1, (10.0f + 0.25f) / 13.0f); /* saturation first */
+                synth_set_param(s, SYNTH_PARAM_FX_SLOT_1, (7.0f + 0.25f) / 12.0f); /* the distortion (the saturation now) first */
             const uint8_t on[3] = {0x90, 45, 110}, off[3] = {0x80, 45, 0};
             synth_midi(s, on, 3, 0);
             float *X = run ? B : A;

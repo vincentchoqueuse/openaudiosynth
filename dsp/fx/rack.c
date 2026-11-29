@@ -13,13 +13,13 @@ static const char *const chorus_labels[] = {"off", "I", "II", "I+II", "ensemble"
 static const char *const phaser_stage_labels[] = {"2", "4", "6", "8", "10", "12", NULL};
 /* the effects of the rack, by the id of their stage (synth_fx_stages) */
 static const char *const rack_labels[] = {"phaser", "flanger", "chorus", "delay", "reverb", "tape", "gain", "drive",
-                                          "outfilter", "crush", "saturation", "limiter", "eq", "none", NULL};
+                                          "outfilter", "crush", "limiter", "eq", "none", NULL};
 static const char *const drive_labels[] = {"soft", "tube", "hard", "fold", NULL};
 static const char *const shimmer_labels[] = {"octave_up", "fifth_up", "twelfth_up", "octave_down", NULL};
 static const float shimmer_semitones[4] = {12.0f, 7.0f, 19.0f, -12.0f};
-/* a place's default names the effect of its number; the places 9 .. 13 name none (so the output filter and the
- * crush stay in front, the equalizer, the saturation and the limiter at the end) */
-#define SLOT(K, N) PARAM((K) < 6 ? RACK_P_SLOT_1 + (K) : (K) == 6 ? RACK_P_SLOT_7 : (K) == 7 ? RACK_P_SLOT_8 : (K) < 12 ? RACK_P_SLOT_9 + (K) - 8 : RACK_P_SLOT_13, "fx_slot" #N, "fx.rack.slot" #N, 0.0f, (float)RACK_UNITS, (K) < 8 ? (float)(K) : (float)RACK_UNITS, PARAM_INT, "", 0, \
+/* a place's default names the effect of its number; the places 9 .. 12 name none (so the output filter and the
+ * crush stay in front, the equalizer and the limiter at the end) */
+#define SLOT(K, N) PARAM((K) < 6 ? RACK_P_SLOT_1 + (K) : (K) == 6 ? RACK_P_SLOT_7 : (K) == 7 ? RACK_P_SLOT_8 : RACK_P_SLOT_9 + (K) - 8, "fx_slot" #N, "fx.rack.slot" #N, 0.0f, (float)RACK_UNITS, (K) < 8 ? (float)(K) : (float)RACK_UNITS, PARAM_INT, "", 0, \
                            rack_labels, "the effect at this place of the rack (the signal goes through the places in order); an effect named twice keeps its first place, one not named goes just before the effect that usually follows it")
 
 static const char *const reverb_type_labels[] = {"plate", "room", "hall", "spring", NULL};
@@ -145,7 +145,9 @@ const param_desc_t rack_params[RACK_P_COUNT] = {
           "corner of the high shelf: above it everything is raised or lowered (8-12 kHz the air)"),
     PARAM(RACK_P_EQ_HIGH_GAIN, "eq_high_gain", "fx.eq.high_gain", -18.0f, 18.0f, 0.0f, PARAM_LIN, "dB", 1, NULL,
           "the high shelf: + air and sparkle, - darker, softer, further away"),
-    SLOT(12, 13),
+    PARAM(RACK_P_DRIVE_LEVEL, "drive_level", "fx.drive.level", -24.0f, 12.0f, 0.0f, PARAM_LIN, "dB", 1, NULL,
+          "output level of the distortion, like a pedal's level knob: lower it when a high drive comes out too loud "
+          "(it follows the mix: at mix 0 the signal is untouched)"),
 };
 
 static void apply_extra(rack_t *f, int id);
@@ -161,7 +163,6 @@ void rack_init(rack_t *f, float sr, float *mem, size_t mem_floats, float max_del
     flanger_init(&f->flanger, sr);
     busfx_filter_init(&f->outf, sr);
     busfx_crush_init(&f->crush, sr);
-    busfx_sat_init(&f->sat, sr);
     busfx_lim_init(&f->lim, sr);
     /* the tape's line from the end of the arena */
     f->has_tape = 0;
@@ -176,6 +177,8 @@ void rack_init(rack_t *f, float sr, float *mem, size_t mem_floats, float max_del
         dist_init(&f->drive[c], sr);
         dist_set(&f->drive[c], DIST_SOFT, f->p[RACK_P_DRIVE_AMOUNT], f->p[RACK_P_DRIVE_TONE], 0.0f);
     }
+    f->drive_mix = f->drive_x = 0.0f, f->drive_lev = 1.0f;
+    f->glide_k = 1.0f - fm_exp2(-FM_LOG2E * (float)SYNTH_BLOCK / (0.005f * sr));
 
     /* the shimmer's line from the end of the arena */
     f->sh_buf = 0;
@@ -246,8 +249,7 @@ static void set_tape(rack_t *f)
  * moves that effect to the front and leaves the others as they were, and every effect runs once whatever the
  * values are. */
 static const uint8_t USUAL[RACK_UNITS] = {RACK_OUTFILTER, RACK_CRUSH, RACK_PHASER, RACK_FLANGER, RACK_CHORUS, RACK_DELAY,
-                                          RACK_REVERB, RACK_TAPE, RACK_GAIN, RACK_DRIVE, RACK_EQ, RACK_SATURATION,
-                                          RACK_LIMITER};
+                                          RACK_REVERB, RACK_TAPE, RACK_GAIN, RACK_DRIVE, RACK_EQ, RACK_LIMITER};
 #define USUAL_HEAD 2 /* the output filter and the crush */
 
 static void rack_resolve(rack_t *f)
@@ -275,6 +277,15 @@ static void rack_resolve(rack_t *f)
     }
 }
 
+/* the distortion's settings, at the mix where it glides */
+static void set_drive(rack_t *f)
+{
+    const float *p = f->p;
+    for (int c = 0; c < 2; c++)
+        dist_set(&f->drive[c], (dist_mode_t)(DIST_SOFT + (int)p[RACK_P_DRIVE_MODE]), p[RACK_P_DRIVE_AMOUNT],
+                 p[RACK_P_DRIVE_TONE], f->drive_mix);
+}
+
 /* a parameter outside the chorus, delay and reverb block: given to its effect at once */
 static void apply_extra(rack_t *f, int id)
 {
@@ -293,7 +304,7 @@ static void apply_extra(rack_t *f, int id)
         return; /* read each block, ramped */
     else if (id == RACK_P_SLOT_8)
         rack_resolve(f);
-    else if (id == RACK_P_SLOT_13 || (id >= RACK_P_SLOT_9 && id <= RACK_P_SLOT_12))
+    else if (id >= RACK_P_SLOT_9 && id <= RACK_P_SLOT_12)
         rack_resolve(f);
     else if (id >= RACK_P_EQ) {
         eq_set_on(&f->eq, (int)p[RACK_P_EQ]);
@@ -305,9 +316,7 @@ static void apply_extra(rack_t *f, int id)
     else if (id >= RACK_P_TAPE_RATE)
         set_tape(f);
     else if (id >= RACK_P_DRIVE_MODE) {
-        for (int c = 0; c < 2; c++)
-            dist_set(&f->drive[c], (dist_mode_t)(DIST_SOFT + (int)p[RACK_P_DRIVE_MODE]), p[RACK_P_DRIVE_AMOUNT],
-                     p[RACK_P_DRIVE_TONE], p[RACK_P_DRIVE_MIX]);
+        set_drive(f); /* its mix glides at each block (stage RACK_DRIVE) */
     }
     else if (id >= RACK_P_REVERB_TYPE) {
         if (!f->has_reverb)
@@ -342,15 +351,13 @@ void rack_recover(rack_t *f, float *mem, size_t mem_floats, float max_delay_s, f
     /* the effects on the mix keep their settings (the synth's), their state emptied */
     const busfx_filter_t outf = f->outf;
     const busfx_crush_t crush = f->crush;
-    const busfx_sat_t sat = f->sat;
     const busfx_lim_t lim = f->lim;
     rack_init(f, f->sr, mem, mem_floats, max_delay_s, reverb_size);
     for (int i = 0; i < RACK_P_COUNT; i++)
         rack_set_param(f, i, param_to_norm(&rack_params[i], p[i]));
-    f->outf = outf, f->crush = crush, f->sat = sat, f->lim = lim;
+    f->outf = outf, f->crush = crush, f->lim = lim;
     busfx_filter_reset(&f->outf);
     busfx_crush_reset(&f->crush);
-    busfx_sat_reset(&f->sat);
     busfx_lim_reset(&f->lim);
 }
 
@@ -513,13 +520,39 @@ DSP_FAST_CODE void rack_process(rack_t *f, float *L, float *R, int n)
                 }
             }
             break;
-        case RACK_DRIVE:
-            if (f->p[RACK_P_DRIVE_MIX] > 0.0f || f->drive[0].mix_prev > 0.0f) { /* at 0 (its default): untouched */
-                flush(f, L, R, n);
-                dist_process(&f->drive[0], L, L, n);
-                dist_process(&f->drive[1], R, R, n);
+        case RACK_DRIVE: {
+            /* its mix glides over about 5 ms, its level follows the mix; switched on or off, it fades in or out from
+             * the signal itself (the shaper delays what goes through it: no jump in time) */
+            const float want = f->p[RACK_P_DRIVE_MIX], xwant = want > 0.0f ? 1.0f : 0.0f;
+            if (f->drive_mix != want) {
+                f->drive_mix += (want - f->drive_mix) * f->glide_k;
+                if (dsp_absf(want - f->drive_mix) < 1e-4f)
+                    f->drive_mix = want;
+                set_drive(f);
+            }
+            const float x0 = f->drive_x;
+            float x1 = x0 + (xwant - x0) * f->glide_k;
+            if (dsp_absf(xwant - x1) < 1e-4f)
+                x1 = xwant;
+            f->drive_x = x1;
+            if (x0 <= 0.0f && x1 <= 0.0f)
+                break; /* off (its default): untouched */
+            if (x0 <= 0.0f) /* starting from idle: no stale history */
+                dist_reset(&f->drive[0]), dist_reset(&f->drive[1]);
+            flush(f, L, R, n);
+            float yl[SYNTH_BLOCK], yr[SYNTH_BLOCK];
+            dist_process(&f->drive[0], L, yl, n);
+            dist_process(&f->drive[1], R, yr, n);
+            const float l0 = f->drive_lev, l1 = 1.0f + f->drive_mix * (fm_db2lin(f->p[RACK_P_DRIVE_LEVEL]) - 1.0f);
+            f->drive_lev = l1;
+            const float inv = 1.0f / (float)n;
+            for (int i = 0; i < n; i++) {
+                const float t = (float)(i + 1) * inv, x = x0 + (x1 - x0) * t, g = l0 + (l1 - l0) * t;
+                L[i] += (yl[i] * g - L[i]) * x;
+                R[i] += (yr[i] * g - R[i]) * x;
             }
             break;
+        }
         case RACK_GAIN: {
             flush(f, L, R, n);
             const float g0 = f->gain_prev, g1 = smooth_next(&f->sm_gain, fm_db2lin(f->p[RACK_P_GAIN]));
@@ -543,10 +576,6 @@ DSP_FAST_CODE void rack_process(rack_t *f, float *L, float *R, int n)
         case RACK_CRUSH:
             flush(f, L, R, n);
             busfx_crush_process(&f->crush, L, R, n);
-            break;
-        case RACK_SATURATION:
-            flush(f, L, R, n);
-            busfx_sat_process(&f->sat, L, R, n);
             break;
         case RACK_LIMITER:
             flush(f, L, R, n);

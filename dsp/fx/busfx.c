@@ -1,5 +1,5 @@
-/* busfx.c — the output filter, the crush, the saturation and the limiter of the rack (see busfx.h). Moved here from
- * the end of each part (filter, crush) and from the master (saturation, limiter) so that the rack can place them
+/* busfx.c — the output filter, the crush and the limiter of the rack (see busfx.h). Moved here from
+ * the end of each part (filter, crush) and from the master (limiter) so that the rack can place them
  * like any other effect; their sound is the same. */
 #include "busfx.h"
 #include "../core/fastmath.h"
@@ -101,12 +101,9 @@ DSP_FAST_CODE void busfx_crush_process(busfx_crush_t *c, float *L, float *R, int
     }
 }
 
-/* ---------------- saturation and limiter: faded in and out over 8 blocks ---------------- */
+/* ---------------- limiter: faded in and out over 8 blocks ---------------- */
 
 #define FADE_STEP 0.125f
-/* the saturation (dist_t, made for a voice's typical peak of 0.7) at the mix's nominal peak of 0.25 (-12 dBFS):
- * scaled up into it and back down */
-#define SAT_SCALE 2.8f
 
 static inline float fade_step(float m0, float target)
 {
@@ -122,54 +119,6 @@ static inline void fade_into(float *L, float *R, const float *yl, const float *y
         L[i] += (yl[i] * post - L[i]) * m;
         R[i] += (yr[i] * post - R[i]) * m;
     }
-}
-
-void busfx_sat_reset(busfx_sat_t *s)
-{
-    dist_reset(&s->d[0]);
-    dist_reset(&s->d[1]);
-    s->mix_prev = 0.0f;
-}
-
-void busfx_sat_init(busfx_sat_t *s, float sr)
-{
-    for (int c = 0; c < 2; c++)
-        dist_init(&s->d[c], sr);
-    s->mode = 0;
-    s->run = 1;
-    s->drive = 0.0f;
-    s->tone = 20000.0f;
-    s->mix = 0.0f;
-    busfx_sat_reset(s);
-}
-
-void busfx_sat_set(busfx_sat_t *s, int mode, float drive_db, float tone_hz)
-{
-    static const dist_mode_t modes[4] = {DIST_OFF, DIST_SOFT, DIST_TUBE, DIST_HARD};
-    s->mode = mode;
-    s->drive = drive_db;
-    s->tone = tone_hz;
-    if (mode > 0)
-        s->run = dsp_clampi(mode, 1, 3);
-    s->mix = mode > 0 ? 1.0f : 0.0f;
-    for (int c = 0; c < 2; c++)
-        dist_set(&s->d[c], modes[s->run], drive_db, tone_hz, 1.0f);
-}
-
-DSP_FAST_CODE void busfx_sat_process(busfx_sat_t *s, float *L, float *R, int n)
-{
-    const float m0 = s->mix_prev, m1 = fade_step(m0, s->mix);
-    s->mix_prev = m1;
-    if (m0 <= 0.0f && m1 <= 0.0f)
-        return;
-    if (m0 <= 0.0f)
-        dist_reset(&s->d[0]), dist_reset(&s->d[1]);
-    float yl[SYNTH_BLOCK], yr[SYNTH_BLOCK];
-    for (int i = 0; i < n; i++)
-        yl[i] = L[i] * SAT_SCALE, yr[i] = R[i] * SAT_SCALE;
-    dist_process(&s->d[0], yl, yl, n);
-    dist_process(&s->d[1], yr, yr, n);
-    fade_into(L, R, yl, yr, 1.0f / SAT_SCALE, m0, m1, n);
 }
 
 void busfx_lim_reset(busfx_lim_t *l)

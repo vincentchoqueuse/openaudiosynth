@@ -4,6 +4,8 @@
  * memory; synth_default is a static one (g_synth + g_fx_mem). The engines' read-only data (wavetables) is one
  * static arena shared by every instance (g_engine_mem). The descriptor tables are in global_params.c. */
 #include "synth.h"
+
+#define SAT_DRIVE_OFFSET_DB 8.94f /* 20 log10(2.8): the old saturation scaled the mix to its nominal peak first */
 #include "synth_probe.h"
 
 #include "core/denormal.h"
@@ -513,10 +515,20 @@ static void global_apply(synth_t *s, int id, float norm)
         const float v = param_from_norm(synth_global_param(id - SYNTH_PARAM_GLOBAL), norm);
         busfx_crush_set(c, id == SYNTH_PARAM_CRUSH_BITS ? (int)v : c->bits, id == SYNTH_PARAM_CRUSH_RATE ? v : c->rate);
     } else if (id >= SYNTH_PARAM_SATURATION && id <= SYNTH_PARAM_SATURATION_TONE) {
-        busfx_sat_t *x = &s->fx.sat;
-        const float v = param_from_norm(synth_global_param(id - SYNTH_PARAM_GLOBAL), norm);
-        busfx_sat_set(x, id == SYNTH_PARAM_SATURATION ? (int)v : x->mode, id == SYNTH_PARAM_SATURATION_DRIVE ? v : x->drive,
-                      id == SYNTH_PARAM_SATURATION_TONE ? v : x->tone);
+        /* the master's saturation of older patches and of the API: the rack's distortion in that mode, all wet, its
+         * drive 9 dB higher and its level 9 dB lower (the saturation scaled the mix up to a voice's peak and back) */
+        float sat[3]; /* mode, drive, tone: the one being set from norm (a macro may hold it), the others as set */
+        for (int k = 0; k < 3; k++) {
+            const int g = SYNTH_PARAM_SATURATION - SYNTH_PARAM_GLOBAL + k;
+            sat[k] = param_from_norm(synth_global_param(g), SYNTH_PARAM_SATURATION + k == id ? norm : s->gbase[g]);
+        }
+        const int mode = (int)sat[0];
+        static const int ids[5] = {RACK_P_DRIVE_MODE, RACK_P_DRIVE_AMOUNT, RACK_P_DRIVE_TONE, RACK_P_DRIVE_MIX,
+                                   RACK_P_DRIVE_LEVEL};
+        const float phys[5] = {(float)(mode > 0 ? mode - 1 : 0), dsp_minf(sat[1] + SAT_DRIVE_OFFSET_DB, 36.0f), sat[2],
+                               mode > 0 ? 1.0f : 0.0f, -SAT_DRIVE_OFFSET_DB};
+        for (int k = 0; k < 5; k++)
+            rack_set_param(&s->fx, ids[k], param_to_norm(&rack_params[ids[k]], phys[k]));
     } else if (id >= SYNTH_PARAM_LIMITER && id <= SYNTH_PARAM_LIMITER_RELEASE) {
         busfx_lim_t *l = &s->fx.lim;
         const float v = param_from_norm(synth_global_param(id - SYNTH_PARAM_GLOBAL), norm);

@@ -12,5 +12,5 @@
   "amp": {"attack": 0.002, "decay": 2.0, "sustain": 0.7, "velocity": 0.7},
   "voice": {"glide": 0.06, "mode": "legato", "drift": 1, "glide_mode": "legato"},
   "output": {"volume": 14.7},
-  "master": {"saturation": {"mode": "soft", "drive": 11.4, "tone": 5000}}
+  "fx": {"drive": {"mode": "soft", "amount": 20.34, "tone": 5000, "mix": 1}}
 }

@@ -12,8 +12,8 @@ const FX = {
   reverb: 'A room or a hall around the sound; Freeze holds it forever, Shimmer adds a tail that climbs in pitch.',
   tape: 'A tape machine: slow wow and fast flutter in the pitch, the saturation and the dull top of tape, a little hiss.',
   eq: 'Shapes the balance of the whole sound: a low shelf for the weight, two bells to bring out or cut a region (narrow with a high Q), a high shelf for the air.',
+  drive: 'Drives the sound into a curve that rounds or cuts its peaks: soft and tube warm it, hard clips it, fold folds it back; at a low drive and all wet, the gentle saturation of a mix.',
   master: 'The level of the whole sound, after every effect.',
-  saturation: 'Gentle overdrive on the whole sound: warmth and density, louder parts rounded off.',
   limiter: 'Keeps the peaks under the ceiling, so nothing clips however loud the sound gets.',
 };
 const ROLE = {

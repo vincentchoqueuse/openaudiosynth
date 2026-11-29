@@ -417,8 +417,8 @@ engine-independent polyphony manager: voice allocation (voice_alloc), click-free
 - `void vpoly_end_block(vpoly_t *p, int v, int sounding)` — End of the block for voice v: after a completed fade, starts the pending note (or frees the voice); otherwise frees the voice when sounding == 0 (its envelope reached silence).
 
 ## `dsp/fx/busfx.h`
-four effects of the rack that shape the whole mix rather than colour it: the output filter (a TPT state variable filter, low / high / band pass, its cutoff gliding about 5 ms), the crush (sample and hold, then the amplitude rounded to a number of bits: deliberately aliasing), the saturation (dist_t over the mix, scaled to the master's nominal peak) and the limiter (look-ahead). The saturation and the limiter fade in and out over 8 blocks when switched, since they delay the signal. Each keeps its settings across a reset (only its state is emptied). References: V. Zavalishin, The Art of VA Filter Design (the SVF); the limiter and the shaper: limiter.h, dist.h.
-- types: `busfx_filter_t`, `busfx_crush_t`, `busfx_sat_t`, `busfx_lim_t`
+three effects of the rack that shape the whole mix rather than colour it: the output filter (a TPT state variable filter, low / high / band pass, its cutoff gliding about 5 ms), the crush (sample and hold, then the amplitude rounded to a number of bits: deliberately aliasing) and the limiter (look-ahead). The limiter fades in and out over 8 blocks when switched, since it delays the signal (the master's saturation is the rack's distortion now). Each keeps its settings across a reset (only its state is emptied). References: V. Zavalishin, The Art of VA Filter Design (the SVF); the limiter and the shaper: limiter.h, dist.h.
+- types: `busfx_filter_t`, `busfx_crush_t`, `busfx_lim_t`
 - `void busfx_filter_init(busfx_filter_t *f, float sample_rate)`
 - `void busfx_filter_reset(busfx_filter_t *f)`
 - `void busfx_filter_set(busfx_filter_t *f, int mode, float cutoff_hz, float q)` — mode: 0 off, 1 lp, 2 hp, 3 bp; cutoff in Hz; q 0.5 .. ~10
@@ -427,10 +427,6 @@ four effects of the rack that shape the whole mix rather than colour it: the out
 - `void busfx_crush_reset(busfx_crush_t *c)`
 - `void busfx_crush_set(busfx_crush_t *c, int bits, float rate_hz)` — bits: 2 .. 24 (24 off); rate_hz: the sample and hold (47 900 Hz and more: off)
 - `void busfx_crush_process(busfx_crush_t *c, float *L, float *R, int n)`
-- `void busfx_sat_init(busfx_sat_t *s, float sample_rate)`
-- `void busfx_sat_reset(busfx_sat_t *s)`
-- `void busfx_sat_set(busfx_sat_t *s, int mode, float drive_db, float tone_hz)` — mode: 0 off, 1 soft, 2 tube, 3 hard; drive in dB; tone_hz: the low-pass after it
-- `void busfx_sat_process(busfx_sat_t *s, float *L, float *R, int n)`
 - `void busfx_lim_init(busfx_lim_t *l, float sample_rate)`
 - `void busfx_lim_reset(busfx_lim_t *l)`
 - `void busfx_lim_set(busfx_lim_t *l, int on, float gain_db, float ceiling_db, float release_s)`
@@ -500,7 +496,7 @@ stereo phaser: a chain of first-order all-pass filters (TPT, Zavalishin) whose b
 - `void phaser_process(phaser_t *p, float *L, float *R, int n)` — in place allowed; passes the signal through untouched while the mix is and was 0
 
 ## `dsp/fx/rack.h`
-the synth's effect rack: effects on the bus (phaser, flanger, chorus, tape delay, reverb of four types with its shimmer, tape machine, gain, distortion, a four-band equalizer, and the output filter, crush, saturation and limiter of the mix) run in the order of its places, with their parameter descriptors. The delay and the reverb add their wet to the signal; the reverb takes what reaches it, the echoes too when it follows the delay. Delay, reverb, shimmer and tape memory comes from a caller-provided arena; if it is too small the reverb size and the maximum delay time shrink. An effect whose mix stays at 0 is fed silence, then stops being computed after its tail (CPU).
+the synth's effect rack: effects on the bus (phaser, flanger, chorus, tape delay, reverb of four types with its shimmer, tape machine, gain, distortion, a four-band equalizer, and the output filter, crush and limiter of the mix) run in the order of its places, with their parameter descriptors. The delay and the reverb add their wet to the signal; the reverb takes what reaches it, the echoes too when it follows the delay. Delay, reverb, shimmer and tape memory comes from a caller-provided arena; if it is too small the reverb size and the maximum delay time shrink. An effect whose mix stays at 0 is fed silence, then stops being computed after its tail (CPU).
 - types: `rack_t`
 - data: `const param_desc_t rack_params[RACK_P_COUNT]`
 - `int rack_slot_param(int k)` — the parameter of place k (0..RACK_UNITS-1)

@@ -149,7 +149,7 @@ class Session {
   // a synth parameter id: the engine's (0..255) or a shared one (master, effects...)
   paramById = (id) => (id >= 0 && id < 256 ? this.engine?.params[id] : this.shared.find((d) => d.id === id));
 
-  // ---- the effect rack: every effect (output filter, crush, phaser ... distortion, saturation, limiter) in the
+  // ---- the effect rack: every effect (output filter, crush, phaser ... distortion, EQ, limiter) in the
   // order of its places (fx_slot1..12); read as the synth does (dsp/fx/rack.c rack_resolve): an effect named twice
   // keeps its first place; one not named goes just before the effect that usually follows it (the order of the
   // catalog's effect stages), and the output filter and the crush, at the head of that order, to the front ----

@@ -64,7 +64,9 @@ enum {
     SYNTH_PARAM_CRUSH_BITS,      /* 2 .. 24 bits */
     SYNTH_PARAM_CRUSH_RATE,      /* 200 .. 48000 Hz (sample and hold) */
     /* master: after the master level, a saturation (2x oversampled) then a look-ahead limiter (both off by default) */
-    SYNTH_PARAM_SATURATION,      /* off, soft, tube, hard */
+    SYNTH_PARAM_SATURATION,      /* off, soft, tube, hard: kept for older patches and the API, it sets the rack's distortion
+                                    (SYNTH_PARAM_DRIVE_*: that mode, the drive + 9 dB, the tone, all wet, its level
+                                    -9 dB: the old saturation's scaling into and out of it; off: dry) */
     SYNTH_PARAM_SATURATION_DRIVE, /* 0 .. 24 dB */
     SYNTH_PARAM_SATURATION_TONE, /* 1000 .. 20000 Hz (low-pass after the shaper) */
     SYNTH_PARAM_LIMITER,         /* off, on */
@@ -84,7 +86,7 @@ enum {
     SYNTH_PARAM_FLANGER_DEPTH,   /* 0 .. 1 */
     SYNTH_PARAM_FLANGER_FEEDBACK, /* -0.9 .. 0.9 */
     /* the effect rack: which effect sits at each place of the bus, in the order the signal goes through */
-    SYNTH_PARAM_FX_SLOT_1,       /* phaser, flanger, chorus, delay, reverb, tape, gain, drive, outfilter, crush, saturation, limiter, eq (default: in that order; the 7th to 13th places: SYNTH_PARAM_FX_SLOT_7 .. _13) */
+    SYNTH_PARAM_FX_SLOT_1,       /* phaser, flanger, chorus, delay, reverb, tape, gain, drive, outfilter, crush, limiter, eq (default: in that order; the 7th to 12th places: SYNTH_PARAM_FX_SLOT_7 .. _12) */
     SYNTH_PARAM_FX_SLOT_6 = SYNTH_PARAM_FX_SLOT_1 + 5,
     /* tape: wow, flutter, saturation, loss of highs and hiss on the whole signal (a place of the rack) */
     SYNTH_PARAM_TAPE,            /* off, on */
@@ -113,12 +115,12 @@ enum {
     SYNTH_PARAM_DRIVE_MIX,       /* dry / wet: 0 (off, default) .. 1 */
     SYNTH_PARAM_TAPE_RATE,       /* speed of the tape's wow: 0.1 .. 4 Hz (default 0.55) */
     SYNTH_PARAM_TAPE_SAG,        /* the tape now and then drags, the pitch dips: 0 (never, default) .. 1 */
-    SYNTH_PARAM_FX_SLOT_9,       /* places 9 .. 12 of the rack: the output filter, the crush, the saturation and the limiter
-                                    are effects of the rack too (outfilter, crush, saturation, limiter); by default these
-                                    places name nothing, so the filter and the crush run first and the other two last */
+    SYNTH_PARAM_FX_SLOT_9,       /* places 9 .. 12 of the rack: the output filter, the crush, the limiter and the equalizer
+                                    are effects of the rack too (outfilter, crush, limiter, eq); by default these places
+                                    name nothing, so the filter and the crush run first, the equalizer and the limiter last */
     SYNTH_PARAM_FX_SLOT_12 = SYNTH_PARAM_FX_SLOT_9 + 3,
-    /* equalizer: a low shelf, two bells and a high shelf on the whole signal, at its place of the rack (the 13th:
-       by default it runs after the distortion, before the saturation) */
+    /* equalizer: a low shelf, two bells and a high shelf on the whole signal, at its place of the rack (by
+       default it runs after the distortion, before the limiter) */
     SYNTH_PARAM_EQ,              /* off (default), on */
     SYNTH_PARAM_EQ_LOW_FREQ,     /* 20 .. 1000 Hz (100) */
     SYNTH_PARAM_EQ_LOW_GAIN,     /* -18 .. +18 dB (0) */
@@ -130,7 +132,7 @@ enum {
     SYNTH_PARAM_EQ_MID2_Q,       /* 0.3 .. 12 (1) */
     SYNTH_PARAM_EQ_HIGH_FREQ,    /* 1000 .. 20000 Hz (8000) */
     SYNTH_PARAM_EQ_HIGH_GAIN,    /* -18 .. +18 dB (0) */
-    SYNTH_PARAM_FX_SLOT_13,      /* the 13th place of the rack (default: none) */
+    SYNTH_PARAM_DRIVE_LEVEL,     /* the distortion's output level: -24 .. +12 dB (0), following its mix */
     SYNTH_PARAM_GLOBAL_END
 };
 

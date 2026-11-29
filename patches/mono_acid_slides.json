@@ -12,6 +12,5 @@
   "amp": {"attack": 0.002, "decay": 2.0, "sustain": 0.7, "velocity": 0.4},
   "voice": {"glide": 0.06, "mode": "legato", "drift": 1, "glide_mode": "legato"},
   "output": {"volume": 1.6},
-  "fx": {"delay": {"mix": 0}, "reverb": {"mix": 0}},
-  "master": {"saturation": {"mode": "hard", "drive": 23.1, "tone": 4500}}
+  "fx": {"delay": {"mix": 0}, "reverb": {"mix": 0}, "drive": {"mode": "hard", "amount": 32.04, "tone": 4500, "mix": 1}}
 }

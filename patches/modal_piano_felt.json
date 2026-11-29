@@ -13,6 +13,8 @@
     "brightness": 0.3,
     "variation": 1.0,
     "inharmonicity": 0.0006,
+    "inharmonicity_keytrack": 1,
+    "strings": "piano",
     "unison": 0.8,
     "decay_keytrack": 0.9
   },

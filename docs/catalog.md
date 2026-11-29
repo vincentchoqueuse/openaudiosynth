@@ -667,6 +667,8 @@ modal synthesis: banks of up to 32 resonators per note, struck (hammer/mallet + 
 | `decay_keytrack` | 0 .. 1 | 0 | yes | `resonator.decay_keytrack` | high notes ring shorter: decay x 2^(-keytrack x octaves above C4); ~0.8-1 for a piano |
 | `aftersound` | 0 .. 1 | 1 | yes | `resonator.aftersound` | unison double decay contrast: 0 = two similar strings (soft, even ring), 1 = a loud fast-decaying string plus a quiet long one (marked piano attack then long aftersound) |
 | `tension` | 0 .. 1 | 0 | yes | `resonator.tension` | string nonlinearity: a loud note stretches the string and raises its tension, mostly through the low partials: every partial starts sharp and glides down together as the note decays (the fundamental's envelope drives the others' pitch). 0 = linear; 0.3-0.6 = piano (a few cents), 1 = gong-like |
+| `inharmonicity_keytrack` | 0 .. 1 | 0 |  | `resonator.inharmonicity_keytrack` | the stiffness follows the keyboard as on a piano: inharmonicity is its value at C4, rising about 25 times up to C7 (glassy, bell-like trebles) and a little again in the low bass; 0 = the same everywhere, 1 = a piano |
+| `strings` | piano, 1, 2, 3 | 2 |  | `resonator.strings` | strings per note with unison on: piano = as a piano (one in the low bass, two in the low middle, three above), or 1, 2, 3 everywhere; with three, the in-phase motion dies fast (the attack) and the two others stay (the long aftersound), beating against each other |
 
 ## Engine `drums` (16 voices)
 

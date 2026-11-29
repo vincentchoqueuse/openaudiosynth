@@ -55,11 +55,90 @@ static void single_mode(float decay)
     set_m(MODAL_P_SPREAD, 0.0f);
 }
 
+/* the frequency (Hz) of the strongest component of x between lo and hi: a DFT scanned every 0.05 Hz */
+static float peak_between(const float *x, int n, float lo, float hi)
+{
+    double best = -1.0;
+    float at = lo;
+    for (float f = lo; f <= hi; f += 0.05f) {
+        double a = 0.0, b = 0.0;
+        const double w = 6.283185307179586 * (double)f / (double)SR;
+        for (int i = 0; i < n; i++)
+            a += (double)x[i] * cos(w * (double)i), b += (double)x[i] * sin(w * (double)i);
+        if (a * a + b * b > best)
+            best = a * a + b * b, at = f;
+    }
+    return at;
+}
+
+/* a piano along its keyboard: the stiffness curve (x1 at C4, about x25 at C7, below it in the bass), measured as the
+ * third partial of a C6 string sharpened as Fletcher's k sqrt(1 + B k^2) says with B scaled by the curve; three
+ * strings with unison: a fast first part (the in-phase motion) then a slow aftersound */
+static void piano_keyboard(float *L, float *R)
+{
+    CHECK(modal_b_scale(0.0f, 96.0f) == 1.0f && fabsf(modal_b_scale(1.0f, 60.0f) - 1.0f) < 1e-5f,
+          "B scale: off %.4f, C4 %.4f (1 expected)", (double)modal_b_scale(0.0f, 96.0f), (double)modal_b_scale(1.0f, 60.0f));
+    const float c7 = modal_b_scale(1.0f, 96.0f), c3 = modal_b_scale(1.0f, 48.0f), a0 = modal_b_scale(1.0f, 21.0f);
+    printf("  piano stiffness re C4: A0 x%.2f, C3 x%.2f, C7 x%.1f\n", (double)a0, (double)c3, (double)c7);
+    CHECK(c7 > 20.0f && c7 < 30.0f && c3 < 0.5f && a0 > c3 && a0 < 1.0f, "B scale: A0 %.2f, C3 %.2f, C7 %.1f", (double)a0,
+          (double)c3, (double)c7);
+
+    float cents[2];
+    for (int k = 0; k < 2; k++) { /* C6 (note 84, 1046.5 Hz), 3 partials, B = 4e-4 at C4 */
+        synth_init(synth_default(), SR);
+        synth_set_engine(synth_default(), SYNTH_ENGINE_MODAL);
+        set_m(MODAL_P_MODEL, 1.0f);
+        set_m(MODAL_P_MODES, 3.0f);
+        set_m(MODAL_P_VARIATION, 0.0f);
+        set_m(MODAL_P_NOISE, 0.0f);
+        set_m(MODAL_P_SPREAD, 0.0f);
+        set_m(MODAL_P_DECAY, 4.0f);
+        set_m(MODAL_P_INHARMONICITY, 4e-4f);
+        set_m(MODAL_P_INHARM_KEYTRACK, (float)k);
+        midi3(0x90, 84, 100);
+        render(L, R, 24000);
+        const float f1 = peak_between(L + 4800, 9600, 1035.0f, 1060.0f), f3 = peak_between(L + 4800, 9600, 3120.0f, 3240.0f);
+        cents[k] = 1200.0f * log2f(f3 / (3.0f * f1));
+    }
+    const float B = 4e-4f * modal_b_scale(1.0f, 84.0f), want = 1200.0f * log2f(sqrtf((1.0f + 9.0f * B) / (1.0f + B)));
+    printf("  C6 third partial: %.1f cents sharp (constant B), %.1f cents (piano curve; Fletcher: %.1f)\n", (double)cents[0],
+           (double)cents[1], (double)want);
+    CHECK(fabsf(cents[1] - want) < 1.5f && cents[1] > cents[0] + 10.0f, "C6 third partial: %.1f cents (%.1f expected)",
+          (double)cents[1], (double)want);
+
+    /* three strings at C4 against one: a fast first part (the in-phase motion) then a slow aftersound, so the early
+     * decay is much steeper than the late one, well beyond what one string does */
+    float contrast[2];
+    for (int k = 0; k < 2; k++) {
+        synth_init(synth_default(), SR);
+        synth_set_engine(synth_default(), SYNTH_ENGINE_MODAL);
+        set_m(MODAL_P_MODEL, 1.0f);
+        set_m(MODAL_P_MODES, 24.0f);
+        set_m(MODAL_P_VARIATION, 0.0f);
+        set_m(MODAL_P_NOISE, 0.0f);
+        set_m(MODAL_P_SPREAD, 0.0f);
+        set_m(MODAL_P_DECAY, 6.0f);
+        set_m(MODAL_P_UNISON, k ? 1.5f : 0.0f);
+        set_m(MODAL_P_STRINGS, 3.0f);
+        set_m(MODAL_P_AFTERSOUND, 1.0f);
+        midi3(0x90, 60, 100);
+        render(L, R, 48000 * 3);
+        CHECK(all_finite_bounded(L, 48000 * 3, 1.0f), "piano strings: NaN or > 0 dBFS");
+        const float a = rms(L + 2400, 4800), b = rms(L + 24000, 4800), c = rms(L + 120000, 4800);
+        contrast[k] = (20.0f * log10f(a / b) / 0.45f) / (20.0f * log10f(b / c) / 2.0f); /* early over late, dB/s */
+    }
+    printf("  C4 early / late decay: one string %.2f, three strings %.2f\n", (double)contrast[0], (double)contrast[1]);
+    CHECK(contrast[1] > 1.5f * contrast[0], "three strings: early/late %.2f, not well above one string's %.2f",
+          (double)contrast[1], (double)contrast[0]);
+}
+
 void suite_modal(void)
 {
     const int n = 48000 * 4;
     float *L = malloc(sizeof(float) * (size_t)n), *R = malloc(sizeof(float) * (size_t)n);
     float *L2 = malloc(sizeof(float) * (size_t)n), *R2 = malloc(sizeof(float) * (size_t)n);
+
+    piano_keyboard(L, R);
 
     /* pitch of a single mode = note frequency */
     single_mode(3.0f);

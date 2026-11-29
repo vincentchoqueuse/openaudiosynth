@@ -48,6 +48,8 @@ static float model_ratio(int model, int j, float B)
     }
 }
 
+static const char *const strings_labels[] = {"piano", "1", "2", "3", NULL};
+
 const param_desc_t modal_params[MODAL_P_COUNT] = {
     PARAM(MODAL_P_MODEL, "model", "resonator.model", 0.0f, 7.0f, 4.0f, PARAM_INT, "", 0, model_labels,
           "resonator: harmonic = ideal string, string = stiff string (piano; see inharmonicity), bar = glockenspiel, "
@@ -99,6 +101,14 @@ const param_desc_t modal_params[MODAL_P_COUNT] = {
           "string nonlinearity: a loud note stretches the string and raises its tension, mostly through the low "
           "partials: every partial starts sharp and glides down together as the note decays (the fundamental's "
           "envelope drives the others' pitch). 0 = linear; 0.3-0.6 = piano (a few cents), 1 = gong-like"),
+    PARAM(MODAL_P_INHARM_KEYTRACK, "inharmonicity_keytrack", "resonator.inharmonicity_keytrack", 0.0f, 1.0f, 0.0f,
+          PARAM_LIN, "", 0, NULL,
+          "the stiffness follows the keyboard as on a piano: inharmonicity is its value at C4, rising about 25 times "
+          "up to C7 (glassy, bell-like trebles) and a little again in the low bass; 0 = the same everywhere, 1 = a piano"),
+    PARAM(MODAL_P_STRINGS, "strings", "resonator.strings", 0.0f, 3.0f, 2.0f, PARAM_INT, "", 0, strings_labels,
+          "strings per note with unison on: piano = as a piano (one in the low bass, two in the low middle, three "
+          "above), or 1, 2, 3 everywhere; with three, the in-phase motion dies fast (the attack) and the two others "
+          "stay (the long aftersound), beating against each other"),
 };
 
 /* ---------------- coefficients ---------------- */
@@ -110,7 +120,7 @@ static void build_coeffs(modal_t *e, modal_voice_t *v, int note)
     const int nm = dsp_clampi((int)p[MODAL_P_MODES], 1, MODAL_MODES);
     const float f0 = fm_mtof((float)note + e->bend * p[MODAL_P_BEND_RANGE] + v->vm_pitch);
     const float fmax = 0.45f * e->sr, inv_sr = 1.0f / e->sr;
-    const float stretch = p[MODAL_P_STRETCH], B = p[MODAL_P_INHARMONICITY];
+    const float stretch = p[MODAL_P_STRETCH], B = p[MODAL_P_INHARMONICITY] * modal_b_scale(p[MODAL_P_INHARM_KEYTRACK], (float)note);
     const float bright = dsp_clampf(p[MODAL_P_BRIGHTNESS] - (1.0f - v->vel) * p[MODAL_P_VEL_BRIGHT] * 0.6f + 0.25f * v->vm_bright,
                                     0.0f, 1.0f);
     const float tilt = 2.0f * (1.0f - bright); /* gain ~ ratio^-tilt */
@@ -121,7 +131,8 @@ static void build_coeffs(modal_t *e, modal_voice_t *v, int note)
     /* unison: the first `pairs` partials get 2 modes each (strings detuned by +/- unison/2 cents,
      * one decaying faster: prompt sound, the other slower: aftersound); the rest are single */
     const float uni = p[MODAL_P_UNISON];
-    const int pairs = uni > 0.0f ? dsp_clampi(nm / 2, 0, 8) : 0;
+    const int nstr = uni > 0.0f ? ((int)p[MODAL_P_STRINGS] ? (int)p[MODAL_P_STRINGS] : modal_piano_strings(note)) : 1;
+    const int pairs = nstr > 1 ? dsp_clampi(nm / nstr, 0, 8) : 0; /* the partials on several strings */
     float sum2 = 0.0f;
     int slot = 0;
     v->last_ratio = v->cut_ratio = 0.0f;
@@ -139,9 +150,11 @@ static void build_coeffs(modal_t *e, modal_voice_t *v, int note)
         float g = fm_exp2(-tilt * fm_log2(ratio_p));
         if (pos > 0.0f)
             g *= dsp_absf(fm_sin(0.5f * pos * (float)(j + 1))); /* sin(pi * (j+1) * pos) */
-        const int strings = (j < pairs && slot + 1 < nm) ? 2 : 1;
+        const int strings = (j < pairs && slot + nstr - 1 < nm) ? nstr : 1;
+        /* three strings: one a little flat, one a little sharp, one between (a tuner's unison is never exact) */
+        static const float spread3[3] = {-0.5f, 0.5f, 0.12f};
         for (int u = 0; u < strings; u++, slot++) {
-            const float cents = strings == 2 ? (u ? 0.5f : -0.5f) * uni : 0.0f;
+            const float cents = strings == 2 ? (u ? 0.5f : -0.5f) * uni : strings == 3 ? spread3[u] * uni : 0.0f;
             const float ratio = ratio_p * v->jitter[slot] * fm_exp2(cents * (1.0f / 1200.0f));
             const float f = dsp_minf(f0 * ratio, fmax);
             /* decay: high modes die faster with damping; the hum of a bell (ratio < 1) lasts longer */
@@ -151,6 +164,8 @@ static void build_coeffs(modal_t *e, modal_voice_t *v, int note)
             const float as = p[MODAL_P_AFTERSOUND];
             if (strings == 2)
                 t60 *= u ? 1.6f + 0.4f * as : 0.45f - 0.15f * as;
+            else if (strings == 3) /* the in-phase motion (the first) dies fast, the two others ring on */
+                t60 *= u == 0 ? 0.45f - 0.15f * as : u == 1 ? 1.6f + 0.4f * as : 1.3f + 0.3f * as;
             if (v->released)
                 t60 = dsp_minf(t60, t_rel);
             const float r = fm_exp2(-FM_LOG2_1000 * inv_sr / t60);
@@ -163,7 +178,10 @@ static void build_coeffs(modal_t *e, modal_voice_t *v, int note)
             v->mode[slot].s = v->s0[slot] = r * sn * inv;
             v->inc[slot] = f * inv_sr;
             v->w[slot] = (f / f0) * (f / f0);
-            const float gs = strings == 2 ? g * (u ? 0.70710678f - 0.10710678f * as : 0.70710678f + 0.09289322f * as) : g;
+            static const float g3[3][2] = {{0.62f, 0.08f}, {0.52f, -0.08f}, {0.46f, -0.08f}}; /* level, + x aftersound */
+            const float gs = strings == 2   ? g * (u ? 0.70710678f - 0.10710678f * as : 0.70710678f + 0.09289322f * as)
+                             : strings == 3 ? g * (g3[u][0] + g3[u][1] * as)
+                                            : g;
             v->g_strike[slot] = gs;
             /* bow: steady level independent of decay, sqrt(1 - r^2) */
             v->g_bow[slot] = gs * fm_exp2(0.5f * fm_log2(dsp_maxf(1.0f - r * r, 1e-12f)));
@@ -462,7 +480,7 @@ static DSP_FAST_CODE void modal_render(void *st, float *L, float *R)
 /* the signal chain for interfaces (engine_stage_t): sources, then filter and amp, modulators below */
 static const engine_stage_t modal_stages[] = {
     {"exciter", "Exciter", "source", "hardness position noise bow bow_attack vel_brightness", "", NULL, NULL, 0.0f, 0.0f},
-    {"resonator", "Resonator", "filter", "model modes stretch inharmonicity decay damping brightness decay_keytrack tension unison aftersound",
+    {"resonator", "Resonator", "filter", "model modes stretch inharmonicity inharmonicity_keytrack decay damping brightness decay_keytrack tension unison strings aftersound",
      "exciter", NULL, NULL, 0.0f, 0.0f},
     {"amp", "Amp", "amp", "release volume pan_spread", "resonator", NULL, NULL, 0.0f, 0.0f},
     {"motion", "Motion", "mod", "variation", "", "resonator", NULL, 0.0f, 0.0f},

@@ -6,10 +6,14 @@
  * References: J.-M. Adrien, "The missing link: modal synthesis" (1991); P. Cook, "Real Sound
  * Synthesis for Interactive Applications" (2002); N. Fletcher & T. Rossing, "The Physics of
  * Musical Instruments" (mode ratios, stiff-string inharmonicity f_k = k f0 sqrt(1 + B k^2));
- * G. Weinreich, "Coupled piano strings" (JASA 1977) for the unison beating and double decay. */
+ * G. Weinreich, "Coupled piano strings" (JASA 1977) for the unison beating and double decay (the strings' in-phase
+ * motion drives the bridge and dies fast, the others stay: prompt sound then aftersound); H. Fletcher, "Normal vibration
+ * frequencies of a stiff piano string" (JASA 1964) and H. A. Conklin, "Design and tone in the mechanoacoustic piano"
+ * (JASA 1996) for the stiffness B along the keyboard. */
 #ifndef ENGINE_MODAL_H
 #define ENGINE_MODAL_H
 
+#include "../core/fastmath.h"
 #include "../filter/resonator.h"
 #include "engine.h"
 
@@ -26,8 +30,24 @@ enum {
     MODAL_P_INHARMONICITY, MODAL_P_UNISON, MODAL_P_DECAY_KEYTRACK, MODAL_P_AFTERSOUND,
     /* string nonlinearity: the vibration raises the tension (pitch glide, energy shared between modes) */
     MODAL_P_TENSION,
+    /* a piano along its keyboard (appended): the stiffness following the note as measured on pianos, and the number of
+     * strings per note (0: as a piano, by register) */
+    MODAL_P_INHARM_KEYTRACK, MODAL_P_STRINGS,
     MODAL_P_COUNT
 };
+
+/* A piano's string stiffness along its keyboard, relative to its value at C4 (note 60): log10 B rises about
+ * 0.039 a semitone above C3 (thinner, stiffer plain strings: x25 at C7), stays close below it and climbs again a
+ * little in the low bass (wound strings), after the values measured on concert grands (H. Fletcher 1964; H. A.
+ * Conklin 1996). keytrack 0: the same B everywhere, 1: the whole curve. */
+static inline float modal_b_scale(float keytrack, float note)
+{
+    const float n = note < 21.0f ? 21.0f : note > 108.0f ? 108.0f : note;
+    const float lg = n >= 48.0f ? 0.039f * (n - 60.0f) : -0.468f + 0.01f * (48.0f - n); /* log10 (B / B(C4)) */
+    return fm_exp2(3.32192809f * keytrack * lg);
+}
+/* the strings a piano has on a note: one in the low bass (wound), two in the low middle, three above */
+static inline int modal_piano_strings(int note) { return note < 35 ? 1 : note < 52 ? 2 : 3; }
 extern const param_desc_t modal_params[MODAL_P_COUNT];
 extern const engine_ops_t modal_engine;
 

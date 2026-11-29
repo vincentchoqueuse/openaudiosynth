@@ -11,6 +11,7 @@ const FX = {
   delay: 'Echoes of the sound, on the tempo or free, each fainter and darker than the last; ping-pong sends them from side to side.',
   reverb: 'A room or a hall around the sound; Freeze holds it forever, Shimmer adds a tail that climbs in pitch.',
   tape: 'A tape machine: slow wow and fast flutter in the pitch, the saturation and the dull top of tape, a little hiss.',
+  eq: 'Shapes the balance of the whole sound: a low shelf for the weight, two bells to bring out or cut a region (narrow with a high Q), a high shelf for the air.',
   master: 'The level of the whole sound, after every effect.',
   saturation: 'Gentle overdrive on the whole sound: warmth and density, louder parts rounded off.',
   limiter: 'Keeps the peaks under the ceiling, so nothing clips however loud the sound gets.',

@@ -463,6 +463,16 @@ a distortion for a synth voice: a drive into one of four shapers, 2x oversampled
 - `void dist_set(dist_t *d, dist_mode_t mode, float drive_db, float tone_hz, float mix)` — drive_db: gain into the shaper (0..36 dB); tone_hz: low-pass after it; mix: 0 dry .. 1 wet.
 - `void dist_process(dist_t *d, const float *in, float *out, int n)` — in place allowed; does nothing (out = in) when the mode is off
 
+## `dsp/fx/eq.h`
+a four-band parametric equalizer on the whole signal (an effect of the rack): a low shelf, two bells (peak or dip, their width by Q) and a high shelf, each a state variable filter in TPT form whose outputs are mixed into the band's response, so it stays stable and quiet while its settings move. Frequencies, gains and Qs glide (about 5 ms, at control rate); a band at 0 dB is skipped. Switched on and off through a cross-fade over a block; off, the signal passes untouched. Reference: A. Simper, "Linear trapezoidal integrated state variable filter with low noise optimisation" (Cytomic technical paper, 2013: bell and shelf responses from the SVF's low, band and high outputs); V. Zavalishin, "The Art of VA Filter Design" (TPT).
+- types: `eq_coef_t`, `eq_t`
+- constants: `EQ_SHELF_Q` = 0.7071f
+- `void eq_init(eq_t *e, float sample_rate)`
+- `void eq_reset(eq_t *e)`
+- `void eq_set_on(eq_t *e, int on)`
+- `void eq_set_band(eq_t *e, int band, float freq_hz, float gain_db, float q)` — band 0..3: centre or corner frequency in Hz (clamped below 0.45 SR), gain in dB, Q (the bells' width; the shelves keep EQ_SHELF_Q)
+- `void eq_process(eq_t *e, float *L, float *R, int n)` — in place, n <= SYNTH_BLOCK
+
 ## `dsp/fx/flanger.h`
 stereo flanger: a short delay line (a fraction of a millisecond to 10 ms) swept by a sine LFO and mixed half and half with the dry signal, which digs a comb of notches that glide (the jet sound); feedback sharpens them into resonances. With negative feedback the delayed signal is inverted (as in the classic negative flanging) so the resonances, at the odd multiples of half the delay's frequency, add up: hollower. The right channel's LFO runs a quarter of a cycle ahead. Cubic (Hermite) interpolation keeps the swept delay bright. Reference: Zolzer (ed.), DAFX, "Flanger".
 - types: `flanger_t`
@@ -490,14 +500,14 @@ stereo phaser: a chain of first-order all-pass filters (TPT, Zavalishin) whose b
 - `void phaser_process(phaser_t *p, float *L, float *R, int n)` — in place allowed; passes the signal through untouched while the mix is and was 0
 
 ## `dsp/fx/rack.h`
-the synth's effect rack: eight effects on the bus (phaser, flanger, chorus, tape delay, reverb of four types with its shimmer, tape machine, gain, distortion) run in the order of its seven places, with their parameter descriptors. The delay and the reverb add their wet to the signal; the reverb takes what reaches it, the echoes too when it follows the delay. Delay, reverb, shimmer and tape memory comes from a caller-provided arena; if it is too small the reverb size and the maximum delay time shrink. An effect whose mix stays at 0 is fed silence, then stops being computed after its tail (CPU).
+the synth's effect rack: effects on the bus (phaser, flanger, chorus, tape delay, reverb of four types with its shimmer, tape machine, gain, distortion, a four-band equalizer, and the output filter, crush, saturation and limiter of the mix) run in the order of its places, with their parameter descriptors. The delay and the reverb add their wet to the signal; the reverb takes what reaches it, the echoes too when it follows the delay. Delay, reverb, shimmer and tape memory comes from a caller-provided arena; if it is too small the reverb size and the maximum delay time shrink. An effect whose mix stays at 0 is fed silence, then stops being computed after its tail (CPU).
 - types: `rack_t`
 - data: `const param_desc_t rack_params[RACK_P_COUNT]`
 - `int rack_slot_param(int k)` — the parameter of place k (0..RACK_UNITS-1)
 - `void rack_init(rack_t *f, float sample_rate, float *mem, size_t mem_floats, float max_delay_s, float reverb_size)` — mem/mem_floats: arena for the tape's and the shimmer's lines, the reverb and the delay (may be NULL/0: then only the phaser, the flanger and the chorus are available).
 - `void rack_recover(rack_t *f, float *mem, size_t mem_floats, float max_delay_s, float reverb_size)` — Something went non-finite: every line and filter emptied, the settings kept.
 - `void rack_set_param(rack_t *f, int id, float norm)` — Parameter index (RACK_P_...), normalized value.
-- `void rack_process(rack_t *f, float *L, float *R, int n)` — Processes one block in place (n <= SYNTH_BLOCK): the eight effects in the order of the places.
+- `void rack_process(rack_t *f, float *L, float *R, int n)` — Processes one block in place (n <= SYNTH_BLOCK): the effects in the order of the places.
 
 ## `dsp/fx/reverb.h`
 reverb of four types. Plate, room and hall: J. Dattorro's figure-of-eight tank ("Effect Design Part 1: Reverberator and Other Filters", JAES 45(9), 1997: predelay, input bandwidth filter, 4 input diffusers, two modulated allpasses and damping), its size, diffusion and early reflections set by the type. Spring: two feedback loops through a cascade of first-order allpasses, whose dispersion makes each pass chirp (after Parker and Valimaki's spectral-delay-filter models of spring reverb). Mono in, stereo out (wet only); low cut on the input, width on the output. Delays scaled from the paper's 29761 Hz to the actual rate. Memory is provided by the caller (no allocation); the size moves inside the memory given at init, gliding.

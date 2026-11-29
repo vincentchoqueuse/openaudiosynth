@@ -1,5 +1,6 @@
-/* rack.h — the synth's effect rack: eight effects on the bus (phaser, flanger, chorus, tape delay, reverb of four
- * types with its shimmer, tape machine, gain, distortion) run in the order of its seven places, with their parameter descriptors. The delay and
+/* rack.h — the synth's effect rack: effects on the bus (phaser, flanger, chorus, tape delay, reverb of four types
+ * with its shimmer, tape machine, gain, distortion, a four-band equalizer, and the output filter, crush, saturation and
+ * limiter of the mix) run in the order of its places, with their parameter descriptors. The delay and
  * the reverb add their wet to the signal; the reverb takes what reaches it, the echoes too when it follows the
  * delay. Delay, reverb, shimmer and tape memory comes from a caller-provided arena; if it is too small the reverb
  * size and the maximum delay time shrink. An effect whose mix stays at 0 is fed silence, then stops being
@@ -13,6 +14,7 @@
 #include "chorus.h"
 #include "delay.h"
 #include "dist.h"
+#include "eq.h"
 #include "flanger.h"
 #include "phaser.h"
 #include "reverb.h"
@@ -40,16 +42,20 @@ enum {
     RACK_P_DRIVE_MODE, RACK_P_DRIVE_AMOUNT, RACK_P_DRIVE_TONE, RACK_P_DRIVE_MIX,
     RACK_P_TAPE_RATE, RACK_P_TAPE_SAG, /* appended: the ids stay */
     RACK_P_SLOT_9, RACK_P_SLOT_12 = RACK_P_SLOT_9 + 3, /* the places of the output filter, crush, saturation, limiter */
+    RACK_P_EQ, RACK_P_EQ_LOW_FREQ, RACK_P_EQ_LOW_GAIN, RACK_P_EQ_MID1_FREQ, RACK_P_EQ_MID1_GAIN, RACK_P_EQ_MID1_Q,
+    RACK_P_EQ_MID2_FREQ, RACK_P_EQ_MID2_GAIN, RACK_P_EQ_MID2_Q, RACK_P_EQ_HIGH_FREQ, RACK_P_EQ_HIGH_GAIN,
+    RACK_P_SLOT_13, /* the equalizer and its place (appended: the ids stay) */
     RACK_P_COUNT
 };
 extern const param_desc_t rack_params[RACK_P_COUNT];
 /* the effects, by the value of a place (RACK_P_SLOT_n) */
 enum { RACK_PHASER = 0, RACK_FLANGER, RACK_CHORUS, RACK_DELAY, RACK_REVERB, RACK_TAPE, RACK_GAIN, RACK_DRIVE,
-       RACK_OUTFILTER, RACK_CRUSH, RACK_SATURATION, RACK_LIMITER, RACK_UNITS };
+       RACK_OUTFILTER, RACK_CRUSH, RACK_SATURATION, RACK_LIMITER, RACK_EQ, RACK_UNITS };
 /* the parameter of place k (0..RACK_UNITS-1) */
 static inline int rack_slot_param(int k)
 {
-    return k < 6 ? RACK_P_SLOT_1 + k : k == 6 ? RACK_P_SLOT_7 : k == 7 ? RACK_P_SLOT_8 : RACK_P_SLOT_9 + k - 8;
+    return k < 6 ? RACK_P_SLOT_1 + k : k == 6 ? RACK_P_SLOT_7 : k == 7 ? RACK_P_SLOT_8 : k < 12 ? RACK_P_SLOT_9 + k - 8
+                                                                                           : RACK_P_SLOT_13;
 }
 
 #define RACK_SHIMMER_LEN 4096 /* a power of two: the transposer's window, in samples */
@@ -62,6 +68,7 @@ typedef struct {
     flanger_t flanger;
     tape_t tape;
     dist_t drive[2]; /* the distortion, one per side */
+    eq_t eq;
     int has_tape;
     chorus_t chorus;
     delay_t delay;
@@ -92,7 +99,7 @@ void rack_init(rack_t *f, float sample_rate, float *mem, size_t mem_floats, floa
 void rack_recover(rack_t *f, float *mem, size_t mem_floats, float max_delay_s, float reverb_size);
 /* Parameter index (RACK_P_...), normalized value. */
 void rack_set_param(rack_t *f, int id, float norm);
-/* Processes one block in place (n <= SYNTH_BLOCK): the eight effects in the order of the places. */
+/* Processes one block in place (n <= SYNTH_BLOCK): the effects in the order of the places. */
 void rack_process(rack_t *f, float *L, float *R, int n);
 
 #endif /* RACK_H */

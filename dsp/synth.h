@@ -84,7 +84,7 @@ enum {
     SYNTH_PARAM_FLANGER_DEPTH,   /* 0 .. 1 */
     SYNTH_PARAM_FLANGER_FEEDBACK, /* -0.9 .. 0.9 */
     /* the effect rack: which effect sits at each place of the bus, in the order the signal goes through */
-    SYNTH_PARAM_FX_SLOT_1,       /* phaser, flanger, chorus, delay, reverb, tape, gain, drive, outfilter, crush, saturation, limiter (default: in that order; the 7th to 12th places: SYNTH_PARAM_FX_SLOT_7 .. _12) */
+    SYNTH_PARAM_FX_SLOT_1,       /* phaser, flanger, chorus, delay, reverb, tape, gain, drive, outfilter, crush, saturation, limiter, eq (default: in that order; the 7th to 13th places: SYNTH_PARAM_FX_SLOT_7 .. _13) */
     SYNTH_PARAM_FX_SLOT_6 = SYNTH_PARAM_FX_SLOT_1 + 5,
     /* tape: wow, flutter, saturation, loss of highs and hiss on the whole signal (a place of the rack) */
     SYNTH_PARAM_TAPE,            /* off, on */
@@ -117,6 +117,20 @@ enum {
                                     are effects of the rack too (outfilter, crush, saturation, limiter); by default these
                                     places name nothing, so the filter and the crush run first and the other two last */
     SYNTH_PARAM_FX_SLOT_12 = SYNTH_PARAM_FX_SLOT_9 + 3,
+    /* equalizer: a low shelf, two bells and a high shelf on the whole signal, at its place of the rack (the 13th:
+       by default it runs after the distortion, before the saturation) */
+    SYNTH_PARAM_EQ,              /* off (default), on */
+    SYNTH_PARAM_EQ_LOW_FREQ,     /* 20 .. 1000 Hz (100) */
+    SYNTH_PARAM_EQ_LOW_GAIN,     /* -18 .. +18 dB (0) */
+    SYNTH_PARAM_EQ_MID1_FREQ,    /* 30 .. 16000 Hz (500) */
+    SYNTH_PARAM_EQ_MID1_GAIN,    /* -18 .. +18 dB (0) */
+    SYNTH_PARAM_EQ_MID1_Q,       /* 0.3 .. 12 (1) */
+    SYNTH_PARAM_EQ_MID2_FREQ,    /* 30 .. 16000 Hz (2500) */
+    SYNTH_PARAM_EQ_MID2_GAIN,    /* -18 .. +18 dB (0) */
+    SYNTH_PARAM_EQ_MID2_Q,       /* 0.3 .. 12 (1) */
+    SYNTH_PARAM_EQ_HIGH_FREQ,    /* 1000 .. 20000 Hz (8000) */
+    SYNTH_PARAM_EQ_HIGH_GAIN,    /* -18 .. +18 dB (0) */
+    SYNTH_PARAM_FX_SLOT_13,      /* the 13th place of the rack (default: none) */
     SYNTH_PARAM_GLOBAL_END
 };
 

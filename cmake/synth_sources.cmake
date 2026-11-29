@@ -45,6 +45,7 @@ set(SYNTH_DSP_SOURCES
   dsp/fx/delay.c
   dsp/fx/chorus.c
   dsp/fx/dist.c
+  dsp/fx/eq.c
   dsp/fx/limiter.c
   dsp/fx/phaser.c
   dsp/fx/tape.c

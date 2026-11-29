@@ -13,13 +13,13 @@ static const char *const chorus_labels[] = {"off", "I", "II", "I+II", "ensemble"
 static const char *const phaser_stage_labels[] = {"2", "4", "6", "8", "10", "12", NULL};
 /* the effects of the rack, by the id of their stage (synth_fx_stages) */
 static const char *const rack_labels[] = {"phaser", "flanger", "chorus", "delay", "reverb", "tape", "gain", "drive",
-                                          "outfilter", "crush", "saturation", "limiter", "none", NULL};
+                                          "outfilter", "crush", "saturation", "limiter", "eq", "none", NULL};
 static const char *const drive_labels[] = {"soft", "tube", "hard", "fold", NULL};
 static const char *const shimmer_labels[] = {"octave_up", "fifth_up", "twelfth_up", "octave_down", NULL};
 static const float shimmer_semitones[4] = {12.0f, 7.0f, 19.0f, -12.0f};
-/* a place's default names the effect of its number; the places 9 .. 12 name none (so the output filter and the
- * crush stay in front, and the saturation and the limiter at the end) */
-#define SLOT(K, N) PARAM((K) < 6 ? RACK_P_SLOT_1 + (K) : (K) == 6 ? RACK_P_SLOT_7 : (K) == 7 ? RACK_P_SLOT_8 : RACK_P_SLOT_9 + (K) - 8, "fx_slot" #N, "fx.rack.slot" #N, 0.0f, (float)RACK_UNITS, (K) < 8 ? (float)(K) : (float)RACK_UNITS, PARAM_INT, "", 0, \
+/* a place's default names the effect of its number; the places 9 .. 13 name none (so the output filter and the
+ * crush stay in front, the equalizer, the saturation and the limiter at the end) */
+#define SLOT(K, N) PARAM((K) < 6 ? RACK_P_SLOT_1 + (K) : (K) == 6 ? RACK_P_SLOT_7 : (K) == 7 ? RACK_P_SLOT_8 : (K) < 12 ? RACK_P_SLOT_9 + (K) - 8 : RACK_P_SLOT_13, "fx_slot" #N, "fx.rack.slot" #N, 0.0f, (float)RACK_UNITS, (K) < 8 ? (float)(K) : (float)RACK_UNITS, PARAM_INT, "", 0, \
                            rack_labels, "the effect at this place of the rack (the signal goes through the places in order); an effect named twice keeps its first place, one not named goes just before the effect that usually follows it")
 
 static const char *const reverb_type_labels[] = {"plate", "room", "hall", "spring", NULL};
@@ -123,6 +123,29 @@ const param_desc_t rack_params[RACK_P_COUNT] = {
     PARAM(RACK_P_TAPE_SAG, "tape_sag", "fx.tape.sag", 0.0f, 1.0f, 0.0f, PARAM_LIN, "", 1, NULL,
           "now and then the tape drags: the pitch dips and comes back (0 = never, 0.3 a sag every few seconds, 1 about one a second)"),
     SLOT(8, 9), SLOT(9, 10), SLOT(10, 11), SLOT(11, 12),
+    PARAM(RACK_P_EQ, "eq", "fx.eq.mode", 0.0f, 1.0f, 0.0f, PARAM_INT, "", 1, param_onoff_labels,
+          "a four-band equalizer on the whole signal: a low shelf, two bells, a high shelf (a band at 0 dB does nothing)"),
+    PARAM(RACK_P_EQ_LOW_FREQ, "eq_low_freq", "fx.eq.low_freq", 20.0f, 1000.0f, 100.0f, PARAM_EXP, "Hz", 1, NULL,
+          "corner of the low shelf: below it everything is raised or lowered (80-150 Hz the weight of a bass, a kick)"),
+    PARAM(RACK_P_EQ_LOW_GAIN, "eq_low_gain", "fx.eq.low_gain", -18.0f, 18.0f, 0.0f, PARAM_LIN, "dB", 1, NULL,
+          "the low shelf: + more body and weight, - less mud and boom"),
+    PARAM(RACK_P_EQ_MID1_FREQ, "eq_mid1_freq", "fx.eq.mid1_freq", 30.0f, 16000.0f, 500.0f, PARAM_EXP, "Hz", 1, NULL,
+          "centre of the first bell: 200-500 Hz warmth or boxiness, 800 Hz-1.5 kHz the nasal, honky part"),
+    PARAM(RACK_P_EQ_MID1_GAIN, "eq_mid1_gain", "fx.eq.mid1_gain", -18.0f, 18.0f, 0.0f, PARAM_LIN, "dB", 1, NULL,
+          "the first bell: + a peak at its centre, - a dip (cut what is too much rather than boost the rest)"),
+    PARAM(RACK_P_EQ_MID1_Q, "eq_mid1_q", "fx.eq.mid1_q", 0.3f, 12.0f, 1.0f, PARAM_EXP, "", 1, NULL,
+          "width of the first bell: 0.5 broad and musical, 1-2 a region, 6 and more a narrow notch or a whistle"),
+    PARAM(RACK_P_EQ_MID2_FREQ, "eq_mid2_freq", "fx.eq.mid2_freq", 30.0f, 16000.0f, 2500.0f, PARAM_EXP, "Hz", 1, NULL,
+          "centre of the second bell: 2-5 kHz presence and bite (and harshness), 6-9 kHz sibilance, the edge"),
+    PARAM(RACK_P_EQ_MID2_GAIN, "eq_mid2_gain", "fx.eq.mid2_gain", -18.0f, 18.0f, 0.0f, PARAM_LIN, "dB", 1, NULL,
+          "the second bell: + a peak at its centre, - a dip"),
+    PARAM(RACK_P_EQ_MID2_Q, "eq_mid2_q", "fx.eq.mid2_q", 0.3f, 12.0f, 1.0f, PARAM_EXP, "", 1, NULL,
+          "width of the second bell: 0.5 broad, 6 and more narrow"),
+    PARAM(RACK_P_EQ_HIGH_FREQ, "eq_high_freq", "fx.eq.high_freq", 1000.0f, 20000.0f, 8000.0f, PARAM_EXP, "Hz", 1, NULL,
+          "corner of the high shelf: above it everything is raised or lowered (8-12 kHz the air)"),
+    PARAM(RACK_P_EQ_HIGH_GAIN, "eq_high_gain", "fx.eq.high_gain", -18.0f, 18.0f, 0.0f, PARAM_LIN, "dB", 1, NULL,
+          "the high shelf: + air and sparkle, - darker, softer, further away"),
+    SLOT(12, 13),
 };
 
 static void apply_extra(rack_t *f, int id);
@@ -148,6 +171,7 @@ void rack_init(rack_t *f, float sr, float *mem, size_t mem_floats, float max_del
         f->has_tape = 1;
     }
     chorus_init(&f->chorus, sr);
+    eq_init(&f->eq, sr);
     for (int c = 0; c < 2; c++) {
         dist_init(&f->drive[c], sr);
         dist_set(&f->drive[c], DIST_SOFT, f->p[RACK_P_DRIVE_AMOUNT], f->p[RACK_P_DRIVE_TONE], 0.0f);
@@ -222,7 +246,8 @@ static void set_tape(rack_t *f)
  * moves that effect to the front and leaves the others as they were, and every effect runs once whatever the
  * values are. */
 static const uint8_t USUAL[RACK_UNITS] = {RACK_OUTFILTER, RACK_CRUSH, RACK_PHASER, RACK_FLANGER, RACK_CHORUS, RACK_DELAY,
-                                          RACK_REVERB, RACK_TAPE, RACK_GAIN, RACK_DRIVE, RACK_SATURATION, RACK_LIMITER};
+                                          RACK_REVERB, RACK_TAPE, RACK_GAIN, RACK_DRIVE, RACK_EQ, RACK_SATURATION,
+                                          RACK_LIMITER};
 #define USUAL_HEAD 2 /* the output filter and the crush */
 
 static void rack_resolve(rack_t *f)
@@ -268,8 +293,15 @@ static void apply_extra(rack_t *f, int id)
         return; /* read each block, ramped */
     else if (id == RACK_P_SLOT_8)
         rack_resolve(f);
-    else if (id >= RACK_P_SLOT_9)
+    else if (id == RACK_P_SLOT_13 || (id >= RACK_P_SLOT_9 && id <= RACK_P_SLOT_12))
         rack_resolve(f);
+    else if (id >= RACK_P_EQ) {
+        eq_set_on(&f->eq, (int)p[RACK_P_EQ]);
+        eq_set_band(&f->eq, 0, p[RACK_P_EQ_LOW_FREQ], p[RACK_P_EQ_LOW_GAIN], 1.0f);
+        eq_set_band(&f->eq, 1, p[RACK_P_EQ_MID1_FREQ], p[RACK_P_EQ_MID1_GAIN], p[RACK_P_EQ_MID1_Q]);
+        eq_set_band(&f->eq, 2, p[RACK_P_EQ_MID2_FREQ], p[RACK_P_EQ_MID2_GAIN], p[RACK_P_EQ_MID2_Q]);
+        eq_set_band(&f->eq, 3, p[RACK_P_EQ_HIGH_FREQ], p[RACK_P_EQ_HIGH_GAIN], 1.0f);
+    }
     else if (id >= RACK_P_TAPE_RATE)
         set_tape(f);
     else if (id >= RACK_P_DRIVE_MODE) {
@@ -498,6 +530,12 @@ DSP_FAST_CODE void rack_process(rack_t *f, float *L, float *R, int n)
             }
             break;
         }
+        case RACK_EQ:
+            if (f->eq.on || f->eq.mix_prev > 0.0f) { /* off (its default): untouched */
+                flush(f, L, R, n);
+                eq_process(&f->eq, L, R, n);
+            }
+            break;
         case RACK_OUTFILTER:
             flush(f, L, R, n);
             busfx_filter_process(&f->outf, L, R, n);

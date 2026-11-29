@@ -7,7 +7,9 @@
  * order sounds different, the same order twice is identical, places naming an effect twice still run every effect
  * once, orders of the six stay bounded. Tape: untouched while off, level kept when clean, wow of the depth it says,
  * highs lost, hiss at its level, saturation that holds the peak, deterministic. Shimmer: the tail of a pure tone gains
- * its octave, bounded at full amount with an endless decay. */
+ * its octave, bounded at full amount with an endless decay. Equalizer: untouched while off, the gain it says at the
+ * centre of a bell and inside a shelf (within 0.3 dB), flat far from its bands, a narrow cut narrow, bounded and
+ * deterministic while its settings sweep fast. */
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -15,6 +17,7 @@
 #include "fx/chorus.h"
 #include "fx/delay.h"
 #include "fx/dist.h"
+#include "fx/eq.h"
 #include "fx/flanger.h"
 #include "fx/rack.h"
 #include "fx/phaser.h"
@@ -365,7 +368,7 @@ static void rack_render(const int *slots, float *L, float *R, int n)
     synth_set_param(s, SYNTH_PARAM_TAPE, 1.0f);
     if (slots)
         for (int k = 0; k < 6; k++)
-            synth_set_param(s, SYNTH_PARAM_FX_SLOT_1 + k, ((float)slots[k] + 0.25f) / 12.0f); /* 12 effects and none: 0 .. 12 */
+            synth_set_param(s, SYNTH_PARAM_FX_SLOT_1 + k, ((float)slots[k] + 0.25f) / 13.0f); /* 13 effects and none: 0 .. 13 */
     const uint8_t on[3] = {0x90, 57, 100}, off[3] = {0x80, 57, 0};
     synth_midi(s, on, 3, 0);
     for (int i = 0; i < n; i += 64) {
@@ -422,7 +425,7 @@ static void test_rack(void)
             synth_set_param(s, SYNTH_PARAM_SATURATION, 0.34f);      /* soft */
             synth_set_param(s, SYNTH_PARAM_SATURATION_DRIVE, 1.0f); /* 24 dB */
             if (run)
-                synth_set_param(s, SYNTH_PARAM_FX_SLOT_1, (10.0f + 0.25f) / 12.0f); /* saturation first */
+                synth_set_param(s, SYNTH_PARAM_FX_SLOT_1, (10.0f + 0.25f) / 13.0f); /* saturation first */
             const uint8_t on[3] = {0x90, 45, 110}, off[3] = {0x80, 45, 0};
             synth_midi(s, on, 3, 0);
             float *X = run ? B : A;
@@ -609,6 +612,77 @@ static float tone_db(const float *x, int n, float f, float sr)
         a += (double)x[i] * sin(ph), b += (double)x[i] * cos(ph);
     }
     return (float)(10.0 * log10((a * a + b * b) / ((double)n * (double)n) * 4.0 + 1e-30));
+}
+
+/* the level change (dB) of the equalizer, set by `set`, on a sine at f */
+static float eq_db(void (*set)(eq_t *), float f)
+{
+    enum { N = 48000 };
+    static float L[N], R[N];
+    static eq_t e;
+    eq_init(&e, 48000.0f);
+    set(&e);
+    for (int i = 0; i < N; i++)
+        L[i] = R[i] = 0.25f * sinf(6.2831853f * f * (float)i / 48000.0f);
+    for (int i = 0; i < N; i += SYNTH_BLOCK)
+        eq_process(&e, L + i, R + i, SYNTH_BLOCK);
+    return tone_db(L + N / 2, N / 2, f, 48000.0f) - 20.0f * log10f(0.25f);
+}
+static void eq_bell(eq_t *e) { eq_set_on(e, 1), eq_set_band(e, 1, 1000.0f, 12.0f, 1.0f); }
+static void eq_notch(eq_t *e) { eq_set_on(e, 1), eq_set_band(e, 2, 1000.0f, -12.0f, 8.0f); }
+static void eq_low(eq_t *e) { eq_set_on(e, 1), eq_set_band(e, 0, 200.0f, 6.0f, 1.0f); }
+static void eq_high(eq_t *e) { eq_set_on(e, 1), eq_set_band(e, 3, 4000.0f, -9.0f, 1.0f); }
+static void eq_flat(eq_t *e) { eq_set_on(e, 1); }
+
+static void test_eq(void)
+{
+    /* off, and on with every band at 0 dB: the signal untouched */
+    enum { N = 4800 };
+    static float L[N], R[N], L2[N];
+    static eq_t e;
+    for (int i = 0; i < N; i++)
+        L[i] = R[i] = L2[i] = sinf(0.05f * (float)i) * 0.3f;
+    eq_init(&e, 48000.0f);
+    for (int i = 0; i < N; i += SYNTH_BLOCK)
+        eq_process(&e, L + i, R + i, SYNTH_BLOCK);
+    CHECK(memcmp(L, L2, sizeof L) == 0, "eq: off, the signal changed");
+    const float flat = eq_db(eq_flat, 1000.0f);
+    CHECK(fabsf(flat) < 0.01f, "eq: on and flat, 1 kHz moved %.3f dB", (double)flat);
+
+    const float b0 = eq_db(eq_bell, 1000.0f), b1 = eq_db(eq_bell, 100.0f), b2 = eq_db(eq_bell, 10000.0f);
+    printf("  eq bell +12 dB at 1 kHz: %.2f dB at 1 kHz, %.2f at 100 Hz, %.2f at 10 kHz\n", (double)b0, (double)b1, (double)b2);
+    CHECK(fabsf(b0 - 12.0f) < 0.3f && fabsf(b1) < 1.0f && fabsf(b2) < 1.0f, "eq bell: %.2f, %.2f, %.2f dB", (double)b0, (double)b1, (double)b2);
+    const float n0 = eq_db(eq_notch, 1000.0f), n1 = eq_db(eq_notch, 1300.0f);
+    CHECK(fabsf(n0 + 12.0f) < 0.3f && n1 > -4.0f, "eq narrow cut (Q 8): %.2f dB at 1 kHz, %.2f at 1.3 kHz", (double)n0, (double)n1);
+    const float l0 = eq_db(eq_low, 30.0f), l1 = eq_db(eq_low, 5000.0f);
+    CHECK(fabsf(l0 - 6.0f) < 0.3f && fabsf(l1) < 0.2f, "eq low shelf +6 dB at 200 Hz: %.2f at 30 Hz, %.2f at 5 kHz", (double)l0, (double)l1);
+    const float h0 = eq_db(eq_high, 16000.0f), h1 = eq_db(eq_high, 300.0f);
+    CHECK(fabsf(h0 + 9.0f) < 0.3f && fabsf(h1) < 0.2f, "eq high shelf -9 dB at 4 kHz: %.2f at 16 kHz, %.2f at 300 Hz", (double)h0, (double)h1);
+
+    /* every band swept fast and hard on noise: finite, bounded, the same twice */
+    static float A[2][N];
+    for (int run = 0; run < 2; run++) {
+        uint32_t rng = 7u;
+        eq_init(&e, 48000.0f);
+        eq_set_on(&e, 1);
+        for (int i = 0; i < N; i += SYNTH_BLOCK) {
+            const float t = (float)i / (float)N;
+            for (int b = 0; b < EQ_BANDS; b++)
+                eq_set_band(&e, b, 40.0f * powf(400.0f, fmodf(t * (float)(3 + b), 1.0f)), (b & 1 ? 18.0f : -18.0f) * sinf(40.0f * t), 0.3f + 11.0f * t);
+            for (int j = 0; j < SYNTH_BLOCK; j++) {
+                rng = rng * 1664525u + 1013904223u;
+                L[i + j] = R[i + j] = ((float)(rng >> 9) / 8388608.0f - 1.0f) * 0.5f;
+            }
+            eq_process(&e, L + i, R + i, SYNTH_BLOCK);
+        }
+        memcpy(A[run], L, sizeof L);
+    }
+    float pk = 0.0f;
+    int finite = 1;
+    for (int i = 0; i < N; i++)
+        finite &= isfinite(A[0][i]) != 0, pk = fmaxf(pk, fabsf(A[0][i]));
+    CHECK(finite && pk < 8.0f, "eq swept: finite %d, peak %g", finite, (double)pk);
+    CHECK(memcmp(A[0], A[1], sizeof A[0]) == 0, "eq: not deterministic");
 }
 
 static void test_shimmer(void)
@@ -881,6 +955,7 @@ void suite_fx(void)
     test_gain();
     test_tape();
     test_shimmer();
+    test_eq();
     test_modfx();
     test_dist();
     test_delay();

@@ -4,7 +4,8 @@
      of modulation (envelopes, LFOs, Wander, the controllers) and the eight macros. A toolbar: a search (names,
      settings, what a module moves; the settings it finds are listed above the table, each set right there), in the Modulation tab a Controller menu (the controllers that move nothing are no rows; it opens one), then the actions: Init and Randomize (effects are added in the chain above: EffectChain). Columns are fields: Type first (source, transform, modulation or macro: an icon on its colour; a modulator's says its kind), Name, On (a switch: onoff.js; a lock
      when the module is always on), Summary (its main settings) and Moves (what a source or a macro moves); a click on
-     a head sorts. A row's cog, or a click on it, opens the record in the side panel. Under the table, the count. -->
+     a head sorts. Every module is listed, on or off. A row's cog, or a click on it, opens the record in the side panel. Under
+     the table, the count. -->
 <script>
   import DataTable from './DataTable.svelte';
   import Switch from './Switch.svelte';
@@ -20,9 +21,11 @@
   import { MOD_ICON } from './graphmods.js';
   import Menu from './Menu.svelte';
   import Param from './Param.svelte';
-  // audio: what makes and shapes the sound (sources, transforms); mod: what moves it (modulators, macros)
+  import { precise } from './slider.js';
+  // audio: what makes and shapes the sound (sources, transforms); mod: what moves it (envelopes, LFOs, controllers);
+  // macro: the eight macros, and Wander, which moves them
   let { scope = 'audio' } = $props();
-  const SCOPE = { audio: ['source', 'transform'], mod: ['modulation', 'macro'] };
+  const SCOPE = { audio: ['source', 'transform'], mod: ['modulation'], macro: ['macro'] };
   import { isOn, locked, toggle } from './onoff.js';
 
   /* every module is one of four: a source makes the sound (oscillators, noise, the kit, the voice that plays them), a
@@ -90,7 +93,7 @@
     });
     return out;
   });
-  const inScope = $derived(rows.filter((r) => SCOPE[scope].includes(r.tag)));
+  const inScope = $derived(rows.filter((r) => (r.key === 'wander' ? scope === 'macro' : SCOPE[scope].includes(r.tag))));
   // a controller that moves nothing is no row (the toolbar's Controller menu opens it), unless a search asks for it
   const idle = $derived(inScope.filter((r) => r.ctl && !r.moves));
   // the search: every word of the query in the row's name, tag, type, its settings' names, its summary or what it moves
@@ -123,21 +126,16 @@
   // the live bars of the Modulation tab: a row's source by its index in the route sources (session.srcNow)
   const srcLabels = $derived(s.byName.route1_source?.labels ?? []);
   const srcIndex = (r) => srcLabels.indexOf(r.kind === 'macro' ? `macro${r.k + 1}` : r.src ?? '');
-  // the Modulation tab folds what is off into one line under the table (unless a search asks for rows): a click
-  // turns a modulator on, or opens one that has nothing to move yet; the Audio tab shows every module, on or off
-  const folded = $derived(scope === 'mod' && !s.synthQuery ? shown.filter((r) => (r.kind === 'stage' || (r.kind === 'mod' && !r.ctl)) && !isOn(s, r)) : []);
-  const visible = $derived(shown.filter((r) => !folded.includes(r)));
-  const wake = (r) => (locked(s, r) ? s.openPanel(r.kind, r.key) : toggle(s, r));
   // the rows the panel's arrows step through: those of the table as it is shown
-  $effect(() => { s.tableRows = visible.map((r) => ({ kind: r.kind, key: r.key })); });
+  $effect(() => { s.tableRows = shown.map((r) => ({ kind: r.kind, key: r.key })); });
   const listed = $derived(inScope.filter((r) => !r.fx && !idle.includes(r))); // the effects are in the chain (EffectChain), not in the table
   const foot = $derived(`${shown.length === listed.length ? listed.length : `${shown.length} of ${listed.length}`} modules · ${listed.filter((r) => isOn(s, r)).length} on`);
   const columns = $derived([{ id: 'type', label: '', w: '44px', sort: true, title: 'Type' }, { id: 'name', label: 'Name', w: '19%', sort: true },
                    ...(scope === 'mod' ? [{ id: 'cat', label: 'From', w: '11%', sort: true, title: 'Where it comes from: the instrument, the whole sound, a controller or a macro' }] : []),
                    { id: 'on', label: 'On', w: '58px', sort: true },
                    ...(scope === 'mod' ? [{ id: 'now', label: 'Now', w: '72px', title: 'What it gives now, while the sound plays' }] : []),
-                   { id: 'sum', label: 'Summary', cls: 'sum' },
-                   ...(scope === 'mod' ? [{ id: 'moves', label: 'Moves', w: '22%', cls: 'sum' }] : [])]);
+                   { id: 'sum', label: scope === 'macro' ? 'Value' : 'Summary', cls: 'sum' },
+                   ...(scope !== 'audio' ? [{ id: 'moves', label: 'Moves', w: '22%', cls: 'sum' }] : [])]);
 </script>
 
 <div class="finder">
@@ -160,7 +158,7 @@
     {/each}
   </section>
 {/if}
-<DataTable label="Modules of the sound" {columns} rows={visible} selected={s.panel?.id ?? null} onopen={(r) => s.openPanel(r.kind, r.key)}
+<DataTable label="Modules of the sound" {columns} rows={shown} selected={s.panel?.id ?? null} onopen={(r) => s.openPanel(r.kind, r.key)}
            empty="Nothing matches." bind:sort {foot}>
   {#snippet cell(r, c)}
     {#if c.id === 'name'}<span class="strong">{r.title}</span>
@@ -175,25 +173,26 @@
       {#if i > 0}{@const v = s.srcNow[i] ?? 0}{@const bi = /^mlfo/.test(srcLabels[i])}
         <span class="now" class:bi title="now {bi ? v.toFixed(2) : Math.round(v * 100) + ' %'}" aria-hidden="true">
           <span class="fill" style={bi ? `left:${50 + Math.min(0, v) * 50}%; width:${Math.abs(v) * 50}%` : `left:0; width:${Math.max(0, Math.min(1, v)) * 100}%`}></span></span>{/if}
+    {:else if c.id === 'sum' && r.kind === 'macro'}
+      {@const d = s.byName[`macro${r.k + 1}`]}{@const v = s.getP(`macro${r.k + 1}`)}
+      {#if d}<span class="mslider"><input type="range" min="0" max="1" step="0.001" value={v} style="--p:{v * 100}%" aria-label="{r.title}"
+             use:precise={{ value: () => s.getP(`macro${r.k + 1}`), set: (n) => s.setValue(d, n) }}
+             ondblclick={() => s.setValue(d, s.baseline[d.id] ?? d.def)} title="drag it · double-click: back to the sound's value" />
+        <span class="mono">{Math.round(v * 100)} %</span></span>{/if}
     {:else if c.id === 'sum'}
       {#if r.sumPs?.length && (isOn(s, r) || r.kind === 'macro')}<span class="sums">{#each r.sumPs as p, i (p.d.id)}{#if i}<span class="dot" aria-hidden="true">·</span>{/if}<Scrub d={p.d} label={p.label} />{/each}</span>
       {:else}<span class:off={!isOn(s, r)}>{isOn(s, r) || r.kind !== 'stage' ? r.sum : 'off'}</span>{/if}
     {:else}{r.moves}{/if}
   {/snippet}
 </DataTable>
-{#if folded.length}
-  <div class="offline"><span class="muted">Off</span>
-    {#each folded as r (r.key)}<button class="offchip" onclick={() => wake(r)} title={locked(s, r) ? `Open ${r.title}: it moves nothing yet` : `Turn ${r.title} on`}>{r.title}</button>{/each}</div>
-{/if}
 
 <style>
+  .mslider { display: flex; align-items: center; gap: 10px; }
+  .mslider input { flex: 1; min-width: 80px; max-width: 260px; }
+  .mslider .mono { width: 3.5em; text-align: right; font-size: 12px; }
   .now { position: relative; display: block; width: 56px; height: 6px; border-radius: 3px; background: var(--track); overflow: hidden; }
   .now .fill { position: absolute; top: 0; bottom: 0; background: var(--accent); border-radius: 3px; transition: width 40ms linear, left 40ms linear; }
   .now.bi::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--muted); }
-  .offline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 2px 0 8px; font-size: 12px; }
-  .offline .muted { margin-right: 4px; }
-  .offchip { box-sizing: border-box; height: 26px; padding: 0 10px; border: 1px dashed var(--line); border-radius: 13px; background: none; color: var(--muted); font-size: 12px; }
-  .offchip:hover { border-color: var(--accent); border-style: solid; color: var(--accent); }
   .hits { margin: 0 0 14px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); }
   .hits h4 { margin: 0 0 6px; font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
   .hit { display: grid; grid-template-columns: 9em minmax(0, 1fr); align-items: center; gap: 10px; }

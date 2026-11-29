@@ -30,8 +30,9 @@ node web/test_wasm.mjs                      # smoke test: every patch loads and 
   switch in its section header (Sound and Effects tabs). The chain comes from the stage descriptors
   (`engine_stage_t`, `dsp/engines/engine.h`): `va`, `drone` and the effect bus among others; other engines group
   their parameters by name.
-- **Macros**, in the Synth view's Modulation tab: the sound's 8 live controls with their names (the patch's
-  `macros`), each a row with its value and what it moves; a row opens the editor: rename, set the MIDI CC that turns
+- **Macros**, in the Synth view's Macros tab: the sound's 8 live controls with their names (the patch's
+  `macros`), each a row with its slider, set right in the table, and what it moves (Wander, which moves them, is
+  with them); a row opens the editor: rename, set the MIDI CC that turns
   it, add or remove targets (engine parameters, the master or an effect), set each target's value at 0 and at 1 in
   its own units. A macro follows its CC from a MIDI controller. *Save to library* and *Export* write them back as the
   readable `macros` section.
@@ -59,10 +60,10 @@ node web/test_wasm.mjs                      # smoke test: every patch loads and 
   and Preset with the sound's name; on the right the
   CPU load (time spent rendering over the audio's time, measured in the worklet) and the output level as meters,
   the volume and Sequencer ▶, each set apart by a rule (play / stop). **Sequence**: Live, wave or spectrum, then the sequencer
-  (tempo, loop, position, piano roll). **Synth**: laid out like a database admin. Its title is a path (instrument / sound / module open). Two tabs,
-  as for every record: Settings, the modules of the sound as the records of one table (`SynthTable` on `DataTable`),
-  and General, the sound as fields (`FieldTable`: name, file, description, edited in place, instrument, voices, what is
-  in use) with its signal path drawn. The table's columns are fields: Name, Type (source: makes the sound;
+  (tempo, loop, position, piano roll). **Synth**: laid out like a database admin. Its title is a path (instrument / sound / module open). Its tabs:
+  Instrument (the instrument's modules, every one listed on or off, as the records of one table: `SynthTable` on
+  `DataTable`), Effects (the chain in its order: `EffectChain`), Modulation (envelopes, LFOs and the controllers in
+  one table), Macros, Graph, Code and Info (the sound as fields). The table's columns are fields: Name, Type (source: makes the sound;
   transform: filters, amp and every effect up to the output; modulation; macro), On, Summary (the main settings), Moves (what a source or a macro moves); a click on a head sorts, the count is
   under the table. Its toolbar: a search (names, settings, what a module moves), then Init,
   Randomize and Add effect. Every row has a switch (`lib/onoff.js`), or a lock when the module is always on. The

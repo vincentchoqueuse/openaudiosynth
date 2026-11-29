@@ -1,6 +1,8 @@
-<!-- SynthTab.svelte — the Synth view, a record with its tabs: Audio (what makes the sound: the effect chain, then the
-     instrument's stages and the effects in one table with a search, every module listed on or off: SynthTable, a row opening
-     in the side panel), Modulation (what moves it: the modulators and the macros, the same way), Graph (its signal path on one line, from the notes to the speakers, only what is on: GraphView), Code (the sound's patch file: CodeView) and General (the sound as fields: SoundGeneral). Configure on a row, or a click on a block of the signal path, opens the module in
+<!-- SynthTab.svelte — the Synth view, a record with its tabs: Instrument (its modules in one table with a search, every
+     module listed on or off: SynthTable, a row opening in the side panel), Effects (the chain, in the order the sound
+     goes through it: EffectChain), Modulation (what moves it: envelopes, LFOs, controllers), Macros (the eight, and
+     Wander), Graph (its signal path on one line, from the notes to the speakers, only what is on: GraphView), Code (the
+     sound's patch file: CodeView) and Info (the sound as fields: SoundGeneral). Configure on a row, or a click on a block of the signal path, opens the module in
      the side panel (SidePanel) with the same two tabs: General (what it is and does, where its signal goes, what it
      moves and what moves it, each setting's help: ModuleGeneral) and Settings (a stage's settings, a modulator's
      editor and what it moves, a macro's targets, the sampler's kit). The panel lies over the page, and its arrows
@@ -9,7 +11,6 @@
   import KitPanel from './KitPanel.svelte';
   import SoundGeneral from './SoundGeneral.svelte';
   import GraphView from './GraphView.svelte';
-  import Section from './Section.svelte';
   import CodeView from './CodeView.svelte';
   import Tabs from './Tabs.svelte';
   import SidePanel from './SidePanel.svelte';
@@ -78,16 +79,17 @@
     const i = s.tableRows.findIndex((r) => r.key === s.panel?.id), r = i >= 0 ? s.tableRows[i + d] : null;
     return r ? () => s.openPanel(r.kind, r.key) : null;
   };
-  const TABS = [{ id: 'audio', label: 'Audio' }, { id: 'mod', label: 'Modulation' }, { id: 'graph', label: 'Graph' }, { id: 'code', label: 'Code' }, { id: 'general', label: 'Info' }];
+  const TABS = [{ id: 'audio', label: 'Instrument' }, { id: 'fx', label: 'Effects' }, { id: 'mod', label: 'Modulation' }, { id: 'macro', label: 'Macros' },
+                { id: 'graph', label: 'Graph' }, { id: 'code', label: 'Code' }, { id: 'general', label: 'Info' }];
 </script>
 
 <Tabs items={TABS} value={s.synthTab} onpick={(id) => (s.synthTab = id)} label="Sound" />
 {#if s.synthTab === 'general'}<SoundGeneral />
 {:else if s.synthTab === 'graph'}<div class="graph"><GraphView onpick={pick} /></div>
 {:else if s.synthTab === 'code'}<CodeView doc="sound" />
-{:else if s.synthTab === 'mod'}<SynthTable scope="mod" />
-{:else}<Section icon="engine" title="Instrument" note={s.engine?.name ?? ''}><SynthTable scope="audio" /></Section>
-  <Section icon="effects" title="Effects" note="in the order the sound goes through them"><EffectChain /></Section>{/if}
+{:else if s.synthTab === 'fx'}<p class="note muted">In the order the sound goes through them</p><EffectChain />
+{:else if s.synthTab === 'mod' || s.synthTab === 'macro'}<SynthTable scope={s.synthTab} />
+{:else}<SynthTable scope="audio" />{/if}
 
 {#if P}
   <SidePanel title={P.title} sub={P.sub} wide={P.wide} onclose={s.closePanel} onprev={step(-1)} onnext={step(1)}
@@ -104,4 +106,5 @@
 
 <style>
   .graph { padding: 8px 0; }
+  .note { margin: 4px 0 10px; font-size: 11.5px; }
 </style>

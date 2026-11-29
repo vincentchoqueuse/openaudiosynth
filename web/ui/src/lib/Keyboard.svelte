@@ -55,9 +55,9 @@
 <svelte:window onkeydown={kd} onkeyup={ku} onblur={() => down.forEach(off)} />
 <div class="keys-wrap">
   <div class="oct">
-    <button aria-label="Octave down" onclick={() => setOctave(octave - 1)}>−</button>
-    <span>C{octave}</span>
     <button aria-label="Octave up" onclick={() => setOctave(octave + 1)}>+</button>
+    <span>C{octave}</span>
+    <button aria-label="Octave down" onclick={() => setOctave(octave - 1)}>−</button>
     <button class="hold" class:on={hold} aria-pressed={hold} onclick={() => setHold(!hold)} title="Hold: notes stay until played again">Hold</button>
   </div>
   <div class="keys">

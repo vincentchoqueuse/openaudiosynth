@@ -394,13 +394,11 @@ footer { grid-area: foot; border-top: 1px solid var(--line); padding: 3px 32px 1
 .mseg .sus { stroke: var(--text); stroke-opacity: .5; stroke-dasharray: 2 4; }
 .mseg .playhead { stroke: var(--accent); stroke-width: 1.5; opacity: .85; }
 
-/* ---- signal chain (ChainView): blocks along the signal, modulators as chips below ---- */
+/* ---- signal chain (GraphView): blocks along the signal, what moves each as pictograms under it ---- */
 .chain { margin: 4px 0 2px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; }
 .chain .scroll { overflow-x: auto; overflow-y: hidden; padding-bottom: 4px; }
 .chain svg { display: block; overflow: visible; }
 .chain .wire { fill: none; stroke: var(--muted); stroke-width: 1.5; }
-.chain .modwire { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 4 3; opacity: .9; }
-.chain .modwire.route { stroke: var(--warn); }
 .chain .block rect { fill: var(--surface); stroke: var(--track); stroke-width: 1.2; }
 .chain .block.source rect { fill: var(--accent-soft); }
 .chain .block.fx rect { fill: var(--bg); }
@@ -413,17 +411,7 @@ footer { grid-area: foot; border-top: 1px solid var(--line); padding: 3px 32px 1
 .chain .badge path.fill { fill: var(--accent); stroke: none; }
 .chain .badge.macro path { stroke: var(--warn); } .chain .badge.macro path.fill { fill: var(--warn); }
 .chain .badge:hover rect { stroke: var(--accent); }
-.chain .block.target rect { stroke: var(--accent); stroke-width: 2; }
-.chain .block.pick, .chain .chip.pick { cursor: pointer; outline: none; }
-.chain .block.pick:hover rect, .chain .block.pick:focus-visible rect { stroke: var(--accent); }
-.chain .chip { cursor: default; padding: 0; background: none; }
-.chain .chip rect { fill: var(--bg); stroke: var(--accent); stroke-opacity: .5; }
-.chain .chip.route rect { stroke: var(--warn); }
-.chain .chip.voice rect { stroke: var(--muted); }
-.chain .chip text { fill: var(--text); font: 11px var(--mono); pointer-events: none; }
-.chain .chip.pick:hover rect, .chain .chip.pick:focus-visible rect, .chain .chip.hot rect { stroke-opacity: 1; fill: var(--accent-soft); }
-.chain .led { fill: var(--track); }
-.chain .led.on { fill: var(--ok); }
+.chain .block.pick, .chain .block.pick:hover rect, .chain .block.pick:focus-visible rect { stroke: var(--accent); }
 
 /* ---- a narrower top bar: the meters go first (a 13-inch laptop), then the views become icons and the tempo loses
    its unit (a tablet), so the bar always keeps one line ---- */

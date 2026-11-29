@@ -1,7 +1,6 @@
 <!-- SynthTab.svelte — the Synth view, a record with its tabs: Audio (what makes the sound: the effect chain, then the
      instrument's stages and the effects in one table with a search, tags and On / Off: SynthTable, a row opening
-     in the side panel), Modulation (what moves it: the modulators and the macros, the same way), Graph (its signal path in levels, Event, Engine, Transform, Output, each entered with a click: GraphView over ChainView, only what is
-     active), Code (the sound's patch file: CodeView) and General (the sound as fields: SoundGeneral). Configure on a row, or a click on a block of the signal path, opens the module in
+     in the side panel), Modulation (what moves it: the modulators and the macros, the same way), Graph (its signal path on one line, from the notes to the speakers, only what is on: GraphView), Code (the sound's patch file: CodeView) and General (the sound as fields: SoundGeneral). Configure on a row, or a click on a block of the signal path, opens the module in
      the side panel (SidePanel) with the same two tabs: General (what it is and does, where its signal goes, what it
      moves and what moves it, each setting's help: ModuleGeneral) and Settings (a stage's settings, a modulator's
      editor and what it moves, a macro's targets, the sampler's kit). The panel lies over the page, and its arrows
@@ -27,14 +26,8 @@
   import { human } from './naming.js';
   import * as R from './routes.js';
 
-  // a block of the signal path, or one of its modulator chips: it opens in the panel
-  function pick(st, kind) {
-    if (kind === 'route') {
-      const m = modRows().find((x) => R.srcName(x.src) === st.label || x.label === st.label);
-      return m && s.openPanel('mod', m.key);
-    }
-    s.openPanel('stage', st.id);
-  }
+  // a block of the signal path: it opens in the panel
+  const pick = (st) => s.openPanel('stage', st.id);
 
   const routesOf = (m) => m.kinds.flatMap((kind) => R.keys(kind).map((k) => R.get(s, k))).filter((x) => x.src && x.srcLabel === m.src);
   // what the panel shows: its title, what it is, and for General its fields and settings

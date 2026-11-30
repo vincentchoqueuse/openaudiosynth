@@ -271,6 +271,63 @@ static void bass_double_decay(float *L, float *R)
     CHECK(early < 10.0f, "C2 prompt sound: %.1f dB/s (plucked if it dies as fast as the middle's)", (double)early);
 }
 
+/* the voicing settings: each moves the sound the way it says, in a held note (start: 50 ms in; late: from start + 1 s) */
+typedef struct { float start, late, cen; } shot_t;
+static shot_t shot(float *L, float *R, int id, float value, int note, int vel, int board)
+{
+    start();
+    if (board)
+        set_p(PIANO_P_SOUNDBOARD, 0.8f);
+    set_p(id, value);
+    midi3(0x90, (uint8_t)note, (uint8_t)vel);
+    render(L, R, 48000 * 3);
+    return (shot_t){rms(L + 2400, 4800), rms(L + 50400, 4800), centroid(L + 2400, 4800)};
+}
+static void voicing(float *L, float *R)
+{
+    shot_t a = shot(L, R, PIANO_P_BRIDGE, 0.0f, 60, 100, 0), b = shot(L, R, PIANO_P_BRIDGE, 6.0f, 60, 100, 0);
+    printf("  bridge 0 / 6: C4 loses %.1f / %.1f dB in its first second\n", (double)db(a.start, a.late),
+           (double)db(b.start, b.late));
+    CHECK(db(b.start, b.late) > db(a.start, a.late) + 6.0f, "bridge: %.1f vs %.1f dB", (double)db(b.start, b.late),
+          (double)db(a.start, a.late));
+    a = shot(L, R, PIANO_P_BASS_SUSTAIN, 0.0f, 36, 100, 0), b = shot(L, R, PIANO_P_BASS_SUSTAIN, 2.0f, 36, 100, 0);
+    printf("  bass_sustain 0 / 2: C2 loses %.1f / %.1f dB in its first second\n", (double)db(a.start, a.late),
+           (double)db(b.start, b.late));
+    CHECK(db(a.start, a.late) > db(b.start, b.late) + 4.0f, "bass_sustain: %.1f vs %.1f dB", (double)db(a.start, a.late),
+          (double)db(b.start, b.late));
+    a = shot(L, R, PIANO_P_DECAY_TRACK, 0.0f, 84, 100, 0), b = shot(L, R, PIANO_P_DECAY_TRACK, 2.0f, 84, 100, 0);
+    printf("  decay_track 0 / 2: C6 loses %.1f / %.1f dB in its first second\n", (double)db(a.start, a.late),
+           (double)db(b.start, b.late));
+    CHECK(db(b.start, b.late) > db(a.start, a.late) + 6.0f, "decay_track: %.1f vs %.1f dB", (double)db(b.start, b.late),
+          (double)db(a.start, a.late));
+    a = shot(L, R, PIANO_P_HAMMER_MASS, 0.25f, 48, 90, 0), b = shot(L, R, PIANO_P_HAMMER_MASS, 4.0f, 48, 90, 0);
+    printf("  hammer_mass 0.25 / 4: C3 centroid %.0f / %.0f Hz, level %+.1f dB\n", (double)a.cen, (double)b.cen,
+           (double)db(b.start, a.start));
+    CHECK(b.cen < 0.8f * a.cen, "hammer_mass: centroid %.0f (light) vs %.0f Hz (heavy)", (double)a.cen, (double)b.cen);
+    a = shot(L, R, PIANO_P_VELOCITY_CURVE, 0.5f, 60, 40, 0), b = shot(L, R, PIANO_P_VELOCITY_CURVE, 3.0f, 60, 40, 0);
+    printf("  velocity_curve 0.5 / 3: C4 at velocity 40 %+.1f dB apart\n", (double)db(a.start, b.start));
+    CHECK(db(a.start, b.start) > 12.0f, "velocity_curve: %.1f dB", (double)db(a.start, b.start));
+    a = shot(L, R, PIANO_P_BOARD_TONE, -6.0f, 60, 100, 1), b = shot(L, R, PIANO_P_BOARD_TONE, 6.0f, 60, 100, 1);
+    printf("  board_tone -6 / +6: C4 centroid %.0f / %.0f Hz\n", (double)a.cen, (double)b.cen);
+    CHECK(b.cen > 1.3f * a.cen, "board_tone: centroid %.0f (dark) vs %.0f Hz (bright)", (double)a.cen, (double)b.cen);
+    /* the board's own ring once the note is stopped short: 50 ms after the dampers */
+    float ring[2];
+    for (int k = 0; k < 2; k++) {
+        start();
+        set_p(PIANO_P_SOUNDBOARD, 0.8f);
+        set_p(PIANO_P_DAMPER, 0.03f);
+        set_p(PIANO_P_BOARD_DAMPING, k ? 4.0f : 0.25f);
+        midi3(0x90, 48, 100);
+        render(L, R, 24000);
+        const float on = rms(L + 19200, 4800);
+        midi3(0x80, 48, 0);
+        render(L, R, 4800);
+        ring[k] = db(rms(L + 2400, 2400), on);
+    }
+    printf("  board_damping 0.25 / 4: %.1f / %.1f dB 50 ms after the dampers\n", (double)ring[0], (double)ring[1]);
+    CHECK(ring[0] > ring[1] + 3.0f, "board_damping: %.1f vs %.1f dB", (double)ring[0], (double)ring[1]);
+}
+
 /* the board falls silent with no note and is no longer computed */
 static void board_rests(void)
 {
@@ -382,6 +439,7 @@ void suite_piano(void)
     phantom(L, R);
     soundboard(L, R);
     bass_double_decay(L, R);
+    voicing(L, R);
     board_rests();
     macros(L, R);
     bounded_and_deterministic(L, R);

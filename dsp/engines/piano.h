@@ -48,6 +48,9 @@ enum {
     PIANO_P_PHANTOM,
     /* appended: the soundboard, how much of the sound comes through it and its size */
     PIANO_P_SOUNDBOARD, PIANO_P_BOARD_SIZE,
+    /* appended: what was fixed in the model, now set by ear (their defaults keep the sound as it was) */
+    PIANO_P_BRIDGE, PIANO_P_BASS_SUSTAIN, PIANO_P_DECAY_TRACK, PIANO_P_HAMMER_MASS, PIANO_P_VELOCITY_CURVE,
+    PIANO_P_BOARD_DAMPING, PIANO_P_BOARD_TONE,
     PIANO_P_COUNT
 };
 extern const param_desc_t piano_params[PIANO_P_COUNT];
@@ -85,6 +88,7 @@ typedef struct {
     reso_t board[2][PIANO_BOARD];   /* the soundboard: left and right resonances */
     float board_g[2][PIANO_BOARD];   /* their gains (random signs, the board's tilt, normalized) */
     float board_prev, board_size;    /* amount of the last block, size the resonances were built for */
+    float board_damping, board_tone; /* and their damping and tone */
     uint32_t board_built;            /* when */
     int board_on;                    /* 0 once it has fallen silent with no note (no longer computed) */
     uint32_t version, blocks;        /* settings changed / blocks rendered */

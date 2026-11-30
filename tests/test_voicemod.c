@@ -253,6 +253,35 @@ void suite_voicemod(void)
     CHECK(a_bent > a_plain + 40.0f && e5 > a_plain + 40.0f, "MPE: 466 Hz %.1f dB, 440 Hz %.1f dB, E5 %.1f dB",
           (double)a_bent, (double)a_plain, (double)e5);
 
+    /* MPE, two fingers on the same key (channels 2 and 3): lifting the first leaves the second sounding */
+    sine_sustain();
+    setpart(SYNTH_PART_MPE, 1.0f);
+    midi3(0x91, 69, 100);
+    midi3(0x92, 69, 100);
+    render(N / 2);
+    const float both = rms(L + N / 4, N / 4);
+    midi3(0x81, 69, 0);
+    render(N / 2);
+    const float one = rms(L + N / 4, N / 4);
+    midi3(0x82, 69, 0);
+    render(N);
+    const float none = rms(L + N / 2, N / 2);
+    CHECK(one > 0.5f * both && none < 0.01f * both, "MPE same key: %.4f with both, %.4f after the first lifts, %.5f after both",
+          (double)both, (double)one, (double)none);
+
+    /* CC 120 (all sound off) also forgets the held notes: a latched arpeggio stops for good */
+    sine_sustain();
+    setpart(SYNTH_PART_ARP, 1.0f);
+    setpart(SYNTH_PART_ARP_HOLD, 1.0f);
+    midi3(0x90, 60, 100);
+    midi3(0x90, 64, 100);
+    render(N / 2);
+    const float arp = rms(L, N / 2);
+    midi3(0xB0, 120, 0);
+    render(N);
+    const float after = rms(L + N / 4, N - N / 4);
+    CHECK(arp > 0.01f && after < 1e-4f, "CC 120: a latched arpeggio goes on (%.5f, was %.4f)", (double)after, (double)arp);
+
     /* Fourier LFO shape: b1 = 1 is a sine; a2 alone is a cosine at twice the rate; any coefficients stay in -1..1 */
     {
         float c[2 * VM_FOURIER_H] = {0};

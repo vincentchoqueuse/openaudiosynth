@@ -9,6 +9,8 @@
 
 #define TEMPO_WRAP_BEATS 1536.0f /* beat position wraps every 384 bars of 4/4 */
 
+#define TEMPO_BEFORE_FIRST_TICK 0xFFFFFFFFu /* `ticks` after a start: the next clock is the beat's 0 */
+
 typedef struct {
     float sr;
     float bpm;          /* current tempo */

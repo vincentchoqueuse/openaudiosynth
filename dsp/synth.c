@@ -209,15 +209,22 @@ static int part_listens(const synth_part_t *pt, int channel)
     return pt->ops && !pt->switching && (ch == 0 || ch == channel + 1 || part_p(pt, SYNTH_PART_MPE) > 0.5f);
 }
 
-static void part_notes_off(synth_part_t *pt)
+/* the part forgets its held notes: what it sends to the engine, the MPE channels, the note effects (a latched
+ * arpeggio), the modulation's count of held keys */
+static void part_forget_notes(synth_part_t *pt)
 {
-    vpoly_all_notes_off(pt->ops->poly(&pt->eng));
     for (int k = 0; k < 128; k++)
         pt->sounding_note[k] = 0xFF;
     for (int c = 0; c < 16; c++) /* MPE: no channel owns a note any more */
         pt->mpe_note[c] = -1;
     notefx_reset(&pt->nfx);
     partmod_all_notes_off(&pt->mod);
+}
+
+static void part_notes_off(synth_part_t *pt)
+{
+    vpoly_all_notes_off(pt->ops->poly(&pt->eng));
+    part_forget_notes(pt);
 }
 
 /* a note out of the note effects, to the engine (on: at `offset` samples into the block) */
@@ -301,7 +308,7 @@ static void part_midi(synth_part_t *pt, int channel, int type, int d1, int d2, i
             const int note = d1 + (int)part_p(pt, SYNTH_PART_TRANSPOSE);
             if (note < 0 || note > 127)
                 return;
-            if (pt->sounding_note[d1] != 0xFF) {
+            if (pt->sounding_note[d1] != 0xFF && !mpe) { /* (MPE: another finger on this key, it shares the voice) */
                 if (pt->sounding_note[d1] != note)
                     vpoly_note_off(poly, pt->sounding_note[d1]); /* transposition changed while held */
                 partmod_note_off(&pt->mod);
@@ -320,9 +327,21 @@ static void part_midi(synth_part_t *pt, int channel, int type, int d1, int d2, i
         /* velocity 0 = note-off */
         /* fallthrough */
     case 0x80:
+        if (len >= 3 && mpe) { /* MPE: the note of this channel; released once no other finger holds its key */
+            const int note = pt->mpe_note[channel];
+            if (note < 0)
+                return;
+            pt->mpe_note[channel] = -1;
+            partmod_note_off(&pt->mod);
+            for (int c = 0; c < 16; c++)
+                if (pt->mpe_note[c] == note)
+                    return;
+            vpoly_note_off(poly, note);
+            if (pt->sounding_note[d1] == note)
+                pt->sounding_note[d1] = 0xFF;
+            return;
+        }
         if (len >= 3 && pt->sounding_note[d1] != 0xFF) {
-            if (mpe && pt->mpe_note[channel] == pt->sounding_note[d1])
-                pt->mpe_note[channel] = -1;
             vpoly_note_off(poly, pt->sounding_note[d1]);
             pt->sounding_note[d1] = 0xFF;
             partmod_note_off(&pt->mod);
@@ -343,7 +362,7 @@ static void part_midi(synth_part_t *pt, int channel, int type, int d1, int d2, i
                 o->mod_wheel(&pt->eng, v);
             return;
         case 64: vpoly_sustain(poly, d2 >= 64); return;
-        case 120: vpoly_all_sound_off(poly); return;
+        case 120: vpoly_all_sound_off(poly), part_forget_notes(pt); return; /* silent at once, nothing held */
         case 123: part_notes_off(pt); return;
         default: {
             const int mac = partmod_macro_cc(&pt->mod, d1); /* a macro's CC (macro<k>_cc) comes first */

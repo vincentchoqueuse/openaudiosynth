@@ -48,8 +48,8 @@ void tempo_clock(tempo_t *t, uint32_t time)
 {
     if (!t->external)
         return;
-    if (t->have_tick) {
-        const float dt = (float)(uint32_t)(time - t->last_tick);
+    const float dt = (float)(uint32_t)(time - t->last_tick);
+    if (t->have_tick && dt > 0.0f) { /* (two ticks stamped alike, from a host that gives no offset: no estimate) */
         if (t->period <= 0.0f)
             t->period = dt;
         else if (dt > 0.5f * t->period && dt < 2.0f * t->period)
@@ -62,7 +62,7 @@ void tempo_clock(tempo_t *t, uint32_t time)
     t->last_tick = time;
     t->have_tick = 1;
     if (t->running) {
-        t->ticks++;
+        t->ticks++; /* the first clock after a start is the beat's 0 (ticks starts at -1) */
         /* lock the position to the tick count (the clock is the reference) */
         t->tick_beat = (float)(t->ticks % (uint32_t)(TEMPO_WRAP_BEATS * 24.0f)) * (1.0f / 24.0f);
         t->beat = t->tick_beat;
@@ -73,7 +73,7 @@ void tempo_clock(tempo_t *t, uint32_t time)
 
 void tempo_start(tempo_t *t)
 {
-    t->ticks = 0;
+    t->ticks = TEMPO_BEFORE_FIRST_TICK;
     t->beat = t->tick_beat = 0.0f;
     tempo_sync_internal(t);
     t->since_tick = 0.0f;
@@ -87,6 +87,8 @@ void tempo_advance(tempo_t *t, int n)
 {
     if (!t->running)
         return;
+    if (t->external && t->ticks == TEMPO_BEFORE_FIRST_TICK)
+        return; /* started, waiting for the first clock: at 0 */
     if (t->external && t->have_tick) {
         /* between ticks: extrapolate from the smoothed period, never past the next tick */
         t->since_tick += (float)n;

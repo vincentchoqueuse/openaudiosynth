@@ -51,8 +51,20 @@ void suite_tempo(void)
         next = tick + 1;
     }
     CHECK(fabsf(t.bpm - 128.0f) < 0.5f, "midi clock: %.2f BPM (128 expected)", (double)t.bpm);
-    CHECK(fabsf(t.beat - (float)next / 24.0f) < 1e-4f, "midi clock: beat %.4f, ticks say %.4f", (double)t.beat,
-          (double)next / 24.0);
+    /* the first clock after the start is the beat's 0 (MIDI: Start, then the clock that plays the first step) */
+    CHECK(fabsf(t.beat - (float)(next - 1) / 24.0f) < 1e-4f, "midi clock: beat %.4f, ticks say %.4f", (double)t.beat,
+          (double)(next - 1) / 24.0);
+    /* two clocks with the same time stamp (a host that gives no offset, several ticks in one buffer): the tempo
+     * holds */
+    {
+        const float bpm = t.bpm;
+        const uint32_t at = now + 900;
+        tempo_clock(&t, at);
+        tempo_clock(&t, at);
+        tempo_clock(&t, at + 998); /* the next one 60 samples late (jitter): smoothed, not taken as the tempo */
+        CHECK(fabsf(t.bpm - bpm) < 1.0f, "midi clock: two ticks stamped alike moved the tempo from %.2f to %.2f BPM",
+              (double)bpm, (double)t.bpm);
+    }
     /* between ticks the position moves on, but never past the next tick */
     const float b0 = t.beat;
     tempo_advance(&t, 400);

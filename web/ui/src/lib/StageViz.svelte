@@ -1,11 +1,14 @@
 <!-- StageViz.svelte — a small drawing at the top of a stage's card, from its parameters as they are: an oscillator's
      wave (a "..._wave" choice, with its pulse width), a filter's response (cutoff and resonance, its mode: low-, band-,
      high-pass or notch, 12 or 24 dB, frequency on a log axis 20 Hz .. 20 kHz), an envelope's shape (attack, decay,
-     sustain, release, on a square-root time axis so short and long times both show) or an LFO's two cycles (a rate
-     and a wave). Nothing when the stage is none of these. Drawn, not computed by the DSP: a picture of the settings. -->
+     sustain, release, on a square-root time axis so short and long times both show), an LFO's two cycles (a rate
+     and a wave) or the Dynamics' curve (the velocity out against the velocity in, the diagonal as played). Nothing
+     when the stage is none of these. Drawn, not computed by the DSP: a picture of the settings. -->
 <script module>
-  // what a stage draws ('env', 'lfo', 'osc', 'filter'), or null: nothing (its panel then has no Shape section)
+  // what a stage draws ('env', 'lfo', 'osc', 'filter', 'velocity'), or null: nothing (its panel then has no Shape
+  // section)
   export function vizKind(st, params, get) {
+    if (st.id === 'dynamics') return 'velocity';
     const find = (re) => params.find((d) => re.test(d.name));
     const wave = find(/(^|_)wave$/), rate = find(/(^|_)rate$/);
     if (find(/(^|_)attack$/) && find(/(^|_)release$/)) return 'env';
@@ -18,13 +21,15 @@
 
 <script>
   import { wave } from './waves.js';
+  import { velocityOut } from './velcurve.js';
   let { st, params, get } = $props(); // the stage, its parameter descriptors, value by name
 
-  const W = 240, H = 46, P = 3;
+  const W = 240, P = 3;
   const find = (re) => params.find((d) => re.test(d.name));
   const label = (d) => (d?.labels ? d.labels[Math.round(get(d.name) - d.min)] : null);
 
   const kind = $derived(vizKind(st, params, get));
+  const H = $derived(kind === 'velocity' ? 120 : 46); /* a curve of one value against another: nearly square */
 
   const line = (pts) => pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
   const Y = (v) => H / 2 - v * (H / 2 - P);
@@ -59,6 +64,17 @@
       }
       return line(pts);
     }
+    if (kind === 'velocity') { /* off: as played */
+      const on = get('dynamics') > 0.5;
+      const c = { curve: get('dynamics_curve'), compress: get('dynamics_compress'), gain: get('dynamics_gain'),
+                  min: get('dynamics_min'), max: get('dynamics_max') };
+      const pts = [];
+      for (let i = 0; i <= 127; i++) {
+        const v = i / 127, o = on ? velocityOut(c, v) : v;
+        pts.push([P + (W - 2 * P) * v, H - P - (H - 2 * P) * o]);
+      }
+      return line(pts);
+    }
     if (kind === 'env') {
       const v = (re, def) => { const d = find(re); return d ? get(d.name) : def; };
       const a = v(/(^|_)attack$/, 0.01), dcy = v(/(^|_)decay$/, 0.3), s = v(/(^|_)sustain$/, 0.7), rel = v(/(^|_)release$/, 0.5);
@@ -75,10 +91,11 @@
 </script>
 
 {#if kind && path}
-  <svg class="stageviz" viewBox="0 0 {W} {H}" preserveAspectRatio="none" aria-hidden="true">
-    {#if kind !== 'env' && kind !== 'filter'}<line x1="0" x2={W} y1={H / 2} y2={H / 2} class="axis" />{/if}
+  <svg class="stageviz" viewBox="0 0 {W} {H}" preserveAspectRatio="none" aria-hidden="true" style="height: {H}px">
+    {#if kind === 'velocity'}<line x1={P} x2={W - P} y1={H - P} y2={P} class="axis" />
+    {:else if kind !== 'env' && kind !== 'filter'}<line x1="0" x2={W} y1={H / 2} y2={H / 2} class="axis" />{/if}
     {#if kind === 'filter'}<line x1="0" x2={W} y1={P + (18 / 54) * (H - 2 * P)} y2={P + (18 / 54) * (H - 2 * P)} class="axis" />{/if}
-    <path d={kind === 'env' ? `${path} Z` : kind === 'filter' ? `${path} L${W - P},${H} L${P},${H} Z` : `${path} L${W - P},${H / 2} L${P},${H / 2} Z`} class="fill" />
+    <path d={kind === 'env' ? `${path} Z` : kind === 'filter' || kind === 'velocity' ? `${path} L${W - P},${H} L${P},${H} Z` : `${path} L${W - P},${H / 2} L${P},${H / 2} Z`} class="fill" />
     <path d={path} class="stroke" />
   </svg>
 {/if}

@@ -119,7 +119,7 @@ the echoes) -> master -> DC blocker -> soft clipper. All effects are off by defa
 | `autopan_rate` | 0.05 .. 10 Hz | 0.5 | yes | `fx.autopan.rate` | speed of the auto-pan when free: 0.1-0.5 Hz a slow drift, 2-6 Hz a rotating speaker's tremble |
 | `autopan_sync` | off, 1/32, 1/16t, 1/16, 1/16d, 1/8t, 1/8, 1/8d, 1/4t, 1/4, 1/4d, 1/2, 1/2d, 1, 2, 4, 8 | off |  | `fx.autopan.sync` | off = its own rate, or one cycle per tempo division, locked to the beat |
 | `autopan_shape` | sine, triangle | sine |  | `fx.autopan.shape` | sine (smooth) or triangle (it travels at a constant speed and turns at the sides) |
-| `width` | 0 .. 2 | 1 | yes | `fx.width.amount` | stereo width (mid / side): 0 mono, 1 as it is, 2 twice as wide (what is only on one side, made more so) |
+| `stereo_width` | 0 .. 2 | 1 | yes | `fx.width.amount` | stereo width (mid / side): 0 mono, 1 as it is, 2 twice as wide (what is only on one side, made more so) |
 | `fx_slot13` | phaser, flanger, chorus, delay, reverb, tape, gain, drive, outfilter, crush, limiter, eq, autopan, width, rotary, none | none |  | `fx.rack.slot13` | the effect at this place of the rack (the signal goes through the places in order); an effect named twice keeps its first place, one not named goes just before the effect that usually follows it |
 | `fx_slot14` | phaser, flanger, chorus, delay, reverb, tape, gain, drive, outfilter, crush, limiter, eq, autopan, width, rotary, none | none |  | `fx.rack.slot14` | the effect at this place of the rack (the signal goes through the places in order); an effect named twice keeps its first place, one not named goes just before the effect that usually follows it |
 | `fx_slot15` | phaser, flanger, chorus, delay, reverb, tape, gain, drive, outfilter, crush, limiter, eq, autopan, width, rotary, none | none |  | `fx.rack.slot15` | the effect at this place of the rack (the signal goes through the places in order); an effect named twice keeps its first place, one not named goes just before the effect that usually follows it |
@@ -163,11 +163,11 @@ Other MIDI: pitch bend (engine `bend_range`), CC 1 `mod_wheel`, CC 64 `sustain`,
 | `random_skip` | 0 .. 1 | 0 |  | `event.random.skip` | the chance a note is left out (an arpeggio with holes) |
 | `random_pitch` | 0 .. 1 | 0 |  | `event.random.pitch` | the chance a note moves one step of the scale up or down |
 | `dynamics` | off, on | off |  | `event.dynamics.mode` | reshape the velocities as they come in (the keys, a clip), before the other note effects |
-| `velocity_gain` | -64 .. 64 | 0 |  | `event.dynamics.gain` | velocity steps added to every note: -20 plays everything softer, +20 harder |
-| `velocity_compress` | 0 .. 1 | 0 |  | `event.dynamics.compress` | brings the velocities toward the middle (64): 0 as played, 0.5 half the spread, 1 every note alike |
-| `velocity_curve` | -1 .. 1 | 0 |  | `event.dynamics.curve` | the touch: below 0 softer (a hard blow is needed to play loud), above 0 harder (loud comes easily) |
-| `velocity_min` | 1 .. 127 | 1 |  | `event.dynamics.min` | the softest velocity a note can have |
-| `velocity_max` | 1 .. 127 | 127 |  | `event.dynamics.max` | the loudest velocity a note can have |
+| `dynamics_gain` | -64 .. 64 | 0 |  | `event.dynamics.gain` | velocity steps added to every note: -20 plays everything softer, +20 harder |
+| `dynamics_compress` | 0 .. 1 | 0 |  | `event.dynamics.compress` | brings the velocities toward the middle (64): 0 as played, 0.5 half the spread, 1 every note alike |
+| `dynamics_curve` | -1 .. 1 | 0 |  | `event.dynamics.curve` | the touch: below 0 softer (a hard blow is needed to play loud), above 0 harder (loud comes easily) |
+| `dynamics_min` | 1 .. 127 | 1 |  | `event.dynamics.min` | the softest velocity a note can have |
+| `dynamics_max` | 1 .. 127 | 127 |  | `event.dynamics.max` | the loudest velocity a note can have |
 
 ## Modulation (every engine, per part)
 

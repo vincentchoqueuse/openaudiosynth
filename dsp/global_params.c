@@ -23,7 +23,7 @@ const engine_stage_t synth_fx_stages[] = {
     {"drive", "Drive", "fx", "drive_", "gain", NULL, "drive_mix", 0.0f, 1.0f},
     {"eq", "EQ", "fx", "eq eq_", "drive", NULL, "eq", 0.0f, 1.0f},
     {"autopan", "Auto-pan", "fx", "autopan_", "eq", NULL, "autopan_depth", 0.0f, 0.5f},
-    {"width", "Width", "fx", "width", "autopan", NULL, "width", 1.0f, 1.5f},
+    {"width", "Width", "fx", "stereo_width", "autopan", NULL, "stereo_width", 1.0f, 1.5f},
     {"limiter", "Limiter", "fx", "limiter limiter_", "width", NULL, "limiter", 0.0f, 1.0f},
     {"master", "Master", "fx", "master", "limiter", NULL, NULL, 0.0f, 0.0f}, /* after the rack: the output level */
 };
@@ -33,7 +33,7 @@ const int synth_fx_stage_count = (int)(sizeof synth_fx_stages / sizeof synth_fx_
  * their order (dsp/mod/notefx.h) */
 const engine_stage_t synth_event_stages[] = {
     {"input", "Input", "event", "part_channel part_key_lo part_key_hi part_transpose part_mpe part_mpe_bend", "", NULL, NULL, 0.0f, 0.0f},
-    {"dynamics", "Dynamics", "event", "dynamics velocity_", "input", NULL, "dynamics", 0.0f, 1.0f},
+    {"dynamics", "Dynamics", "event", "dynamics dynamics_", "input", NULL, "dynamics", 0.0f, 1.0f},
     {"chord", "Chord", "event", "chord", "dynamics", NULL, "chord", 0.0f, 4.0f},
     {"scale", "Scale", "event", "scale scale_root", "chord", NULL, "scale", 0.0f, 2.0f},
     {"arp", "Arpeggiator", "event", "arp arp_", "scale", NULL, "arp", 0.0f, 1.0f},
@@ -180,15 +180,15 @@ static const param_desc_t part_desc[SYNTH_PART_COUNT] = {
           "the chance a note moves one step of the scale up or down"),
     PARAM(SYNTH_PART_DYNAMICS, "dynamics", "event.dynamics.mode", 0.0f, 1.0f, 0.0f, PARAM_INT, "", 0, param_onoff_labels,
           "reshape the velocities as they come in (the keys, a clip), before the other note effects"),
-    PARAM(SYNTH_PART_VELOCITY_GAIN, "velocity_gain", "event.dynamics.gain", -64.0f, 64.0f, 0.0f, PARAM_INT, "", 0, NULL,
+    PARAM(SYNTH_PART_VELOCITY_GAIN, "dynamics_gain", "event.dynamics.gain", -64.0f, 64.0f, 0.0f, PARAM_INT, "", 0, NULL,
           "velocity steps added to every note: -20 plays everything softer, +20 harder"),
-    PARAM(SYNTH_PART_VELOCITY_COMPRESS, "velocity_compress", "event.dynamics.compress", 0.0f, 1.0f, 0.0f, PARAM_LIN, "", 0,
+    PARAM(SYNTH_PART_VELOCITY_COMPRESS, "dynamics_compress", "event.dynamics.compress", 0.0f, 1.0f, 0.0f, PARAM_LIN, "", 0,
           NULL, "brings the velocities toward the middle (64): 0 as played, 0.5 half the spread, 1 every note alike"),
-    PARAM(SYNTH_PART_VELOCITY_CURVE, "velocity_curve", "event.dynamics.curve", -1.0f, 1.0f, 0.0f, PARAM_LIN, "", 0, NULL,
+    PARAM(SYNTH_PART_VELOCITY_CURVE, "dynamics_curve", "event.dynamics.curve", -1.0f, 1.0f, 0.0f, PARAM_LIN, "", 0, NULL,
           "the touch: below 0 softer (a hard blow is needed to play loud), above 0 harder (loud comes easily)"),
-    PARAM(SYNTH_PART_VELOCITY_MIN, "velocity_min", "event.dynamics.min", 1.0f, 127.0f, 1.0f, PARAM_INT, "", 0, NULL,
+    PARAM(SYNTH_PART_VELOCITY_MIN, "dynamics_min", "event.dynamics.min", 1.0f, 127.0f, 1.0f, PARAM_INT, "", 0, NULL,
           "the softest velocity a note can have"),
-    PARAM(SYNTH_PART_VELOCITY_MAX, "velocity_max", "event.dynamics.max", 1.0f, 127.0f, 127.0f, PARAM_INT, "", 0, NULL,
+    PARAM(SYNTH_PART_VELOCITY_MAX, "dynamics_max", "event.dynamics.max", 1.0f, 127.0f, 127.0f, PARAM_INT, "", 0, NULL,
           "the loudest velocity a note can have"),
 };
 

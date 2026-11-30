@@ -41,6 +41,9 @@ static void check_tables(void)
         const int want = id >= SYNTH_PARAM_PHASER_MIX ? RACK_P_BUS_COUNT + id - SYNTH_PARAM_PHASER_MIX
                          : g >= 1 && id < SYNTH_PARAM_TEMPO ? g - 1 : id;
         CHECK(d && d->id == want, "global %d has id %d", g, d ? d->id : -1);
+        for (int e = 0; d && e < SYNTH_ENGINE_COUNT; e++) /* one name, one parameter */
+            CHECK(param_find(engine_registry[e]->params, engine_registry[e]->param_count, d->name) < 0,
+                  "global %s has the name of a parameter of engine %s", d->name, engine_registry[e]->name);
     }
     /* part and modulation tables: ids, unique names, label counts */
     for (int k = 0; k < SYNTH_PART_COUNT + SYNTH_MOD_COUNT; k++) {
@@ -50,6 +53,9 @@ static void check_tables(void)
               k, d ? d->id : -1);
         if (!d)
             continue;
+        for (int e = 0; e < SYNTH_ENGINE_COUNT; e++) /* one name, one parameter: the interfaces find them by name */
+            CHECK(param_find(engine_registry[e]->params, engine_registry[e]->param_count, d->name) < 0,
+                  "%s %s has the name of a parameter of engine %s", part ? "part" : "mod", d->name, engine_registry[e]->name);
         for (int j = 0; j < k; j++) {
             const param_desc_t *o = j < SYNTH_PART_COUNT ? synth_part_param_info(j) : synth_mod_param_info(j - SYNTH_PART_COUNT);
             CHECK(strcmp(o->name, d->name) && strcmp(o->role, d->role), "shared tables: %s duplicates %s", d->name, o->name);

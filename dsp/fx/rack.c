@@ -159,7 +159,7 @@ const param_desc_t rack_params[RACK_P_COUNT] = {
           0, tempo_div_labels, "off = its own rate, or one cycle per tempo division, locked to the beat"),
     PARAM(RACK_P_AUTOPAN_SHAPE, "autopan_shape", "fx.autopan.shape", 0.0f, 1.0f, 0.0f, PARAM_INT, "", 0, pan_shape_labels,
           "sine (smooth) or triangle (it travels at a constant speed and turns at the sides)"),
-    PARAM(RACK_P_WIDTH, "width", "fx.width.amount", 0.0f, 2.0f, 1.0f, PARAM_LIN, "", 1, NULL,
+    PARAM(RACK_P_WIDTH, "stereo_width", "fx.width.amount", 0.0f, 2.0f, 1.0f, PARAM_LIN, "", 1, NULL,
           "stereo width (mid / side): 0 mono, 1 as it is, 2 twice as wide (what is only on one side, made more so)"),
     SLOT(12, 13), SLOT(13, 14), SLOT(14, 15),
     PARAM(RACK_P_ROTARY_MIX, "rotary_mix", "fx.rotary.mix", 0.0f, 1.0f, 0.0f, PARAM_LIN, "", 1, NULL,

@@ -147,7 +147,13 @@
         "random": {"type": "enum", "choices": ["off", "on"], "default": "off", "realtime": false, "role": "event.random.mode", "help": "a little chance on each note: its velocity, whether it plays, and its pitch (one step of the scale)"},
         "random_velocity": {"type": "float", "range": [0, 1], "default": 0.3, "realtime": false, "role": "event.random.velocity", "help": "how much the velocity varies (1: up to 60 % either way)"},
         "random_skip": {"type": "float", "range": [0, 1], "default": 0, "realtime": false, "role": "event.random.skip", "help": "the chance a note is left out (an arpeggio with holes)"},
-        "random_pitch": {"type": "float", "range": [0, 1], "default": 0, "realtime": false, "role": "event.random.pitch", "help": "the chance a note moves one step of the scale up or down"}
+        "random_pitch": {"type": "float", "range": [0, 1], "default": 0, "realtime": false, "role": "event.random.pitch", "help": "the chance a note moves one step of the scale up or down"},
+        "dynamics": {"type": "enum", "choices": ["off", "on"], "default": "off", "realtime": false, "role": "event.dynamics.mode", "help": "reshape the velocities as they come in (the keys, a clip), before the other note effects"},
+        "velocity_gain": {"type": "int", "range": [-64, 64], "default": 0, "realtime": false, "role": "event.dynamics.gain", "help": "velocity steps added to every note: -20 plays everything softer, +20 harder"},
+        "velocity_compress": {"type": "float", "range": [0, 1], "default": 0, "realtime": false, "role": "event.dynamics.compress", "help": "brings the velocities toward the middle (64): 0 as played, 0.5 half the spread, 1 every note alike"},
+        "velocity_curve": {"type": "float", "range": [-1, 1], "default": 0, "realtime": false, "role": "event.dynamics.curve", "help": "the touch: below 0 softer (a hard blow is needed to play loud), above 0 harder (loud comes easily)"},
+        "velocity_min": {"type": "int", "range": [1, 127], "default": 1, "realtime": false, "role": "event.dynamics.min", "help": "the softest velocity a note can have"},
+        "velocity_max": {"type": "int", "range": [1, 127], "default": 127, "realtime": false, "role": "event.dynamics.max", "help": "the loudest velocity a note can have"}
     }
   },
   "modulation": {

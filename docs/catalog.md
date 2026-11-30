@@ -160,6 +160,12 @@ Other MIDI: pitch bend (engine `bend_range`), CC 1 `mod_wheel`, CC 64 `sustain`,
 | `random_velocity` | 0 .. 1 | 0.3 |  | `event.random.velocity` | how much the velocity varies (1: up to 60 % either way) |
 | `random_skip` | 0 .. 1 | 0 |  | `event.random.skip` | the chance a note is left out (an arpeggio with holes) |
 | `random_pitch` | 0 .. 1 | 0 |  | `event.random.pitch` | the chance a note moves one step of the scale up or down |
+| `dynamics` | off, on | off |  | `event.dynamics.mode` | reshape the velocities as they come in (the keys, a clip), before the other note effects |
+| `velocity_gain` | -64 .. 64 | 0 |  | `event.dynamics.gain` | velocity steps added to every note: -20 plays everything softer, +20 harder |
+| `velocity_compress` | 0 .. 1 | 0 |  | `event.dynamics.compress` | brings the velocities toward the middle (64): 0 as played, 0.5 half the spread, 1 every note alike |
+| `velocity_curve` | -1 .. 1 | 0 |  | `event.dynamics.curve` | the touch: below 0 softer (a hard blow is needed to play loud), above 0 harder (loud comes easily) |
+| `velocity_min` | 1 .. 127 | 1 |  | `event.dynamics.min` | the softest velocity a note can have |
+| `velocity_max` | 1 .. 127 | 127 |  | `event.dynamics.max` | the loudest velocity a note can have |
 
 ## Modulation (every engine, per part)
 

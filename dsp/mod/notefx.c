@@ -1,5 +1,6 @@
 /* notefx.c — chord, scale, arpeggiator and random on a part's notes (see notefx.h). */
 #include "notefx.h"
+#include "../core/fastmath.h"
 
 const char *const notefx_chord_labels[NOTEFX_CHORD_COUNT + 1] = {
     "off", "octave", "fifth", "power", "major", "minor", "sus2", "sus4", "maj7", "min7", "dom7", "triad", "seventh", NULL};
@@ -137,6 +138,18 @@ void notefx_init(notefx_t *f, float sr, uint32_t seed)
     f->seed = seed;
     f->c = (notefx_cfg_t){.rate = 3, .octaves = 1, .gate = 0.5f, .rnd_velocity = 0.3f};
     notefx_reset(f);
+}
+
+float notefx_velocity(const notefx_cfg_t *c, float v)
+{
+    if (!c->dynamics)
+        return v;
+    if (c->vel_curve != 0.0f && v > 0.0f) /* v^(2^(-1.58 curve)): a curve of +1 is v^(1/3), -1 is v^3 */
+        v = fm_exp2(fm_exp2(-1.5849625f * c->vel_curve) * fm_log2(v));
+    const float mid = 64.0f / 127.0f;
+    v = mid + (v - mid) * (1.0f - c->vel_compress) + c->vel_gain * (1.0f / 127.0f);
+    const float lo = c->vel_min * (1.0f / 127.0f), hi = dsp_maxf(c->vel_max, c->vel_min) * (1.0f / 127.0f);
+    return dsp_clampf(v, lo, hi);
 }
 
 int notefx_active(const notefx_cfg_t *c) { return c->chord > 0 || c->scale > 0 || c->arp > 0 || c->random; }

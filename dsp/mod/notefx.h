@@ -36,6 +36,8 @@ typedef struct {
     float gate;                     /* share of a step the arpeggiated note lasts, 0.05..1 */
     int random;                     /* 0/1 */
     float rnd_velocity, rnd_skip, rnd_pitch; /* 0..1 each */
+    int dynamics;                   /* 0/1: the velocities reshaped as they come in (notefx_velocity) */
+    float vel_gain, vel_compress, vel_curve, vel_min, vel_max; /* steps (of 127), 0..1, -1..1, 1..127, 1..127 */
 } notefx_cfg_t;
 
 /* an output note: on (velocity 0..1, at `offset` samples into the block) or off */
@@ -60,6 +62,9 @@ void notefx_init(notefx_t *f, float sample_rate, uint32_t seed);
 void notefx_reset(notefx_t *f);
 /* new settings; the arpeggiator switched off ends its note */
 void notefx_set(notefx_t *f, const notefx_cfg_t *c, notefx_emit_fn emit, void *ctx);
+/* a key's velocity (0..1) through the dynamics, when they are on: the touch's curve, the compression toward the
+ * middle, the gain, then the floor and the ceiling; untouched when off */
+float notefx_velocity(const notefx_cfg_t *c, float velocity);
 /* is there anything to do (some effect on)? off: notes go straight through */
 int notefx_active(const notefx_cfg_t *c);
 void notefx_note_on(notefx_t *f, int key, float velocity, int offset, notefx_emit_fn emit, void *ctx);

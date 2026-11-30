@@ -299,6 +299,7 @@ the note effects of a part, between the keys and the engine, in a fixed order: c
 - `void notefx_init(notefx_t *f, float sample_rate, uint32_t seed)`
 - `void notefx_reset(notefx_t *f)` — every note forgotten (nothing emitted: the caller silences the engine)
 - `void notefx_set(notefx_t *f, const notefx_cfg_t *c, notefx_emit_fn emit, void *ctx)` — new settings; the arpeggiator switched off ends its note
+- `float notefx_velocity(const notefx_cfg_t *c, float velocity)` — a key's velocity (0..1) through the dynamics, when they are on: the touch's curve, the compression toward the middle, the gain, then the floor and the ceiling; untouched when off
 - `int notefx_active(const notefx_cfg_t *c)` — is there anything to do (some effect on)? off: notes go straight through
 - `void notefx_note_on(notefx_t *f, int key, float velocity, int offset, notefx_emit_fn emit, void *ctx)`
 - `void notefx_note_off(notefx_t *f, int key, notefx_emit_fn emit, void *ctx)`

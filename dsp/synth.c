@@ -263,6 +263,12 @@ static void part_notefx(synth_part_t *pt)
         .rnd_velocity = part_p(pt, SYNTH_PART_RANDOM_VELOCITY),
         .rnd_skip = part_p(pt, SYNTH_PART_RANDOM_SKIP),
         .rnd_pitch = part_p(pt, SYNTH_PART_RANDOM_PITCH),
+        .dynamics = part_p(pt, SYNTH_PART_DYNAMICS) > 0.5f,
+        .vel_gain = part_p(pt, SYNTH_PART_VELOCITY_GAIN),
+        .vel_compress = part_p(pt, SYNTH_PART_VELOCITY_COMPRESS),
+        .vel_curve = part_p(pt, SYNTH_PART_VELOCITY_CURVE),
+        .vel_min = part_p(pt, SYNTH_PART_VELOCITY_MIN),
+        .vel_max = part_p(pt, SYNTH_PART_VELOCITY_MAX),
     };
     if (pt->ops)
         notefx_set(&pt->nfx, &c, part_emit, pt);
@@ -303,8 +309,9 @@ static void part_midi(synth_part_t *pt, int channel, int type, int d1, int d2, i
         if (d2 > 0) {
             if (d1 < (int)part_p(pt, SYNTH_PART_KEY_LO) || d1 > (int)part_p(pt, SYNTH_PART_KEY_HI))
                 return;
+            const float vel = notefx_velocity(&pt->nfx.c, v); /* the dynamics first */
             if (!mpe && notefx_active(&pt->nfx.c)) { /* through the note effects */
-                notefx_note_on(&pt->nfx, d1, v, poly->onset, part_emit, pt);
+                notefx_note_on(&pt->nfx, d1, vel, poly->onset, part_emit, pt);
                 return;
             }
             const int note = d1 + (int)part_p(pt, SYNTH_PART_TRANSPOSE);
@@ -316,8 +323,8 @@ static void part_midi(synth_part_t *pt, int channel, int type, int d1, int d2, i
                 partmod_note_off(&pt->mod);
             }
             pt->sounding_note[d1] = (uint8_t)note;
-            partmod_note_on(&pt->mod, note, v);
-            vpoly_note_on(poly, note, v);
+            partmod_note_on(&pt->mod, note, vel);
+            vpoly_note_on(poly, note, vel);
             if (mpe) { /* the expression sent before the note belongs to it */
                 pt->mpe_note[channel] = (int16_t)note;
                 vpoly_expression(poly, note, -1, pt->mpe_val[channel][0]);

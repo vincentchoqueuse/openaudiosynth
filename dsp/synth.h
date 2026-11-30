@@ -186,6 +186,13 @@ enum {
     SYNTH_PART_RANDOM_VELOCITY,          /* 0 .. 1, default 0.3 */
     SYNTH_PART_RANDOM_SKIP,              /* 0 .. 1: the chance a note is not played */
     SYNTH_PART_RANDOM_PITCH,             /* 0 .. 1: the chance a note moves one step of the scale */
+    /* dynamics: the velocities as they come in, before the other note effects (appended: the ids stay) */
+    SYNTH_PART_DYNAMICS,                 /* off / on */
+    SYNTH_PART_VELOCITY_GAIN,            /* -64 .. +64 velocity steps added, default 0 */
+    SYNTH_PART_VELOCITY_COMPRESS,        /* 0 .. 1: brought toward the middle (64), 1 = all alike; default 0 */
+    SYNTH_PART_VELOCITY_CURVE,           /* -1 (softer) .. 0 .. +1 (harder), default 0 */
+    SYNTH_PART_VELOCITY_MIN,             /* 1 .. 127, default 1 */
+    SYNTH_PART_VELOCITY_MAX,             /* 1 .. 127, default 127 */
     SYNTH_PART_PARAM_END
 };
 

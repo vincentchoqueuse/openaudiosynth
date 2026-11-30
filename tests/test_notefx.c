@@ -6,6 +6,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "engines/micro.h"
+#include "global_params.h"
 #include "mod/notefx.h"
 #include "synth.h"
 #include "test.h"
@@ -191,8 +193,63 @@ static void test_synth_arp(void)
     CHECK(held > 0.05f && after < 1e-3f, "synth arp: peak %.3f held, %.5f after release", (double)held, (double)after);
 }
 
+/* dynamics: off, or on at their neutral settings, a velocity is untouched; the gain adds steps, the compression
+ * halves the spread around 64, the curve softens or hardens the touch, min and max bound it */
+static void test_dynamics(void)
+{
+    notefx_cfg_t c = {0};
+    c.vel_min = 1.0f, c.vel_max = 127.0f;
+    const float v100 = 100.0f / 127.0f, v20 = 20.0f / 127.0f;
+    CHECK(notefx_velocity(&c, v100) == v100, "dynamics off changed a velocity");
+    c.dynamics = 1;
+    CHECK(fabsf(notefx_velocity(&c, v100) - v100) < 1e-6f, "dynamics at rest changed a velocity: %g",
+          (double)(127.0f * notefx_velocity(&c, v100)));
+    c.vel_gain = -20.0f;
+    CHECK(fabsf(127.0f * notefx_velocity(&c, v100) - 80.0f) < 0.01f, "dynamics gain -20: 100 -> %.2f",
+          (double)(127.0f * notefx_velocity(&c, v100)));
+    c.vel_gain = 0.0f, c.vel_compress = 0.5f;
+    CHECK(fabsf(127.0f * notefx_velocity(&c, v100) - 82.0f) < 0.01f && fabsf(127.0f * notefx_velocity(&c, v20) - 42.0f) < 0.01f,
+          "dynamics compress 0.5: 100 -> %.2f, 20 -> %.2f (82, 42 expected)", (double)(127.0f * notefx_velocity(&c, v100)),
+          (double)(127.0f * notefx_velocity(&c, v20)));
+    c.vel_compress = 0.0f, c.vel_curve = -1.0f;
+    const float soft = notefx_velocity(&c, 0.5f);
+    c.vel_curve = 1.0f;
+    const float hard = notefx_velocity(&c, 0.5f);
+    CHECK(fabsf(soft - 0.125f) < 1e-3f && fabsf(hard - 0.7937f) < 1e-3f, "dynamics curve: 0.5 -> %.4f (softer), %.4f (harder)",
+          (double)soft, (double)hard);
+    c.vel_curve = 0.0f, c.vel_min = 30.0f, c.vel_max = 90.0f;
+    CHECK(fabsf(127.0f * notefx_velocity(&c, v100) - 90.0f) < 0.01f && fabsf(127.0f * notefx_velocity(&c, v20) - 30.0f) < 0.01f,
+          "dynamics min 30 max 90: 100 -> %.2f, 20 -> %.2f", (double)(127.0f * notefx_velocity(&c, v100)),
+          (double)(127.0f * notefx_velocity(&c, v20)));
+
+    /* in a part: the dynamics on with a gain of -60 play a note of velocity 127 like one of 67 (micro: level follows
+     * velocity) */
+    float lev[2];
+    for (int k = 0; k < 2; k++) {
+        static float l[9600], r[9600];
+        synth_t *s = synth_default();
+        synth_init(s, 48000.0f);
+        synth_set_engine(s, SYNTH_ENGINE_MICRO);
+        synth_set_param(s, MICRO_P_VELOCITY, 1.0f);
+        synth_set_param(s, MICRO_P_SUSTAIN, 1.0f);
+        if (k) {
+            synth_set_param(s, SYNTH_PART_DYNAMICS, 1.0f);
+            synth_set_param(s, SYNTH_PART_VELOCITY_GAIN, param_to_norm(synth_part_param_info(SYNTH_PART_VELOCITY_GAIN -
+                                                                                              SYNTH_PART_PARAM), -60.0f));
+        }
+        const uint8_t on[3] = {0x90, 69, 127};
+        synth_midi(s, on, 3, 0);
+        for (int i = 0; i < 9600; i += 64)
+            synth_render(s, l + i, r + i, 64);
+        lev[k] = rms(l + 4800, 4800);
+    }
+    CHECK(fabsf(lev[1] / lev[0] - 67.0f / 127.0f) < 0.05f, "dynamics in a part: level x%.3f (x%.3f expected)",
+          (double)(lev[1] / lev[0]), (double)(67.0f / 127.0f));
+}
+
 void suite_notefx(void)
 {
+    test_dynamics();
     test_chords();
     test_arp();
     test_random();

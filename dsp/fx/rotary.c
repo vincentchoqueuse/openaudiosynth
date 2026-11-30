@@ -1,7 +1,8 @@
 /* rotary.c — the rotating-speaker cabinet (see rotary.h). Per block: the rotors' speeds glide towards their targets,
  * their angles advance, and each microphone's two paths per rotor get a delay (distance over the speed of sound) and
- * a gain (the rotor's directivity); per sample these are ramped, the lines read with linear interpolation, and the
- * horn's sum goes through a low-pass that opens when the horn faces the microphone. */
+ * a gain (the rotor's directivity); per sample these are ramped by steps, the horn's line read with linear
+ * interpolation, its sum through a low-pass that opens when it faces the microphone; the drum is a gain per
+ * microphone on a fixed delay. */
 #include "rotary.h"
 #include "../core/fastmath.h"
 
@@ -45,6 +46,9 @@ void rotary_reset(rotary_t *r)
     for (int s = 0; s < 3; s++)
         r->xs[s][0] = r->xs[s][1] = 0.0f;
     r->ap[0][0] = r->ap[0][1] = r->ap[1][0] = r->ap[1][1] = 0.0f;
+    for (int i = 0; i < ROTARY_DRY; i++)
+        r->dry[0][i] = r->dry[1][i] = 0.0f;
+    r->dry_live = 0;
     r->w = 0;
     for (int k = 0; k < 2; k++) {
         r->ph[k] = 0.0f;
@@ -152,49 +156,61 @@ DSP_FAST_CODE void rotary_process(rotary_t *r, float *L, float *R, int n)
     if (dr0 > 0.0f || dr1 > 0.0f)
         dist_process(&r->drive, x, x, n);
 
+    /* per sample: the ramps advance by a step (no multiply per sample); the drum turns a baffle in front of a woofer
+     * whose Doppler on the lows is too small to hear: its two paths are one gain per microphone on a fixed delay
+     * (its mean path, so the bands stay in time); only the horn reads its line at moving positions */
     const float inv = 1.0f / (float)n;
-    float ds[2][2][2], gs[2][2][2];
-    for (int k = 0; k < 2; k++)
-        for (int m = 0; m < 2; m++)
-            for (int t = 0; t < 2; t++) {
-                ds[k][m][t] = (d1[k][m][t] - r->d_prev[k][m][t]) * inv;
-                gs[k][m][t] = (g1[k][m][t] - r->g_prev[k][m][t]) * inv;
-            }
-    const float ks0 = (k1[0] - r->k_prev[0]) * inv, ks1 = (k1[1] - r->k_prev[1]) * inv;
+    float hd[4], hds[4], hgn[4], hgs[4], dg0[2], dgs[2];
+    for (int m = 0; m < 2; m++) {
+        for (int t = 0; t < 2; t++) {
+            hd[2 * m + t] = r->d_prev[1][m][t], hds[2 * m + t] = (d1[1][m][t] - r->d_prev[1][m][t]) * inv;
+            hgn[2 * m + t] = r->g_prev[1][m][t], hgs[2 * m + t] = (g1[1][m][t] - r->g_prev[1][m][t]) * inv;
+        }
+        dg0[m] = r->g_prev[0][m][0] + r->g_prev[0][m][1];
+        dgs[m] = (g1[0][m][0] + g1[0][m][1] - dg0[m]) * inv;
+    }
+    const int drum_d = dsp_clampi((int)((BASE_S + RADIUS[0] * (1.0f / SOUND_MPS)) * r->sr + 0.5f), 1, ROTARY_DRY - 1);
+    float k0 = r->k_prev[0], k1v = r->k_prev[1];
+    const float ks0 = (k1[0] - k0) * inv, ks1 = (k1[1] - k1v) * inv;
     /* the mix at constant power (the cabinet's sound and the dry one are little correlated: a linear blend would dip in
-     * the middle), the gains at the block's ends ramped across it; mix 1 is exactly the cabinet */
-    const float wet0 = fm_sin(0.25f * m0), wet1 = fm_sin(0.25f * m1);
-    const float dry0 = m0 >= 1.0f ? 0.0f : fm_cos(0.25f * m0), dry1 = m1 >= 1.0f ? 0.0f : fm_cos(0.25f * m1);
-    const float wets = (wet1 - wet0) * inv, drys = (dry1 - dry0) * inv;
+     * the middle), the gains at the block's ends ramped across it; mix 1 is exactly the cabinet, and the dry
+     * signal's all-pass runs only while some of it is heard */
+    float wet = fm_sin(0.25f * m0), dry = m0 >= 1.0f ? 0.0f : fm_cos(0.25f * m0);
+    const float wet1 = fm_sin(0.25f * m1), dry1 = m1 >= 1.0f ? 0.0f : fm_cos(0.25f * m1);
+    const float wets = (wet1 - wet) * inv, drys = (dry1 - dry) * inv;
+    const int has_dry = dry > 0.0f || dry1 > 0.0f;
+    if (!has_dry && r->dry_live) { /* nothing of it heard any more: emptied once, so it comes back from silence */
+        r->ap[0][0] = r->ap[0][1] = r->ap[1][0] = r->ap[1][1] = 0.0f;
+        for (int i = 0; i < ROTARY_DRY; i++)
+            r->dry[0][i] = r->dry[1][i] = 0.0f;
+        r->dry_live = 0;
+    }
+    r->dry_live |= has_dry;
     float *const lo_line = r->line[0], *const hi_line = r->line[1];
     float lp0 = r->lp[0], lp1 = r->lp[1];
     int w = r->w;
     for (int i = 0; i < n; i++) {
-        const float t = (float)(i + 1);
-        float a, b, lo, hi;
+        float a, b, lo, hi, dummy;
         xover(r->xs[0], r->xg, r->xa1, x[i], &a, &b);
-        float dummy;
         xover(r->xs[1], r->xg, r->xa1, a, &lo, &dummy);
         xover(r->xs[2], r->xg, r->xa1, b, &dummy, &hi);
         w = (w + 1) & (ROTARY_LINE - 1);
         lo_line[w] = lo, hi_line[w] = hi;
-        float out[2];
-        for (int m = 0; m < 2; m++) {
-            float drum = 0.0f, horn = 0.0f;
-            for (int tp = 0; tp < 2; tp++) {
-                drum += (r->g_prev[0][m][tp] + gs[0][m][tp] * t) * tap(lo_line, w, r->d_prev[0][m][tp] + ds[0][m][tp] * t);
-                horn += (r->g_prev[1][m][tp] + gs[1][m][tp] * t) * tap(hi_line, w, r->d_prev[1][m][tp] + ds[1][m][tp] * t);
-            }
-            if (m == 0)
-                lp0 += (r->k_prev[0] + ks0 * t) * (horn - lp0), horn = lp0;
-            else
-                lp1 += (r->k_prev[1] + ks1 * t) * (horn - lp1), horn = lp1;
-            out[m] = drum + horn;
-        }
-        const float wet = wet0 + wets * t, dry = dry0 + drys * t;
-        const float dl = allpass(r->ap[0], r->xg, r->xa1, L[i]), drr = allpass(r->ap[1], r->xg, r->xa1, R[i]);
-        L[i] = out[0] * wet + dl * dry;
-        R[i] = out[1] * wet + drr * dry;
+        for (int j = 0; j < 4; j++)
+            hd[j] += hds[j], hgn[j] += hgs[j];
+        dg0[0] += dgs[0], dg0[1] += dgs[1], k0 += ks0, k1v += ks1, wet += wets, dry += drys;
+        const float drum = lo_line[(w - drum_d) & (ROTARY_LINE - 1)];
+        lp0 += k0 * (hgn[0] * tap(hi_line, w, hd[0]) + hgn[1] * tap(hi_line, w, hd[1]) - lp0);
+        lp1 += k1v * (hgn[2] * tap(hi_line, w, hd[2]) + hgn[3] * tap(hi_line, w, hd[3]) - lp1);
+        const float o0 = (dg0[0] * drum + lp0) * wet, o1 = (dg0[1] * drum + lp1) * wet;
+        if (has_dry) { /* the dry signal with the cabinet's phase and the drum's delay: a partial mix does not cancel */
+            const int wd = w & (ROTARY_DRY - 1), rd = (w - drum_d) & (ROTARY_DRY - 1);
+            r->dry[0][wd] = allpass(r->ap[0], r->xg, r->xa1, L[i]);
+            r->dry[1][wd] = allpass(r->ap[1], r->xg, r->xa1, R[i]);
+            L[i] = o0 + dry * r->dry[0][rd];
+            R[i] = o1 + dry * r->dry[1][rd];
+        } else
+            L[i] = o0, R[i] = o1;
     }
     r->w = w;
     r->lp[0] = lp0, r->lp[1] = lp1;

@@ -10,11 +10,22 @@
  * logarithmic frequency scale (Bank 2010, Sec. VII-B: fixed-pole parallel second-order filters), long below 300 Hz,
  * short and dense above, with gains of random sign that make the two channels differ (the wood's knock, its colour,
  * the width).
+ * A second model, chosen by the setting model, is an electric piano with tines: the hammer strikes a thin cantilever
+ * (the tine, clamped at one end: modes 1 : 6.27 : 17.5 : 34.4, the high ones short, the bell of the attack) coupled
+ * to a heavier tone bar (two close normal modes: a slow beat, a double decay), and an electromagnetic pickup turns
+ * the motion of the tine's free end into a voltage: the derivative of the flux of a magnet whose field falls off
+ * across the tine's path, a smooth static nonlinearity of the tip's position (its harmonics fade long before
+ * Nyquist: no oversampling). Where the tine
+ * swings in front of the pole (voicing) and how far (the blow, bark) give its tone: hollow and all octaves when
+ * centred, round when offset, barking when struck hard. No soundboard: the pickup's coil and the amplifier's
+ * low-pass instead.
  * References: B. Bank, S. Zambon & F. Fontana, "A modal-based real-time piano synthesizer" (IEEE TASLP 2010, the
  * equation numbers below); B. Bank & J. Chabassier, "Model-based digital pianos: from physics to sound synthesis"
  * (IEEE SPM 2019); A. Chaigne & A. Askenfelt, "Numerical simulations of piano strings" (JASA 1994, hammer and string
  * values); G. Weinreich, "Coupled piano strings" (JASA 1977); H. Fletcher (JASA 1964) and H. A. Conklin (JASA 1996)
- * for the stiffness along the keyboard. */
+ * for the stiffness along the keyboard. Tines: A. Falaize & T. Helie, "Passive simulation of the nonlinear
+ * port-Hamiltonian modeling of a Rhodes piano" (J. Sound Vib. 2017); M. Munster, F. Pfeifle et al.,
+ * "Nonlinearities and self-organization in the sound production of the Rhodes piano" (JASA 2014). */
 #ifndef ENGINE_PIANO_H
 #define ENGINE_PIANO_H
 
@@ -40,6 +51,9 @@
 #define PIANO_BOARD 48  /* soundboard resonances per channel */
 #endif
 
+enum { PIANO_MODEL_ACOUSTIC = 0, PIANO_MODEL_TINE };
+#define PIANO_TINE_MODES 5 /* the tine's first mode and its tone-bar partner, then three higher tine modes */
+
 enum {
     PIANO_P_HARDNESS = 0, PIANO_P_STRIKE, PIANO_P_DECAY, PIANO_P_DAMPING, PIANO_P_INHARMONICITY,
     PIANO_P_UNISON, PIANO_P_AFTERSOUND, PIANO_P_PARTIALS, PIANO_P_DAMPER, PIANO_P_VOLUME, PIANO_P_WIDTH,
@@ -51,6 +65,9 @@ enum {
     /* appended: what was fixed in the model, now set by ear (their defaults keep the sound as it was) */
     PIANO_P_BRIDGE, PIANO_P_BASS_SUSTAIN, PIANO_P_DECAY_TRACK, PIANO_P_HAMMER_MASS, PIANO_P_VELOCITY_CURVE,
     PIANO_P_BOARD_DAMPING, PIANO_P_BOARD_TONE,
+    /* appended: the model (acoustic or tines) and the tine model's own settings */
+    PIANO_P_MODEL, PIANO_P_BELL, PIANO_P_BELL_DECAY, PIANO_P_TONEBAR, PIANO_P_BEAT, PIANO_P_VOICING, PIANO_P_BARK,
+    PIANO_P_TONE,
     PIANO_P_COUNT
 };
 extern const param_desc_t piano_params[PIANO_P_COUNT];
@@ -75,6 +92,11 @@ typedef struct {
     float c_ten, c_dyn, hp_x, hp_y;
     int nexc, nlon, lon_on;
     float e_ref;
+    /* the tine model (in mode[0 .. PIANO_TINE_MODES - 1]): each mode's displacement at the tip (bell included), the
+     * pickup's flux at the last sample */
+    float tip[PIANO_TINE_MODES];
+    float phi_prev;
+    int model;
     float f0, vm_pitch;
     int released, damped;
     uint32_t version, built_at;      /* the settings it was built with, and when */
@@ -91,6 +113,7 @@ typedef struct {
     float board_damping, board_tone; /* and their damping and tone */
     uint32_t board_built;            /* when */
     int board_on;                    /* 0 once it has fallen silent with no note (no longer computed) */
+    float lp_l, lp_r;                /* the tine model's pickup coil and amplifier: a low-pass */
     uint32_t version, blocks;        /* settings changed / blocks rendered */
     vpoly_t poly;
     piano_voice_t v[PIANO_VOICES];

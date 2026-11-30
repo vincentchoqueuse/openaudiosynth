@@ -328,6 +328,127 @@ static void voicing(float *L, float *R)
     CHECK(ring[0] > ring[1] + 3.0f, "board_damping: %.1f vs %.1f dB", (double)ring[0], (double)ring[1]);
 }
 
+/* ---- the tine model ---- */
+
+static float amp_at(const float *x, int n, float f)
+{
+    double a = 0.0, b = 0.0;
+    const double w = 6.283185307179586 * (double)f / (double)SR;
+    for (int i = 0; i < n; i++) {
+        const double h = 0.5 - 0.5 * cos(6.283185307179586 * i / n);
+        a += h * (double)x[i] * cos(w * (double)i), b += h * (double)x[i] * sin(w * (double)i);
+    }
+    return (float)(2.0 * sqrt(a * a + b * b) / n);
+}
+static void tines_start(void)
+{
+    start();
+    set_p(PIANO_P_MODEL, (float)PIANO_MODEL_TINE);
+}
+static void tine_note(float *L, float *R, int note, int vel, int samples)
+{
+    midi3(0x90, (uint8_t)note, (uint8_t)vel);
+    render(L, R, samples);
+}
+
+/* in tune from C1 to C7, and the pitch is the tine's (the pickup adds harmonics, never another fundamental) */
+static void tines_in_tune(float *L, float *R)
+{
+    static const int notes[] = {24, 36, 48, 60, 72, 84, 96};
+    for (unsigned i = 0; i < sizeof notes / sizeof notes[0]; i++) {
+        tines_start();
+        tine_note(L, R, notes[i], 90, 48000);
+        const float f = fm_mtof((float)notes[i]);
+        const float got = peak_between(L + 12000, 24000, f * 0.97f, f * 1.03f);
+        CHECK(fabsf(got / f - 1.0f) < 0.002f, "tines note %d: %.2f Hz for %.2f", notes[i], (double)got, (double)f);
+    }
+}
+
+/* the pickup: played harder, the second and third harmonics grow faster than the fundamental (the bark); centred in
+ * front of the pole the octave takes over, offset the fundamental leads */
+static void tines_pickup(float *L, float *R)
+{
+    const float f = fm_mtof(57.0f);
+    float h2[2], h3[2], h1[2];
+    for (int k = 0; k < 2; k++) {
+        tines_start();
+        tine_note(L, R, 57, k ? 127 : 30, 24000);
+        h1[k] = amp_at(L + 2400, 9600, f), h2[k] = amp_at(L + 2400, 9600, 2.0f * f), h3[k] = amp_at(L + 2400, 9600, 3.0f * f);
+    }
+    printf("  tines A3 pp / ff: 2nd harmonic %.1f / %.1f dB, 3rd %.1f / %.1f dB under the fundamental\n",
+           (double)db(h2[0], h1[0]), (double)db(h2[1], h1[1]), (double)db(h3[0], h1[0]), (double)db(h3[1], h1[1]));
+    CHECK(db(h2[1], h1[1]) > db(h2[0], h1[0]) + 6.0f && db(h3[1], h1[1]) > db(h3[0], h1[0]) + 6.0f,
+          "tines bark: 2nd %.1f -> %.1f dB, 3rd %.1f -> %.1f dB", (double)db(h2[0], h1[0]), (double)db(h2[1], h1[1]),
+          (double)db(h3[0], h1[0]), (double)db(h3[1], h1[1]));
+    float oct[2];
+    for (int k = 0; k < 2; k++) {
+        tines_start();
+        set_p(PIANO_P_VOICING, k ? 0.5f : 0.0f);
+        tine_note(L, R, 57, 70, 24000);
+        oct[k] = db(amp_at(L + 2400, 9600, 2.0f * f), amp_at(L + 2400, 9600, f));
+    }
+    printf("  tines voicing 0 / 0.5: octave %+.1f / %+.1f dB against the fundamental\n", (double)oct[0], (double)oct[1]);
+    CHECK(oct[0] > 6.0f && oct[1] < -6.0f, "tines voicing: octave %+.1f / %+.1f dB", (double)oct[0], (double)oct[1]);
+}
+
+/* the bell: the tine's second mode (6.27 x) at the attack, gone within the bell's decay */
+static void tines_bell(float *L, float *R)
+{
+    const float f = fm_mtof(60.0f) * 6.2669f;
+    float b[2], late;
+    for (int k = 0; k < 2; k++) {
+        tines_start();
+        set_p(PIANO_P_BELL, k ? 2.0f : 0.0f);
+        tine_note(L, R, 60, 100, 48000);
+        b[k] = amp_at(L + 240, 2400, f);
+        late = amp_at(L + 24000, 2400, f);
+    }
+    printf("  tines bell 0 / 2: %.1f dB more of the 2nd tine mode at the attack, %.1f dB less 0.5 s later\n",
+           (double)db(b[1], b[0]), (double)db(b[1], late));
+    CHECK(db(b[1], b[0]) > 12.0f && db(b[1], late) > 15.0f, "tines bell: +%.1f dB, then -%.1f dB", (double)db(b[1], b[0]),
+          (double)db(b[1], late));
+}
+
+/* the dampers stop a released tine; the tone bar's slower decay with its beat while it is held */
+static void tines_decay(float *L, float *R)
+{
+    tines_start();
+    set_p(PIANO_P_DAMPER, 0.1f);
+    tine_note(L, R, 60, 100, 24000);
+    const float on = rms(L + 19200, 4800);
+    midi3(0x80, 60, 0);
+    render(L, R, 9600);
+    const float off = rms(L + 4800, 4800);
+    printf("  tines damper: %.1f dB 0.1-0.2 s after the release\n", (double)db(off, on));
+    CHECK(db(on, off) > 20.0f, "tines damper: only %.1f dB", (double)db(on, off));
+    float d[2];
+    for (int k = 0; k < 2; k++) {
+        tines_start();
+        set_p(PIANO_P_TONEBAR, k ? 1.0f : 0.0f);
+        set_p(PIANO_P_BEAT, 0.0f); /* the decays alone, without the beat */
+        tine_note(L, R, 48, 90, 48000 * 3);
+        d[k] = db(rms(L + 4800, 4800), rms(L + 48000 * 2, 4800)) / 1.9f;
+    }
+    printf("  tines C3 decay with the tone bar 0 / 1: %.1f / %.1f dB/s\n", (double)d[0], (double)d[1]);
+    CHECK(d[1] < 0.8f * d[0], "tines tone bar: %.1f vs %.1f dB/s", (double)d[1], (double)d[0]);
+}
+
+/* the pickup's nonlinearity is smooth: even a hard C6 at full bark has no harmonic left near Nyquist (nothing folds) */
+static void tines_no_aliasing(float *L, float *R)
+{
+    const float f = fm_mtof(84.0f);
+    tines_start();
+    set_p(PIANO_P_BARK, 4.0f);
+    set_p(PIANO_P_VOICING, 0.2f);
+    set_p(PIANO_P_TONE, 16000.0f);
+    set_p(PIANO_P_BELL, 0.0f);
+    tine_note(L, R, 84, 127, 24000);
+    const float h1 = amp_at(L + 4800, 8192, f), h12 = amp_at(L + 4800, 8192, 12.0f * f);
+    printf("  tines C6 ff at full bark: 12th harmonic (%.1f kHz) %.1f dB under the fundamental\n", (double)(12.0f * f / 1000.0f),
+           (double)db(h12, h1));
+    CHECK(db(h1, h12) > 90.0f, "tines: 12th harmonic only %.1f dB down", (double)db(h1, h12));
+}
+
 /* the board falls silent with no note and is no longer computed */
 static void board_rests(void)
 {
@@ -440,6 +561,11 @@ void suite_piano(void)
     soundboard(L, R);
     bass_double_decay(L, R);
     voicing(L, R);
+    tines_in_tune(L, R);
+    tines_pickup(L, R);
+    tines_bell(L, R);
+    tines_decay(L, R);
+    tines_no_aliasing(L, R);
     board_rests();
     macros(L, R);
     bounded_and_deterministic(L, R);

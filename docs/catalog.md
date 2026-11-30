@@ -1405,7 +1405,7 @@ precision sines: per-sample envelopes, fixed or keyed pitch, pitch envelope, sec
 
 ## Engine `piano` (16 voices)
 
-modal piano: per note up to 96 inharmonic string modes struck by a nonlinear felt hammer (the tone follows the blow), unison strings and two polarizations (beating, double decay), phantom partials from the longitudinal motion, dampers, a shared stereo soundboard (16 voices)
+modal piano: per note up to 96 inharmonic string modes struck by a nonlinear felt hammer (the tone follows the blow), unison strings and two polarizations (beating, double decay), phantom partials from the longitudinal motion, dampers, a shared stereo soundboard; or (model tines) an electric piano: struck tines and tone bars before a nonlinear electromagnetic pickup (16 voices)
 
 | name | range / choices | default | live | role | what it does |
 |---|---|---|---|---|---|
@@ -1431,3 +1431,11 @@ modal piano: per note up to 96 inharmonic string modes struck by a nonlinear fel
 | `velocity_curve` | 0.5 .. 3 | 1.5 | yes | `piano.velocity_curve` | how the velocity sets the hammer's speed (speed = velocity^curve): below 1 even a light touch is loud, 1.5 = a piano, 3 = a wide range, soft notes very soft |
 | `board_damping` | 0.25 .. 4 | 1 | yes | `piano.board_damping` | damping of the soundboard's resonances: low = a case that rings and booms, high = a dry, tight body |
 | `board_tone` | -6 .. 6 dB | 0 | yes | `piano.board_tone` | tilt of the soundboard's resonances around 1 kHz, in dB an octave: negative = a dark, woody body, positive = a bright, airy one |
+| `model` | acoustic, tines | acoustic |  | `piano.model` | the instrument: acoustic (strings, hammers of felt, a soundboard) or tines (an electric piano: a struck tine and its tone bar before an electromagnetic pickup); a note keeps the model it was struck with |
+| `bell` | 0 .. 2 | 1 | yes | `piano.bell` | tines: level of the tine's higher modes, the bell of the attack (0 = none, 2 = a glassy chime) |
+| `bell_decay` | 0.02 .. 2 s | 0.25 | yes | `piano.bell_decay` | tines: how long the bell rings (T60 at C4, shorter above) |
+| `tonebar` | 0 .. 1 | 0.4 | yes | `piano.tonebar` | tines: how much the tone bar rings with the tine (its slower decay, the beat with the tine); 0 = the tine alone, one even decay |
+| `beat` | 0 .. 6 cent | 1.5 | yes | `piano.beat` | tines: the tine and its tone bar a few cents apart: a slow beat in the sustain |
+| `voicing` | 0 .. 1.5 | 0.5 | yes | `piano.voicing` | tines: where the tine swings in front of the pickup's pole, in widths of its field: 0 = centred (hollow, the octave above), 0.3-0.7 = round and full, more = thinner and cleaner |
+| `bark` | 0.25 .. 4 | 1 | yes | `piano.bark` | tines: how far the tine swings across the pickup's field (the tine closer to the pickup): more = it growls and barks sooner when played hard; the level stays about the same |
+| `tone` | 500 .. 16000 Hz | 5000 | yes | `piano.tone` | tines: the pickup's coil and the amplifier, a gentle low-pass: lower = darker, warmer |

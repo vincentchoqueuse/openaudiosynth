@@ -1,0 +1,27 @@
+{
+  "version": 2,
+  "engine": "piano",
+  "name": "piano_tines",
+  "description": "A tine electric piano, warm and round: the tines a little off the pickups' poles, a soft bell, the tone bars ringing on, a gentle stereo tremolo and a small room. Its demo is an original ballad phrase.",
+  "tags": ["electric-piano", "keys", "warm", "tines"],
+  "exciter": {"hardness": 0.5, "position": 0.12},
+  "resonator": {"decay": 7.5, "release": 0.12},
+  "piano": {
+    "model": "tines",
+    "width": 0.3,
+    "bell": 1.0,
+    "bell_decay": 0.3,
+    "tonebar": 0.5,
+    "beat": 1.2,
+    "voicing": 0.5,
+    "bark": 1.0,
+    "tone": 5500,
+    "velocity_curve": 1.4
+  },
+  "output": {"volume": -2},
+  "fx": {
+    "rack": {"slot1": "autopan", "slot2": "reverb"},
+    "autopan": {"depth": 0.3, "rate": 3.2},
+    "reverb": {"type": "room", "mix": 0.15, "decay": 0.5, "damping": 6000, "predelay": 0.01}
+  }
+}

@@ -58,9 +58,12 @@ static void bench_engine_os(const char *name, synth_engine_t eng, int voices, in
             {MICRO_P_CLICK_MODE, 2.0f}};
         for (unsigned k = 0; k < sizeof set / sizeof set[0]; k++)
             synth_set_param(synth_default(), set[k].id, param_to_norm(&micro_params[set[k].id], set[k].v));
-    } else if (eng == SYNTH_ENGINE_PIANO) { /* worst case: every note held, the longest strings, `supersaw` = partials */
+    } else if (eng == SYNTH_ENGINE_PIANO) { /* worst case: every note held, the longest strings, `supersaw` = partials
+                                             * (1: the tine model) */
         synth_set_param(synth_default(), PIANO_P_DECAY, 1.0f);
-        if (supersaw)
+        if (supersaw == 1)
+            synth_set_param(synth_default(), PIANO_P_MODEL, param_to_norm(&piano_params[PIANO_P_MODEL], (float)PIANO_MODEL_TINE));
+        else if (supersaw)
             synth_set_param(synth_default(), PIANO_P_PARTIALS, param_to_norm(&piano_params[PIANO_P_PARTIALS], (float)supersaw));
     } else { /* parameter 2 at its top, as the bench has always done for the other engines */
         synth_set_param(synth_default(), 2, 1.0f);
@@ -126,6 +129,7 @@ void run_bench(void)
     bench_engine("piano", SYNTH_ENGINE_PIANO, PIANO_VOICES, 0, 0);
     bench_engine("pno-96", SYNTH_ENGINE_PIANO, PIANO_VOICES, 96, 0);
     bench_engine("pno-32", SYNTH_ENGINE_PIANO, PIANO_VOICES, 32, 0);
+    bench_engine("tines", SYNTH_ENGINE_PIANO, PIANO_VOICES, 1, 0);
     /* the oversample setting of the nonlinear filters */
     bench_engine_os("mono-1x", SYNTH_ENGINE_MONO, 1, 0, 0, 0);
     bench_engine_os("mono-4x", SYNTH_ENGINE_MONO, 1, 0, 0, 2);

@@ -40,6 +40,7 @@ with `DWT->CYCCNT` on the board (M7).
 | 2026-11-30 | Apple Silicon (host) | piano, 16 notes held from E1 (64 partials; dead modes skipped) / restruck every 0.25 s (32, 64, 96 partials) | 16 | 8.7 / 20.7, 26.1, 29.1 | 0.66 % |
 | 2026-11-30 | Apple Silicon (host) | piano with phantom partials (40 driving modes, stopped 30 dB down), held / restruck every 0.25 s (64 partials) | 16 | 12.7 / 41.6 | 0.98 % |
 | 2026-11-30 | Apple Silicon (host) | piano with the soundboard (2 x 48 shared resonances), held / restruck every 0.25 s | 16 | 13.4 / 43.6 | 1.03 % |
+| 2026-11-30 | Apple Silicon (host) | piano, model tines (5 modes, the pickup at the base rate), held | 16 | 5.0 | 0.38 % |
 
 Cross build (arm-none-eabi-gcc, cortex-m7, -O2, `libsynth_dsp.a`): text ~77 KB (help strings
 included; `-DDSP_PARAM_TEXT=0` removes them), state ~340 KB with 8 parts (~40 KB per part: lower `SYNTH_PARTS` on a board), plus the effect arena (default 1.3 MB,

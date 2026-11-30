@@ -15,6 +15,8 @@
 #define PIANO_NO_DAMPER 89         /* the top strings have no dampers (from F6 up) */
 #define PIANO_CONTACT_MAX 0.025f   /* the hammer leaves for good after 25 ms at most */
 
+static const char *const model_labels[] = {"acoustic", "tines", NULL};
+
 const param_desc_t piano_params[PIANO_P_COUNT] = {
     PARAM(PIANO_P_HARDNESS, "hardness", "exciter.hardness", 0.0f, 1.0f, 0.5f, PARAM_LIN, "", 1, NULL,
           "felt of the hammers: 0 = soft and worn (darker, rounder), 1 = hard and voiced bright; the blow always "
@@ -75,6 +77,26 @@ const param_desc_t piano_params[PIANO_P_COUNT] = {
     PARAM(PIANO_P_BOARD_TONE, "board_tone", "piano.board_tone", -6.0f, 6.0f, 0.0f, PARAM_LIN, "dB", 1, NULL,
           "tilt of the soundboard's resonances around 1 kHz, in dB an octave: negative = a dark, woody body, "
           "positive = a bright, airy one"),
+    PARAM(PIANO_P_MODEL, "model", "piano.model", 0.0f, 1.0f, 0.0f, PARAM_INT, "", 0, model_labels,
+          "the instrument: acoustic (strings, hammers of felt, a soundboard) or tines (an electric piano: a struck "
+          "tine and its tone bar before an electromagnetic pickup); a note keeps the model it was struck with"),
+    PARAM(PIANO_P_BELL, "bell", "piano.bell", 0.0f, 2.0f, 1.0f, PARAM_LIN, "", 1, NULL,
+          "tines: level of the tine's higher modes, the bell of the attack (0 = none, 2 = a glassy chime)"),
+    PARAM(PIANO_P_BELL_DECAY, "bell_decay", "piano.bell_decay", 0.02f, 2.0f, 0.25f, PARAM_EXP, "s", 1, NULL,
+          "tines: how long the bell rings (T60 at C4, shorter above)"),
+    PARAM(PIANO_P_TONEBAR, "tonebar", "piano.tonebar", 0.0f, 1.0f, 0.4f, PARAM_LIN, "", 1, NULL,
+          "tines: how much the tone bar rings with the tine (its slower decay, the beat with the tine); 0 = the tine "
+          "alone, one even decay"),
+    PARAM(PIANO_P_BEAT, "beat", "piano.beat", 0.0f, 6.0f, 1.5f, PARAM_LIN, "cent", 1, NULL,
+          "tines: the tine and its tone bar a few cents apart: a slow beat in the sustain"),
+    PARAM(PIANO_P_VOICING, "voicing", "piano.voicing", 0.0f, 1.5f, 0.5f, PARAM_LIN, "", 1, NULL,
+          "tines: where the tine swings in front of the pickup's pole, in widths of its field: 0 = centred (hollow, "
+          "the octave above), 0.3-0.7 = round and full, more = thinner and cleaner"),
+    PARAM(PIANO_P_BARK, "bark", "piano.bark", 0.25f, 4.0f, 1.0f, PARAM_EXP, "", 1, NULL,
+          "tines: how far the tine swings across the pickup's field (the tine closer to the pickup): more = it "
+          "growls and barks sooner when played hard; the level stays about the same"),
+    PARAM(PIANO_P_TONE, "tone", "piano.tone", 500.0f, 16000.0f, 5000.0f, PARAM_EXP, "Hz", 1, NULL,
+          "tines: the pickup's coil and the amplifier, a gentle low-pass: lower = darker, warmer"),
 };
 
 /* ---------------- a piano's strings and hammers along the keyboard ---------------- */
@@ -300,7 +322,7 @@ static void board_build(piano_t *e)
 static DSP_FAST_CODE void board_render(piano_t *e, float *L, float *R)
 {
     const int n = SYNTH_BLOCK;
-    const float a0 = e->board_prev, a1 = e->p[PIANO_P_SOUNDBOARD];
+    const float a0 = e->board_prev, a1 = e->p[PIANO_P_MODEL] > 0.5f ? 0.0f : e->p[PIANO_P_SOUNDBOARD];
     e->board_prev = a1;
     if (a0 <= 0.0f && a1 <= 0.0f)
         return;
@@ -338,6 +360,62 @@ static DSP_FAST_CODE void board_render(piano_t *e, float *L, float *R)
     }
 }
 
+
+/* ---------------- the tine model ---------------- */
+
+/* a cantilever clamped at x = 0 (Euler-Bernoulli): beta_n L and sigma_n of its first modes; its shape
+ * phi(x) = cosh bx - cos bx - sigma (sinh bx - sin bx) has a mean square of 1 and is +-2 at the free end */
+static const float CANT_BETA[4] = {1.87510407f, 4.69409113f, 7.85475744f, 10.99554073f};
+static const float CANT_SIGMA[4] = {0.734095514f, 1.018467319f, 0.999224497f, 1.000033553f};
+#define TINE_FIELD 0.0015f   /* width of the pickup's field across the tine's path (m) */
+#define TINE_GAIN 0.5f       /* the pickup's voltage to output: about -18 dBFS for a forte C4 */
+#define TINE_NEOPRENE_K 3e9f /* the hammer tip's K (N/m^p, p = 2.5): contact about a millisecond */
+
+static float cantilever(int k, float x)
+{
+    const float bx = CANT_BETA[k] * x, e = fm_exp(bx), ei = fm_exp(-bx);
+    const float t = bx * 0.15915494f; /* turns */
+    return 0.5f * (e + ei) - fm_cos(t) - CANT_SIGMA[k] * (0.5f * (e - ei) - fm_sin(t));
+}
+
+/* the modes of a tine: the first cantilever mode as two close normal modes (the tine with its tone bar: the
+ * partner, beat cents apart, rings longer and as loud as the tone bar is coupled), then three higher modes (short,
+ * the bell); M the tine's mass, heavier and longer in the bass; damped strings keep their dampers' decay */
+static void tine_build(piano_t *e, piano_voice_t *v, int note)
+{
+    const float *p = e->p, sr = e->sr, inv_sr = 1.0f / sr, n = (float)note, f0 = v->f0;
+    const float M = 0.003f * fm_exp2(-(n - 60.0f) * (1.0f / 12.0f)); /* about one swing along the keys */
+    const float t60 = dsp_clampf(p[PIANO_P_DECAY] * fm_exp2(-(n - 60.0f) * (p[PIANO_P_DECAY_TRACK] / 12.0f)), 0.2f, 40.0f);
+    const float tb = p[PIANO_P_TONEBAR], bell = p[PIANO_P_BELL];
+    const float bell_t60 = p[PIANO_P_BELL_DECAY] * fm_exp2(-(n - 60.0f) * (1.0f / 24.0f));
+    const float xh = p[PIANO_P_STRIKE];
+    static const float ratio[PIANO_TINE_MODES] = {1.0f, 1.0f, 6.2669f, 17.5475f, 34.3861f};
+    const float fmax = 0.42f * sr;
+    int k = 0;
+    for (; k < PIANO_TINE_MODES; k++) {
+        const int shape = k < 2 ? 0 : k - 1;
+        const float r = k == 1 ? fm_exp2(p[PIANO_P_BEAT] * (1.0f / 1200.0f)) : ratio[k];
+        const float f = f0 * r;
+        if (f >= fmax)
+            break;
+        const float level = k == 0 ? 1.0f : k == 1 ? tb : bell;
+        const float t = k == 0 ? t60 : k == 1 ? 2.0f * t60 : dsp_maxf(0.01f, bell_t60 * fm_exp2(0.5f * fm_log2(6.2669f / r)));
+        const float phi = cantilever(shape, xh), w = FM_TWO_PI * f;
+        v->ratio[k] = r;
+        v->radius[k] = radius_of(6.9077553f / t, sr);
+        mode_set(&v->mode[k], f, v->radius[k], inv_sr);
+        v->g[k] = (k == 1 ? tb : 1.0f) * phi / (M * w * sr);
+        v->h[k] = phi;
+        v->tip[k] = (shape & 1 ? -2.0f : 2.0f) * (k == 1 ? 1.0f : level);
+    }
+    v->nmodes = v->nact = k;
+    v->nsec = v->nsec_act = 0;
+    v->nexc = v->nlon = 0;
+    for (int j = k; j < PIANO_TINE_MODES; j++)
+        reso_clear(&v->mode[j]);
+    v->damped = 0;
+}
+
 /* ---------------- vpoly callbacks ---------------- */
 
 static void voice_start(void *eng, int vi, int note, float vel, int hard)
@@ -345,7 +423,8 @@ static void voice_start(void *eng, int vi, int note, float vel, int hard)
     piano_t *e = eng;
     piano_voice_t *v = &e->v[vi];
     const float n = (float)note;
-    if (hard) {
+    const int model = (int)e->p[PIANO_P_MODEL];
+    if (hard || model != v->model) { /* a new note, or the other instrument: its modes mean something else */
         for (int k = 0; k < PIANO_MODES; k++)
             v->mode[k].zr = v->mode[k].zi = 0.0f;
         for (int j = 0; j < PIANO_SEC; j++)
@@ -354,11 +433,17 @@ static void voice_start(void *eng, int vi, int note, float vel, int hard)
             v->lon[j].zr = v->lon[j].zi = 0.0f;
         v->hp_x = v->hp_y = 0.0f;
         v->vm_pitch = 0.0f;
+        const float u0 = e->p[PIANO_P_VOICING];
+        v->phi_prev = fm_exp2(-FM_LOG2E * u0 * u0); /* the flux with the tine at rest */
     }
+    v->model = model;
     place(e, v, note);
     v->f0 = note_f0(e, note, v->vm_pitch);
     v->released = 0;
-    build(e, v, note, 0);
+    if (model == PIANO_MODEL_TINE)
+        tine_build(e, v, note);
+    else
+        build(e, v, note, 0);
     v->version = e->version;
     v->built_at = e->blocks;
     v->nact = v->nmodes;
@@ -366,12 +451,22 @@ static void voice_start(void *eng, int vi, int note, float vel, int hard)
     /* the hammer: its mass and felt; it arrives at 0.1 .. 5 m/s (pp .. ff) on the string where it is now (a restrike
      * meets a moving string) */
     const float hard_k = fm_exp2((e->p[PIANO_P_HARDNESS] - 0.5f) * 4.0f); /* felt K x 0.25 .. 4 */
-    const float mh = along_keys(KEYS(HAMMER_M), n) * e->p[PIANO_P_HAMMER_MASS];
-    v->felt_k = along_keys(KEYS(FELT_K), n) * hard_k;
-    v->felt_p = along_keys(KEYS(FELT_P), n);
-    v->kh = 1.0f / (mh * e->sr * e->sr);
     const float vv = dsp_clampf(vel, 0.0f, 1.0f);
-    const float speed = dsp_maxf(0.1f, 5.0f * (vv > 0.0f ? fm_exp2(e->p[PIANO_P_VELOCITY_CURVE] * fm_log2(vv)) : 0.0f));
+    const float blow = vv > 0.0f ? fm_exp2(e->p[PIANO_P_VELOCITY_CURVE] * fm_log2(vv)) : 0.0f;
+    float mh, speed;
+    if (model == PIANO_MODEL_TINE) {
+        /* a small hammer with a neoprene tip, stiffer than felt: 0.05 .. 3 m/s */
+        mh = 0.006f * fm_exp2(-(n - 60.0f) * (1.0f / 48.0f)) * e->p[PIANO_P_HAMMER_MASS];
+        v->felt_k = TINE_NEOPRENE_K * hard_k;
+        v->felt_p = 2.5f;
+        speed = dsp_maxf(0.05f, 3.0f * blow);
+    } else {
+        mh = along_keys(KEYS(HAMMER_M), n) * e->p[PIANO_P_HAMMER_MASS];
+        v->felt_k = along_keys(KEYS(FELT_K), n) * hard_k;
+        v->felt_p = along_keys(KEYS(FELT_P), n);
+        speed = dsp_maxf(0.1f, 5.0f * blow);
+    }
+    v->kh = 1.0f / (mh * e->sr * e->sr);
     float ys = 0.0f;
     for (int k = 0; k < v->nmodes; k++)
         ys += v->h[k] * v->mode[k].zi;
@@ -399,6 +494,8 @@ static void voice_silence(void *eng, int vi)
     for (int j = 0; j < PIANO_LONG; j++)
         v->lon[j].zr = v->lon[j].zi = 0.0f;
     v->hp_x = v->hp_y = 0.0f;
+    const float u0 = ((piano_t *)eng)->p[PIANO_P_VOICING];
+    v->phi_prev = fm_exp2(-FM_LOG2E * u0 * u0);
     v->hammer = 0;
     v->energy = 0.0f;
 }
@@ -602,6 +699,111 @@ static DSP_FAST_CODE void voice_render(piano_t *e, int vi, float vol0, float vol
     vpoly_end_block(&e->poly, vi, v->hammer || energy > 0.0f);
 }
 
+
+/* ---------------- rendering the tine model ---------------- */
+
+/* the hammer against the tine, sample by sample (as the felt against a string): q gets the tip's displacement */
+static DSP_FAST_CODE void tine_strike(piano_voice_t *v, float *q, int n)
+{
+    const int nm = v->nmodes;
+    for (int i = 0; i < n; i++) {
+        float ys = 0.0f, tip = 0.0f;
+        for (int k = 0; k < nm; k++) {
+            reso_t *r = &v->mode[k];
+            const float nr = r->c * r->zr - r->s * r->zi;
+            r->zi = r->s * r->zr + r->c * r->zi;
+            r->zr = nr;
+            ys += v->h[k] * r->zi;
+            tip += v->tip[k] * r->zi;
+        }
+        const float yh = 2.0f * v->yh1 - v->yh2 - v->fh * v->kh;
+        const float d = yh - ys;
+        const float F = d > 0.0f ? v->felt_k * fm_exp2(v->felt_p * fm_log2(d)) : 0.0f;
+        for (int k = 0; k < nm; k++)
+            v->mode[k].zr += v->g[k] * F;
+        v->yh2 = v->yh1, v->yh1 = yh, v->fh = F;
+        q[i] = tip;
+        v->quiet = F > 0.0f ? 0 : v->quiet + 1;
+        if (--v->contact_left <= 0 || v->quiet > 48)
+            v->hammer = 0;
+    }
+}
+
+/* the tine ringing by itself: the tip's displacement into q */
+static DSP_FAST_CODE void tine_ring(piano_voice_t *v, float *q, int n)
+{
+    for (int k = 0; k < v->nmodes; k++) {
+        reso_t *r = &v->mode[k];
+        const float c = r->c, s = r->s, w = v->tip[k];
+        float zr = r->zr, zi = r->zi;
+        for (int i = 0; i < n; i++) {
+            const float nr = c * zr - s * zi;
+            zi = s * zr + c * zi;
+            zr = nr;
+            q[i] += w * zi;
+        }
+        r->zr = zr, r->zi = zi;
+    }
+}
+
+/* the pickup: the flux phi(u) = exp(-u^2) of the magnet across the tine's path, u = (tip / field) x bark + voicing;
+ * the coil's voltage is its derivative (a difference from one sample to the next), scaled so that the fundamental of
+ * a small swing keeps about one level whatever the bark (in widths of the field at bark 1). The Gaussian is smooth:
+ * even a hard, offset C6 has its 12th harmonic 139 dB down, so nothing folds back at 48 kHz without oversampling */
+static DSP_FAST_CODE void tine_pickup(piano_t *e, piano_voice_t *v, const float *q, float *y, int n)
+{
+    const float c = e->p[PIANO_P_BARK] * (1.0f / TINE_FIELD), u0 = e->p[PIANO_P_VOICING];
+    /* the voltage grows with the frequency; half of that is taken back (the bass's harmonics would be too loud) */
+    const float k = TINE_GAIN * e->sr / (FM_TWO_PI * fm_exp2(0.5f * fm_log2(v->f0 * 261.63f)) * e->p[PIANO_P_BARK]);
+    float prev = v->phi_prev;
+    for (int i = 0; i < n; i++) {
+        const float u = q[i] * c + u0, ph = fm_exp2(-FM_LOG2E * u * u);
+        y[i] = k * (ph - prev);
+        prev = ph;
+    }
+    v->phi_prev = prev;
+}
+
+static DSP_FAST_CODE void tine_render(piano_t *e, int vi, float vol0, float vol1, float *L, float *R)
+{
+    const int n = SYNTH_BLOCK;
+    piano_voice_t *v = &e->v[vi];
+    const int note = vpoly_note(&e->poly, vi);
+    const float *vm = vpoly_vmod(&e->poly, vi);
+    const float f0 = note_f0(e, note, vm[VM_PITCH]);
+    if (f0 != v->f0) {
+        v->vm_pitch = vm[VM_PITCH];
+        v->f0 = f0;
+        retune(e, v);
+    }
+    if (v->version != e->version && e->blocks - v->built_at >= 8u) {
+        const int damped = v->damped;
+        tine_build(e, v, note);
+        place(e, v, note);
+        if (damped)
+            damp(e, v);
+        v->version = e->version;
+        v->built_at = e->blocks;
+    }
+    if (v->released && !v->damped)
+        damp(e, v);
+    float q[SYNTH_BLOCK] = {0.0f}, y[SYNTH_BLOCK];
+    if (v->hammer)
+        tine_strike(v, q, n);
+    else
+        tine_ring(v, q, n);
+    tine_pickup(e, v, q, y, n);
+    const float c = e->p[PIANO_P_BARK] * (1.0f / TINE_FIELD);
+    float energy = 0.0f;
+    for (int k = 0; k < v->nmodes; k++)
+        energy += reso_energy(&v->mode[k]);
+    energy *= c * c; /* in widths of the pickup's field */
+    v->energy = energy;
+    dsp_ramp_mul(y, vol0, vol1, n);
+    voice_out(&e->poly, vi, y, n, v->pan_l, v->pan_r, L, R, &e->poly.nan_count);
+    vpoly_end_block(&e->poly, vi, v->hammer || energy > PIANO_SILENT);
+}
+
 /* ---------------- engine_ops ---------------- */
 
 static void piano_init(void *st, float sample_rate)
@@ -621,11 +823,13 @@ static void piano_init(void *st, float sample_rate)
     board_build(e);
     e->board_prev = e->p[PIANO_P_SOUNDBOARD];
     e->board_on = 0;
+    e->lp_l = e->lp_r = 0.0f;
     vpoly_init(&e->poly, PIANO_VOICES, sample_rate, &piano_poly_ops, e);
     for (int i = 0; i < PIANO_VOICES; i++) {
         piano_voice_t *v = &e->v[i];
         v->nmodes = v->nsec = v->nact = v->nsec_act = v->nexc = v->nlon = 0;
         v->released = v->damped = 0;
+        v->model = PIANO_MODEL_ACOUSTIC;
         v->vm_pitch = 0.0f;
         v->f0 = 0.0f;
         voice_silence(e, i);
@@ -644,7 +848,8 @@ static void piano_set_param(void *st, int id, float norm)
     /* the settings the sounding strings take (the others act at the next blow, or are read every block) */
     const int live = id == PIANO_P_DECAY || id == PIANO_P_DAMPING || id == PIANO_P_INHARMONICITY || id == PIANO_P_UNISON ||
                      id == PIANO_P_AFTERSOUND || id == PIANO_P_DAMPER || id == PIANO_P_WIDTH || id == PIANO_P_BRIDGE ||
-                     id == PIANO_P_BASS_SUSTAIN || id == PIANO_P_DECAY_TRACK;
+                     id == PIANO_P_BASS_SUSTAIN || id == PIANO_P_DECAY_TRACK || id == PIANO_P_BELL ||
+                     id == PIANO_P_BELL_DECAY || id == PIANO_P_TONEBAR || id == PIANO_P_BEAT;
     if (live && e->p[id] != before)
         e->version++;
     if (vpoly_active_count(&e->poly) == 0)
@@ -660,18 +865,38 @@ static DSP_FAST_CODE void piano_render(void *st, float *L, float *R)
     e->vol_prev = vol1;
     e->blocks++;
     float l[SYNTH_BLOCK] = {0.0f}, r[SYNTH_BLOCK] = {0.0f}; /* the strings alone, then through the board */
+    float tl[SYNTH_BLOCK] = {0.0f}, tr[SYNTH_BLOCK] = {0.0f}; /* the tines, then through the low-pass */
+    int tines = 0;
     for (int vi = 0; vi < PIANO_VOICES; vi++)
-        if (vpoly_active(&e->poly, vi))
-            voice_render(e, vi, vol0, vol1, l, r);
+        if (vpoly_active(&e->poly, vi)) {
+            if (e->v[vi].model == PIANO_MODEL_TINE) {
+                tine_render(e, vi, vol0, vol1, tl, tr);
+                tines = 1;
+            } else {
+                voice_render(e, vi, vol0, vol1, l, r);
+            }
+        }
     board_render(e, l, r);
     for (int i = 0; i < SYNTH_BLOCK; i++)
         L[i] += l[i], R[i] += r[i];
+    if (tines) {
+        const float a = 1.0f - fm_exp(-FM_TWO_PI * e->p[PIANO_P_TONE] / e->sr);
+        float yl = e->lp_l, yr = e->lp_r;
+        for (int i = 0; i < SYNTH_BLOCK; i++) {
+            yl += a * (tl[i] - yl), yr += a * (tr[i] - yr);
+            L[i] += yl, R[i] += yr;
+        }
+        e->lp_l = yl, e->lp_r = yr;
+    } else {
+        e->lp_l = e->lp_r = 0.0f;
+    }
 }
 
 static const engine_stage_t piano_stages[] = {
     {"hammer", "Hammer", "source", "hardness strike hammer_mass velocity_curve", "", NULL, NULL, 0.0f, 0.0f},
     {"strings", "Strings", "filter", "decay damping inharmonicity unison aftersound partials phantom bridge bass_sustain decay_track", "hammer", NULL, NULL, 0.0f, 0.0f},
     {"board", "Soundboard", "filter", "soundboard board_size board_damping board_tone", "strings", NULL, NULL, 0.0f, 0.0f},
+    {"tines", "Tines", "filter", "model bell bell_decay tonebar beat voicing bark tone", "hammer", NULL, NULL, 0.0f, 0.0f},
     {"amp", "Amp", "amp", "damper volume width", "board", NULL, NULL, 0.0f, 0.0f},
     {"voice", "Voice", "voice", "bend_range", "", NULL, NULL, 0.0f, 0.0f},
 };
@@ -679,7 +904,8 @@ static const engine_stage_t piano_stages[] = {
 const engine_ops_t piano_engine = {
     .name = "piano",
     .description = "modal piano: per note up to 96 inharmonic string modes struck by a nonlinear felt hammer (the tone "
-                   "follows the blow), unison strings and two polarizations (beating, double decay), phantom partials from the longitudinal motion, dampers, a shared stereo soundboard (16 voices)",
+                   "follows the blow), unison strings and two polarizations (beating, double decay), phantom partials from the longitudinal motion, dampers, a shared stereo soundboard; or (model tines) an electric "
+                   "piano: struck tines and tone bars before a nonlinear electromagnetic pickup (16 voices)",
     .params = piano_params,
     .param_count = PIANO_P_COUNT,
     .voices = PIANO_VOICES,

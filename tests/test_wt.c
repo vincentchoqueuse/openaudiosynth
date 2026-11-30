@@ -278,6 +278,26 @@ void suite_wt(void)
     CHECK(spread[0] < 1.05f && spread[1] > 1.5f, "wt LFO -> position: brightness ratio %.2f (off) %.2f (on)",
           (double)spread[0], (double)spread[1]);
 
+    /* the oscillator at 0 Hz or below (a careless modulation): finite, reads inside its table */
+    {
+        float *tables = malloc(sizeof(float) * WT_TABLE_FLOATS * 2);
+        const int built = wt_factory_build(tables, (size_t)WT_TABLE_FLOATS * 2);
+        static const float freqs[3] = {0.0f, -100.0f, -20000.0f};
+        int ok = built > 0;
+        for (int k = 0; k < 3 && ok; k++) {
+            wt_osc_t o;
+            uint32_t rng = 1u;
+            wt_osc_reset(&o, &rng);
+            const wt_osc_set_t set = {freqs[k], 0.0f, 0.5f, 0.0f, 1.0f, 1, 0};
+            float out[256] = {0};
+            for (int b2 = 0; b2 < 8; b2++)
+                wt_osc_process(&o, wt_factory_table(tables, built, 0), &set, 1.0f / SR, NULL, out, 32);
+            ok &= all_finite_bounded(out, 256, 4.0f);
+        }
+        CHECK(ok, "wt oscillator at 0 Hz or below: not finite or out of bounds");
+        free(tables);
+    }
+
     /* an LFO on the pan glides it across each block: the pan angle atan(|R| / |L|) moves a little every sample, it
      * does not jump at the block's edges (a step per block: about 30 times the per-sample move) */
     {

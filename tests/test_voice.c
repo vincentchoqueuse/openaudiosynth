@@ -20,6 +20,9 @@ static void check_tables(void)
             const param_desc_t *d = &o->params[i];
             CHECK(d->id == i, "%s: descriptor %d (%s) has id %d", o->name, i, d->name, d->id);
             CHECK(d->min < d->max && d->def >= d->min && d->def <= d->max, "%s.%s: bad range", o->name, d->name);
+            CHECK(param_from_norm(d, 0.0f) == d->min && param_from_norm(d, 1.0f) == d->max,
+                  "%s.%s: the knob's ends give %g .. %g, not its range %g .. %g", o->name, d->name,
+                  (double)param_from_norm(d, 0.0f), (double)param_from_norm(d, 1.0f), (double)d->min, (double)d->max);
             CHECK(param_find(o->params, o->param_count, d->name) == i, "%s.%s: duplicate name", o->name, d->name);
             CHECK(d->role && param_find_role(o->params, o->param_count, d->role) == i, "%s.%s: missing or duplicate role",
                   o->name, d->name);

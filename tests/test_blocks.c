@@ -64,6 +64,17 @@ static void halfband(void)
 
 static void resonator(void)
 {
+    /* a decay of 0 or below (a bad parameter) stays stable: the pole inside the unit circle */
+    {
+        static const float bad[3] = {0.0f, -1.0f, -0.0f};
+        for (int k = 0; k < 3; k++) {
+            reso_t q;
+            reso_clear(&q);
+            reso_tune(&q, 440.0f, bad[k], SR);
+            const float radius = sqrtf(q.c * q.c + q.s * q.s);
+            CHECK(radius < 1.0f, "resonator with a decay of %g: radius %g (unstable)", (double)bad[k], (double)radius);
+        }
+    }
     const float f = 440.0f, t60 = 0.5f;
     reso_t r;
     reso_clear(&r);

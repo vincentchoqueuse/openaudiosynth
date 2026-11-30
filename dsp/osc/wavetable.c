@@ -103,7 +103,8 @@ DSP_FAST_CODE void wt_osc_process(wt_osc_t *o, const float *table, const wt_osc_
 
     for (int u = 0; u < units; u++) {
         const float spread = units == 1 ? 0.0f : -1.0f + 2.0f * (float)u / (float)(units - 1);
-        const float dt = dsp_minf(s->freq_hz * fm_exp2(spread * s->detune_cents * (1.0f / 1200.0f)) * inv_sr, 0.45f);
+        /* (a frequency of 0 or below, from a careless modulation, would divide by 0 or read before the table) */
+        const float dt = dsp_clampf(s->freq_hz * fm_exp2(spread * s->detune_cents * (1.0f / 1200.0f)) * inv_sr, 1.0e-7f, 0.45f);
         const float inv_dt = 1.0f / dt;
         float ph = o->phase[u], yprev = o->yprev[u], pos = o->pos, lvl = o->level;
         for (int i = 0; i < n; i++) {

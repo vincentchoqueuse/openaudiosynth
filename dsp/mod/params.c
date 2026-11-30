@@ -22,8 +22,8 @@ float param_from_norm(const param_desc_t *d, float norm)
 {
     const float n = dsp_clampf(norm, 0.0f, 1.0f);
     switch (d->curve) {
-    case PARAM_EXP:
-        return d->min * fm_exp2(n * fm_log2(d->max / d->min));
+    case PARAM_EXP: /* the ends exactly (the approximate log and exp would land a hair short) */
+        return n <= 0.0f ? d->min : n >= 1.0f ? d->max : d->min * fm_exp2(n * fm_log2(d->max / d->min));
     case PARAM_INT: {
         const float v = d->min + n * (d->max - d->min);
         return (float)(int32_t)(v >= 0.0f ? v + 0.5f : v - 0.5f);

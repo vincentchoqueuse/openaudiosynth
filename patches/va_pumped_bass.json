@@ -3,16 +3,46 @@
   "engine": "va",
   "name": "va_pumped_bass",
   "description": "Pumped bass: one saw an octave down, mono with a long glide between notes, thinned by a high-pass at 180 Hz, pumping on every beat like a side-chain keyed by a kick (MSEG 1, Duck shape locked to the beat, on the volume: down about 13 dB in 5 ms, held 70 ms, back up over the rest of the beat on an exponential curve); its demo is a two-bar riff at 130 bpm.",
-  "tags": ["drums", "bright", "bass"],
-  "osc1": {"octave": -1},
-  "osc2": {"level": 0},
-  "filter": {"type": "hp", "cutoff": 182.4, "envelope_amount": 0},
-  "lfo": {"wheel_vibrato": 0},
-  "output": {"volume": 2.4},
-  "voice": {"drift": 0, "pan_spread": 0, "mode": "mono", "glide": 0.478, "tolerance": 0, "jitter": 0},
-  "motion": {"spread": 0},
-  "tempo": {"bpm": 130},
+  "tags": [
+    "drums",
+    "bright",
+    "bass"
+  ],
+  "osc1": {
+    "octave": -1
+  },
+  "osc2": {
+    "level": 0
+  },
+  "filter": {
+    "type": "hp",
+    "cutoff": 182.4,
+    "envelope_amount": 0
+  },
+  "lfo": {
+    "wheel_vibrato": 0
+  },
+  "output": {
+    "volume": 2.4
+  },
+  "voice": {
+    "drift": 0,
+    "pan_spread": 0,
+    "mode": "mono",
+    "glide": 0.478,
+    "tolerance": 0,
+    "jitter": 0
+  },
+  "motion": {
+    "spread": 0
+  },
+  "tempo": {
+    "bpm": 130
+  },
   "fx": {
+    "reverb": {
+      "decay": 0.32967
+    },
     "rack": {
       "slot1": "eq",
       "slot2": "delay",
@@ -30,35 +60,128 @@
       "slot14": "width",
       "slot15": "limiter"
     },
-    "eq": {"mode": "on", "low_freq": 48.53, "low_gain": -15.4, "mid1_freq": 83.111, "mid1_gain": 6.9}
+    "eq": {
+      "mode": "on",
+      "low_freq": 48.53,
+      "low_gain": -15.4,
+      "mid1_freq": 83.111,
+      "mid1_gain": 6.9
+    }
   },
   "mseg1": {
     "mode": "loop_free",
     "sync": "beats",
     "sustain": "none",
-    "point1": {"level": 1},
-    "point2": {"time": 0.011, "level": 0},
-    "point3": {"time": 0.152, "level": 0},
-    "point4": {"time": 0.837, "level": 1, "curve": 0.6},
+    "point1": {
+      "level": 1
+    },
+    "point2": {
+      "time": 0.011,
+      "level": 0
+    },
+    "point3": {
+      "time": 0.152,
+      "level": 0
+    },
+    "point4": {
+      "time": 0.837,
+      "level": 1,
+      "curve": 0.6
+    },
     "lock": "on"
   },
-  "route1": {"source": "mseg1", "destination": "output.volume", "from": 2.4, "to": 15.84},
+  "route1": {
+    "source": "mseg1",
+    "destination": "output.volume",
+    "from": 2.4,
+    "to": 15.84
+  },
   "macros": [
-    {"name": "Cutoff", "value": 0.008, "targets": [{"param": "filter.cutoff", "from": 20, "to": 1448.9}]},
-    {"name": "Resonance", "targets": [{"param": "filter.resonance", "from": 0.5, "to": 3.9322}]},
+    {
+      "name": "Cutoff",
+      "value": 0.008,
+      "targets": [
+        {
+          "param": "filter.cutoff",
+          "from": 20,
+          "to": 1448.9
+        }
+      ]
+    },
+    {
+      "name": "Resonance",
+      "targets": [
+        {
+          "param": "filter.resonance",
+          "from": 0.5,
+          "to": 3.9322
+        }
+      ]
+    },
     {
       "name": "Filter env amount",
       "value": 0.5,
-      "targets": [{"param": "filter.envelope_amount", "from": -5.6, "to": 5.6}]
+      "targets": [
+        {
+          "param": "filter.envelope_amount",
+          "from": -5.6,
+          "to": 5.6
+        }
+      ]
     },
     {
       "name": "Filter env decay",
       "value": 0.5,
-      "targets": [{"param": "filter_env.decay", "from": 0.0085056, "to": 18.811}]
+      "targets": [
+        {
+          "param": "filter_env.decay",
+          "from": 0.0085056,
+          "to": 18.811
+        }
+      ]
     },
-    {"name": "Amp attack", "value": 0.6356, "targets": [{"param": "amp.attack", "from": 0.0005, "to": 0.018722}]},
-    {"name": "Amp release", "value": 0.5, "targets": [{"param": "amp.release", "from": 0.0063792, "to": 14.108}]},
-    {"name": "Delay mix", "targets": [{"param": "fx.delay.mix", "from": 0, "to": 1}]},
-    {"name": "Reverb mix", "value": 0.13, "targets": [{"param": "fx.reverb.mix", "from": 0, "to": 1}]}
+    {
+      "name": "Amp attack",
+      "value": 0.6356,
+      "targets": [
+        {
+          "param": "amp.attack",
+          "from": 0.0005,
+          "to": 0.018722
+        }
+      ]
+    },
+    {
+      "name": "Amp release",
+      "value": 0.5,
+      "targets": [
+        {
+          "param": "amp.release",
+          "from": 0.0063792,
+          "to": 14.108
+        }
+      ]
+    },
+    {
+      "name": "Delay mix",
+      "targets": [
+        {
+          "param": "fx.delay.mix",
+          "from": 0,
+          "to": 1
+        }
+      ]
+    },
+    {
+      "name": "Reverb mix",
+      "value": 0.13,
+      "targets": [
+        {
+          "param": "fx.reverb.mix",
+          "from": 0,
+          "to": 1
+        }
+      ]
+    }
   ]
 }

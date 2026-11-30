@@ -24,10 +24,11 @@
   },
   "piano": {
     "width": 0.5,
-    "phantom": 0.2
+    "phantom": 0.2,
+    "board_tone": -1.5
   },
   "output": {
-    "volume": 2.5
+    "volume": -2.0
   },
   "fx": {
     "reverb": {
@@ -35,6 +36,15 @@
       "decay": 0.55,
       "damping": 5000,
       "predelay": 0.025
+    },
+    "rack": {
+      "slot1": "eq",
+      "slot2": "reverb"
+    },
+    "eq": {
+      "mode": "on",
+      "low_freq": 120,
+      "low_gain": 4
     }
   }
 }

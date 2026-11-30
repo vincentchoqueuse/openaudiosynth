@@ -109,6 +109,7 @@ struct synth {
     float tune_cents[12], tuning_st[12];
     float a4_hz;
     float master_db;
+    int sat_on; /* the old master saturation is on: it drives the rack's distortion */
     /* the master level and effects as last set (normalized): what a macro target returns them to */
     float gbase[SYNTH_GLOBAL_COUNT];
     float gapplied[SYNTH_GLOBAL_COUNT]; /* the value a macro gave them */
@@ -542,12 +543,23 @@ static void global_apply(synth_t *s, int id, float norm)
             sat[k] = param_from_norm(synth_global_param(g), SYNTH_PARAM_SATURATION + k == id ? norm : s->gbase[g]);
         }
         const int mode = (int)sat[0];
-        static const int ids[5] = {RACK_P_DRIVE_MODE, RACK_P_DRIVE_AMOUNT, RACK_P_DRIVE_TONE, RACK_P_DRIVE_MIX,
-                                   RACK_P_DRIVE_LEVEL};
+        static const int ids[5] = {SYNTH_PARAM_DRIVE_MODE, SYNTH_PARAM_DRIVE_AMOUNT, SYNTH_PARAM_DRIVE_TONE,
+                                   SYNTH_PARAM_DRIVE_MIX, SYNTH_PARAM_DRIVE_LEVEL};
         const float phys[5] = {(float)(mode > 0 ? mode - 1 : 0), dsp_minf(sat[1] + SAT_DRIVE_OFFSET_DB, 36.0f), sat[2],
                                mode > 0 ? 1.0f : 0.0f, -SAT_DRIVE_OFFSET_DB};
-        for (int k = 0; k < 5; k++)
-            rack_set_param(&s->fx, ids[k], param_to_norm(&rack_params[ids[k]], phys[k]));
+        /* as if the distortion's own settings were set: their base follows (a macro on them, once released, comes
+         * back to these) and one a macro holds stays the macro's. Off, it leaves the distortion alone, but for
+         * switching it off (its mix to 0) when it was the saturation that had switched it on. */
+        const int was = s->sat_on;
+        s->sat_on = mode > 0;
+        for (int k = 0; k < 5; k++) {
+            if (mode == 0 && (!was || ids[k] != SYNTH_PARAM_DRIVE_MIX))
+                continue;
+            const int g = ids[k] - SYNTH_PARAM_GLOBAL, r = rack_index(ids[k]);
+            s->gbase[g] = param_to_norm(&rack_params[r], phys[k]);
+            if (!s->gheld[g])
+                rack_set_param(&s->fx, r, s->gbase[g]);
+        }
     } else if (id >= SYNTH_PARAM_LIMITER && id <= SYNTH_PARAM_LIMITER_RELEASE) {
         busfx_lim_t *l = &s->fx.lim;
         const float v = param_from_norm(synth_global_param(id - SYNTH_PARAM_GLOBAL), norm);
@@ -852,6 +864,7 @@ void synth_init(synth_t *s, float sample_rate)
     s->a4_hz = 440.0f;
     tuning_apply(s);
     s->master_db = synth_global_param(SYNTH_PARAM_MASTER_DB - SYNTH_PARAM_GLOBAL)->def;
+    s->sat_on = 0;
     for (int g = 0; g < SYNTH_GLOBAL_COUNT; g++) {
         const param_desc_t *d = synth_global_param(g);
         s->gbase[g] = param_to_norm(d, d->def);

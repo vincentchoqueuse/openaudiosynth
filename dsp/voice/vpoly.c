@@ -51,6 +51,13 @@ void vpoly_set_mode(vpoly_t *p, vpoly_mode_t mode)
     /* poly <-> mono: the note-offs to come would not find their notes in the other mode: release them now */
     if ((m == VPOLY_POLY) != (p->mode == VPOLY_POLY))
         vpoly_all_notes_off(p);
+    /* back to poly: the mono voice may still be fading out, unknown to the allocator (mono play does not use it):
+     * marked released there, so a new note steals it with a fade instead of restarting it in place */
+    if (m == VPOLY_POLY && p->mode != VPOLY_POLY && p->v[0].active) {
+        p->alloc.s[0].state = VSLOT_RELEASED;
+        p->alloc.s[0].note = p->v[0].note;
+        p->alloc.s[0].age = p->alloc.clock++;
+    }
     p->mode = m;
 }
 

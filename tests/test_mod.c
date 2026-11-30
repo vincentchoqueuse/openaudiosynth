@@ -180,6 +180,46 @@ static void macro_global_and_cc(void)
           (double)(20.0f * log10f(back / hi)));
 }
 
+/* the third harmonic of a sine, against its fundamental (dB): how hard it is driven */
+static float h3_db(const float *x, int n, float f0)
+{
+    double e[2] = {0.0, 0.0};
+    for (int k = 0; k < 2; k++) {
+        double c = 0.0, sn = 0.0;
+        const double w = 6.283185307179586 * (double)(k ? 3.0f * f0 : f0) / (double)SR;
+        for (int i = 0; i < n; i++)
+            c += (double)x[i] * cos(w * i), sn += (double)x[i] * sin(w * i);
+        e[k] = c * c + sn * sn;
+    }
+    return (float)(10.0 * log10(e[1] / e[0] + 1e-30));
+}
+
+/* the old master saturation drives the rack's distortion: a macro on the distortion's mix, once taken away, gives
+ * it back to the saturation (it went back to the distortion's own 0, and the saturation vanished) */
+static void saturation_and_drive_macro(void)
+{
+    synth_init(synth_default(), SR);
+    synth_set_engine(synth_default(), SYNTH_ENGINE_MICRO);
+    synth_set_param(synth_default(), MICRO_P_SUSTAIN, 0.7f);
+    synth_set_param(synth_default(), SYNTH_PARAM_SATURATION, 1.0f / 3.0f); /* soft */
+    synth_set_param(synth_default(), SYNTH_PARAM_SATURATION_DRIVE, 1.0f);
+    midi3(0x90, 57, 127);
+    render(L, R, 24000);
+    const float driven = h3_db(L + 12000, 12000, 220.0f);
+    const param_desc_t *mix = synth_global_param(SYNTH_PARAM_DRIVE_MIX - SYNTH_PARAM_GLOBAL);
+    mset(PM_MAP(0, PM_M_MACRO), 1.0f); /* macro1 -> the distortion's mix */
+    mset(PM_MAP(0, PM_M_DST), (float)(SYNTH_PARAM_DRIVE_MIX + 1));
+    mset(PM_MAP(0, PM_M_FROM), param_to_norm(mix, 0.0f));
+    mset(PM_MAP(0, PM_M_TO), param_to_norm(mix, 1.0f));
+    mset(PM_MACRO(0), 1.0f);
+    render(L, R, 9600);
+    mset(PM_MAP(0, PM_M_MACRO), 0.0f); /* the target taken away */
+    render(L, R, 24000);
+    const float after = h3_db(L + 12000, 12000, 220.0f);
+    CHECK(after > driven - 3.0f, "saturation gone after a macro on the drive's mix let go: H3 %.1f dB, was %.1f dB",
+          (double)after, (double)driven);
+}
+
 /* wander: slow walks of the macros. Nothing while its amount is 0; with it, each macro moves on its own walk,
  * smoothly, within its reach, and the same way at every start. */
 static void wander_walks(void)
@@ -297,6 +337,7 @@ void suite_mod(void)
     routes_engine_switch();
     macro_targets();
     macro_global_and_cc();
+    saturation_and_drive_macro();
     /* oneshot: linear segments, ends on the last level */
     mseg_shape_t s = shape3();
     mseg_t m;

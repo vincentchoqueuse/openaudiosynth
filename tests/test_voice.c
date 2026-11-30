@@ -8,6 +8,7 @@
 #include "test.h"
 #include "voice/analog.h"
 #include "voice/voice_alloc.h"
+#include "voice/vpoly.h"
 
 /* Every descriptor table: entry i has id i, a unique name, a sane range, labels matching the range. */
 static void check_tables(void)
@@ -59,9 +60,33 @@ static void check_tables(void)
     }
 }
 
+/* a voice manager over a stand-in engine that notes each start */
+static int vt_v = -1, vt_note = -1, vt_hard = -1;
+static void vt_start(void *e, int v, int note, float vel, int hard) { (void)e, (void)vel, vt_v = v, vt_note = note, vt_hard = hard; }
+static void vt_release(void *e, int v) { (void)e, (void)v; }
+static float vt_level(const void *e, int v) { (void)e, (void)v; return 0.5f; }
+static void vt_silence(void *e, int v) { (void)e, (void)v; }
+
+/* mono, a note released (its voice still fading out), then poly: the next note does not restart that voice in place
+ * as if it were silent (the allocator did not know it was sounding) */
+static void mono_then_poly(void)
+{
+    static const vpoly_ops_t ops = {vt_start, vt_release, vt_level, vt_silence, NULL};
+    static vpoly_t p;
+    vpoly_init(&p, 4, 48000.0f, &ops, NULL);
+    vpoly_set_mode(&p, VPOLY_MONO);
+    vpoly_note_on(&p, 60, 1.0f);
+    vpoly_note_off(&p, 60);
+    vpoly_set_mode(&p, VPOLY_POLY);
+    vpoly_note_on(&p, 64, 1.0f);
+    CHECK(vt_note == 64 && (vt_v != 0 || p.v[0].pending), "mono -> poly: note 64 restarted the sounding mono voice %d in "
+          "place (hard %d)", vt_v, vt_hard);
+}
+
 void suite_voice(void)
 {
     check_tables();
+    mono_then_poly();
 
     valloc_t a;
     int steal, list[VALLOC_MAX];

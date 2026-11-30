@@ -1472,7 +1472,7 @@
       }
     },
     "piano": {
-      "description": "modal piano: per note up to 96 inharmonic string modes struck by a nonlinear felt hammer (the tone follows the blow), unison strings and two polarizations (beating, double decay), dampers (16 voices)",
+      "description": "modal piano: per note up to 96 inharmonic string modes struck by a nonlinear felt hammer (the tone follows the blow), unison strings and two polarizations (beating, double decay), phantom partials from the longitudinal motion, dampers (16 voices)",
       "voices": 16,
       "params": {
         "hardness": {"type": "float", "range": [0, 1], "default": 0.5, "realtime": false, "role": "exciter.hardness", "help": "felt of the hammers: 0 = soft and worn (darker, rounder), 1 = hard and voiced bright; the blow always matters: a harder blow squeezes the felt, which stiffens"},
@@ -1486,7 +1486,8 @@
         "damper": {"type": "float", "range": [0.03, 3], "default": 0.3, "unit": "s", "scale": "log", "realtime": false, "role": "resonator.release", "help": "how fast the felt dampers stop a released note (T60); the top notes have no dampers and ring on"},
         "volume": {"type": "float", "range": [-60, 24], "default": 0, "unit": "dB", "realtime": true, "role": "output.volume", "help": "engine volume in dB"},
         "width": {"type": "float", "range": [0, 1], "default": 0.5, "realtime": false, "role": "piano.width", "help": "stereo along the keyboard, as heard from the pianist's seat: the bass on the left, the treble on the right"},
-        "bend_range": {"type": "int", "range": [0, 24], "default": 2, "unit": "st", "realtime": false, "role": "voice.bend_range", "help": "pitch-bend range in semitones"}
+        "bend_range": {"type": "int", "range": [0, 24], "default": 2, "unit": "st", "realtime": false, "role": "voice.bend_range", "help": "pitch-bend range in semitones"},
+        "phantom": {"type": "float", "range": [0, 1], "default": 0.3, "realtime": false, "role": "piano.phantom", "help": "the longitudinal motion of loud strings reaching the soundboard: the phantom partials at the sums of the partials, the metallic, growling bass of a piano played hard (it grows with the square of the blow); 0 = none, saves CPU"}
       }
     }
   }

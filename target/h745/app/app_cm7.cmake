@@ -16,6 +16,7 @@ set(SYNTH_BOARD_DEFINES
     PIANO_VOICES=12 # the piano within the state of the largest other engine (36 KB) and the CPU budget
     PIANO_MODES=64
     PIANO_SEC=24
+    PIANO_EXC=24 # the modes driving the phantom partials (their block on the stack: 3 KB)
     "DSP_LARGE_DATA=__attribute__((section(\".RAM_D1\")))"
 )
 

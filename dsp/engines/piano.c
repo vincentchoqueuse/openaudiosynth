@@ -3,11 +3,13 @@
  * (eqs. 10-11): the string displacement under the hammer at sample n does not depend on the hammer force at n, so
  * the hammer and the string are solved one after the other with no delay-free loop (Sec. IV). While the hammer
  * touches the string every mode is turned sample by sample; then the modes ring by themselves, two at a time, and
- * those that have died away (the high ones first) are no longer computed. */
+ * those that have died away (the high ones first) are no longer computed. The low modes that drive the longitudinal
+ * motion (phantom partials) turn sample by sample too, since their products are needed at every sample: the
+ * tension (eq. 26) and one dynamic force for the odd longitudinal modes and one for the even ones (Sec. V-B2). */
 #include "piano.h"
 #include "../core/fastmath.h"
 
-#define PIANO_GAIN 0.032f          /* bridge force (N) to output: about -18 dBFS for a forte C4 */
+#define PIANO_GAIN 0.018f          /* bridge force (N) to output: about -18 dBFS for a forte C4 */
 #define PIANO_FMAX 14000.0f        /* no mode above (and never above 0.45 SR) */
 #define PIANO_SILENT 1e-12f        /* a mode's |z|^2 under this no longer counts (-120 dB) */
 #define PIANO_NO_DAMPER 89         /* the top strings have no dampers (from F6 up) */
@@ -43,6 +45,10 @@ const param_desc_t piano_params[PIANO_P_COUNT] = {
           "stereo along the keyboard, as heard from the pianist's seat: the bass on the left, the treble on the right"),
     PARAM(PIANO_P_BEND_RANGE, "bend_range", "voice.bend_range", 0.0f, 24.0f, 2.0f, PARAM_INT, "st", 0, NULL,
           "pitch-bend range in semitones"),
+    PARAM(PIANO_P_PHANTOM, "phantom", "piano.phantom", 0.0f, 1.0f, 0.3f, PARAM_LIN, "", 0, NULL,
+          "the longitudinal motion of loud strings reaching the soundboard: the phantom partials at the sums of the "
+          "partials, the metallic, growling bass of a piano played hard (it grows with the square of the blow); "
+          "0 = none, saves CPU"),
 };
 
 /* ---------------- a piano's strings and hammers along the keyboard ---------------- */
@@ -126,7 +132,7 @@ static void build(piano_t *e, piano_voice_t *v, int note)
         v->radius[k] = radius_of(sigma + extra, sr);
         mode_set(&v->mode[k], f, v->radius[k], inv_sr);
         v->g[k] = gdisp * win * W;
-        v->h[k] = win / W;
+        v->h[k] = win / (W * (float)nstr); /* the bank is the sum of the strings; the hammer meets each one's share */
     }
     v->nmodes = k;
     /* the secondary bank: the strings out of phase (several strings: mistuned, no extra bridge loss) or the second
@@ -143,6 +149,33 @@ static void build(piano_t *e, piano_voice_t *v, int note)
         v->g2[j] = v->g[j] * level;
     }
     v->nsec = ns;
+
+    /* the longitudinal motion (Sec. V): its first mode 15 times the note in the wound bass, c / 2L above (steel:
+     * c = 5.1 km/s), ES from it (eq. 21); the tension (eq. 26) and the dynamic forces (eq. 22b) over the transverse
+     * modes below fs/4 (no aliasing of their sums) and 8 kHz, with the states in bridge-force units (n y_n = z L / (pi
+     * T0)); each longitudinal mode loses its static part (eq. 28), Q 300 */
+    const float fl = n < 40.0f ? 15.0f * f0 : 2550.0f / L;
+    const float ES = mu * (2.0f * L * fl) * (2.0f * L * fl);
+    const float inv_t2 = 1.0f / (T0 * T0);
+    /* each of the nstr strings moves 1/nstr of the bank: the squares summed over the strings are 1/nstr of the bank's */
+    v->c_ten = 0.25f * ES * inv_t2 / (float)nstr;
+    v->c_dyn = -0.78539816f * ES * inv_t2 / (float)nstr; /* -ES pi / (4 T0^2), times the mode shift */
+    const float fexc = dsp_minf(8000.0f, 0.25f * sr);
+    int ne = 0;
+    while (ne < k && ne < PIANO_EXC && f0 * v->ratio[ne] < fexc)
+        ne++;
+    v->nexc = ne;
+    int nl = 0;
+    for (; nl < PIANO_LONG && (float)(nl + 1) * fl < 0.4f * sr; nl++) {
+        const float f = (float)(nl + 1) * fl, r = radius_of(3.14159265f * f / 300.0f, sr);
+        reso_t *m = &v->lon[nl];
+        mode_set(m, f, r, inv_sr);
+        v->lon_g[nl] = 1.0f / (3.14159265f * L * mu * f * sr);                 /* A / fs (eq. 20c) */
+        const float re = 1.0f - m->c, im = m->s;
+        v->lon_dc[nl] = v->lon_g[nl] * im / (re * re + im * im);               /* the filter's DC gain */
+        v->lon_w[nl] = ES * 3.14159265f * (float)(nl + 1) / L;                 /* eq. 27 */
+    }
+    v->nlon = nl;
     for (int j = k; j < PIANO_MODES; j++)
         reso_clear(&v->mode[j]);
     for (int j = ns; j < PIANO_SEC; j++)
@@ -195,6 +228,9 @@ static void voice_start(void *eng, int vi, int note, float vel, int hard)
             v->mode[k].zr = v->mode[k].zi = 0.0f;
         for (int j = 0; j < PIANO_SEC; j++)
             v->sec[j].zr = v->sec[j].zi = 0.0f;
+        for (int j = 0; j < PIANO_LONG; j++)
+            v->lon[j].zr = v->lon[j].zi = 0.0f;
+        v->hp_x = v->hp_y = 0.0f;
         v->vm_pitch = 0.0f;
     }
     const float pos = e->p[PIANO_P_WIDTH] * dsp_clampf((n - 64.0f) * (1.0f / 40.0f), -1.0f, 1.0f);
@@ -220,6 +256,8 @@ static void voice_start(void *eng, int vi, int note, float vel, int hard)
     v->yh2 = ys - speed / e->sr;
     v->fh = 0.0f;
     v->hammer = 1;
+    v->lon_on = 1;
+    v->e_ref = 0.0f;
     v->contact_left = (int)(PIANO_CONTACT_MAX * e->sr);
     v->quiet = 0;
 }
@@ -235,6 +273,9 @@ static void voice_silence(void *eng, int vi)
         v->mode[k].zr = v->mode[k].zi = 0.0f;
     for (int j = 0; j < PIANO_SEC; j++)
         v->sec[j].zr = v->sec[j].zi = 0.0f;
+    for (int j = 0; j < PIANO_LONG; j++)
+        v->lon[j].zr = v->lon[j].zi = 0.0f;
+    v->hp_x = v->hp_y = 0.0f;
     v->hammer = 0;
     v->energy = 0.0f;
 }
@@ -243,11 +284,13 @@ static const vpoly_ops_t piano_poly_ops = {voice_start, voice_release, voice_lev
 
 /* ---------------- rendering ---------------- */
 
+static float longitudinal(piano_voice_t *v, int m, float hp_r);
+
 /* the hammer against the string (eqs. 12-13), sample by sample: the modes turn, the string's displacement under the
  * hammer is read from them (eq. 15), the felt's force F = K d^p pushes every mode (eq. 14) and the hammer back */
-static DSP_FAST_CODE void strike(piano_voice_t *v, float *y, float *force, int n)
+static DSP_FAST_CODE void strike(piano_voice_t *v, float *y, float *force, float *lon, float hp_r, int n)
 {
-    const int nm = v->nmodes;
+    const int nm = v->nmodes, ne = v->nexc < nm ? v->nexc : nm;
     for (int i = 0; i < n; i++) {
         float ys = 0.0f, out = 0.0f;
         for (int k = 0; k < nm; k++) {
@@ -258,6 +301,8 @@ static DSP_FAST_CODE void strike(piano_voice_t *v, float *y, float *force, int n
             ys += v->h[k] * r->zi;
             out += r->zi;
         }
+        if (lon)
+            lon[i] = longitudinal(v, ne, hp_r);
         const float yh = 2.0f * v->yh1 - v->yh2 - v->fh * v->kh;
         const float d = yh - ys;
         const float F = d > 0.0f ? v->felt_k * fm_exp2(v->felt_p * fm_log2(d)) : 0.0f;
@@ -270,6 +315,75 @@ static DSP_FAST_CODE void strike(piano_voice_t *v, float *y, float *force, int n
         if (--v->contact_left <= 0 || v->quiet > 48) /* it has left the string */
             v->hammer = 0;
     }
+}
+
+/* the longitudinal force on the bridge from the sums of one sample (eqs. 22b, 26-28): t = sum z_j^2 (the tension),
+ * a = sum z_j z_(j+3) and b = sum z_j z_(j+4) (the dynamic forces) over the modes that drive it; a DC blocker takes
+ * away the slow stretching, which does not radiate */
+static DSP_FAST_CODE float lon_force(piano_voice_t *v, float t, float a, float b, float hp_r)
+{
+    const float fo = v->c_dyn * a, fe = v->c_dyn * b;
+    float out = v->c_ten * t;
+    for (int k = 0; k < v->nlon; k++) {
+        reso_t *r = &v->lon[k];
+        /* mode k + 1: the odd modes driven by the products three modes apart, the even ones four apart (their spectra
+         * are alike: Sec. V-B2), each with its own factor k of eq. 22b */
+        const float F = (float)(k + 1) * (k & 1 ? fe : fo);
+        const float nr = r->c * r->zr - r->s * r->zi + v->lon_g[k] * F;
+        r->zi = r->s * r->zr + r->c * r->zi;
+        r->zr = nr;
+        out += v->lon_w[k] * (r->zi - v->lon_dc[k] * F);
+    }
+    const float y = out - v->hp_x + hp_r * v->hp_y;
+    v->hp_x = out, v->hp_y = y;
+    return y;
+}
+
+/* the same from the first m modes as they are now (during the hammer's contact, sample by sample) */
+static DSP_FAST_CODE float longitudinal(piano_voice_t *v, int m, float hp_r)
+{
+    const reso_t *md = v->mode;
+    float t = 0.0f, a = 0.0f, b = 0.0f;
+    for (int j = 0; j < m; j++)
+        t += md[j].zi * md[j].zi;
+    for (int j = 0; j + 3 < m; j++)
+        a += md[j].zi * md[j + 3].zi;
+    for (int j = 0; j + 4 < m; j++)
+        b += md[j].zi * md[j + 4].zi;
+    return lon_force(v, t, a, b, hp_r);
+}
+
+/* the first m modes ringing for a block, each mode's samples kept, then their squares and products summed mode by
+ * mode (loops over the block, which vectorize), then the longitudinal force of each sample into lon */
+static DSP_FAST_CODE void ring_exc(piano_voice_t *v, int m, float hp_r, float *y, float *lon, int n)
+{
+    float zb[PIANO_EXC][SYNTH_BLOCK];
+    float t[SYNTH_BLOCK] = {0.0f}, a[SYNTH_BLOCK] = {0.0f}, b[SYNTH_BLOCK] = {0.0f};
+    for (int k = 0; k < m; k++) {
+        reso_t *r = &v->mode[k];
+        const float c = r->c, s = r->s;
+        float zr = r->zr, zi = r->zi;
+        float *z = zb[k];
+        for (int i = 0; i < n; i++) {
+            const float nr = c * zr - s * zi;
+            zi = s * zr + c * zi;
+            zr = nr;
+            z[i] = zi;
+            y[i] += zi;
+        }
+        r->zr = zr, r->zi = zi;
+    }
+    for (int k = 0; k < m; k++)
+        for (int i = 0; i < n; i++)
+            t[i] += zb[k][i] * zb[k][i];
+    for (int k = 0; k + 3 < m; k++)
+        for (int i = 0; i < n; i++)
+            a[i] += zb[k][i] * zb[k + 3][i];
+    for (int k = 0; k + 4 < m; k++)
+        for (int i = 0; i < n; i++)
+            b[i] += zb[k][i] * zb[k + 4][i];
+    for (int i = 0; i < n; i++)
+        lon[i] = lon_force(v, t[i], a[i], b[i], hp_r);
 }
 
 /* the modes ringing by themselves, two at a time */
@@ -312,15 +426,28 @@ static DSP_FAST_CODE void voice_render(piano_t *e, int vi, float vol0, float vol
     if (v->released && !v->damped && note < PIANO_NO_DAMPER)
         damp(e, v);
 
+    const float ph = e->p[PIANO_P_PHANTOM];
+    float lon[SYNTH_BLOCK];
+    /* the longitudinal part goes as the square of the motion: 30 dB under the note's level after the blow it is 60 dB
+     * down, and it is no longer computed (the longitudinal modes left die out within a block or two) */
+    const int phantom = ph > 0.0f && v->nexc > 0 && v->nlon > 0 && v->lon_on;
     if (v->hammer) {
         float force[SYNTH_BLOCK];
-        strike(v, y, force, n);
+        strike(v, y, force, phantom ? lon : NULL, e->hp_r, n);
         for (int j = 0; j < v->nsec; j++)
             reso_drive(&v->sec[j], force, v->g2[j], y, n);
+    } else if (phantom) {
+        const int m = v->nexc < v->nact ? v->nexc : v->nact;
+        ring_exc(v, m, e->hp_r, y, lon, n);
+        ring(v->mode + m, v->nact - m, y, n);
+        ring(v->sec, v->nsec_act, y, n);
     } else {
         ring(v->mode, v->nact, y, n);
         ring(v->sec, v->nsec_act, y, n);
     }
+    if (phantom)
+        for (int i = 0; i < n; i++)
+            y[i] += ph * lon[i];
     float energy = 0.0f;
     if (!v->hammer) {
         energy = trim(v->mode, &v->nact) + trim(v->sec, &v->nsec_act);
@@ -329,6 +456,12 @@ static DSP_FAST_CODE void voice_render(piano_t *e, int vi, float vol0, float vol
             energy += reso_energy(&v->mode[k]);
     }
     v->energy = energy;
+    if (!v->hammer) {
+        if (v->e_ref <= 0.0f)
+            v->e_ref = energy; /* the level the blow left */
+        else if (energy < 1e-3f * v->e_ref)
+            v->lon_on = 0;
+    }
 
     dsp_ramp_mul(y, PIANO_GAIN * vol0, PIANO_GAIN * vol1, n);
     voice_out(&e->poly, vi, y, n, v->pan_l, v->pan_r, L, R, &e->poly.nan_count);
@@ -346,10 +479,11 @@ static void piano_init(void *st, float sample_rate)
     e->bend = 0.0f;
     e->version = 1;
     e->vol_prev = fm_db2lin(e->p[PIANO_P_VOLUME]);
+    e->hp_r = 1.0f - FM_TWO_PI * 4.0f / sample_rate; /* the longitudinal force's DC blocker: 4 Hz */
     vpoly_init(&e->poly, PIANO_VOICES, sample_rate, &piano_poly_ops, e);
     for (int i = 0; i < PIANO_VOICES; i++) {
         piano_voice_t *v = &e->v[i];
-        v->nmodes = v->nsec = v->nact = v->nsec_act = 0;
+        v->nmodes = v->nsec = v->nact = v->nsec_act = v->nexc = v->nlon = 0;
         v->released = v->damped = 0;
         v->vm_pitch = 0.0f;
         v->f0 = 0.0f;
@@ -384,7 +518,7 @@ static DSP_FAST_CODE void piano_render(void *st, float *L, float *R)
 
 static const engine_stage_t piano_stages[] = {
     {"hammer", "Hammer", "source", "hardness strike", "", NULL, NULL, 0.0f, 0.0f},
-    {"strings", "Strings", "filter", "decay damping inharmonicity unison aftersound partials", "hammer", NULL, NULL, 0.0f, 0.0f},
+    {"strings", "Strings", "filter", "decay damping inharmonicity unison aftersound partials phantom", "hammer", NULL, NULL, 0.0f, 0.0f},
     {"amp", "Amp", "amp", "damper volume width", "strings", NULL, NULL, 0.0f, 0.0f},
     {"voice", "Voice", "voice", "bend_range", "", NULL, NULL, 0.0f, 0.0f},
 };
@@ -392,7 +526,7 @@ static const engine_stage_t piano_stages[] = {
 const engine_ops_t piano_engine = {
     .name = "piano",
     .description = "modal piano: per note up to 96 inharmonic string modes struck by a nonlinear felt hammer (the tone "
-                   "follows the blow), unison strings and two polarizations (beating, double decay), dampers (16 voices)",
+                   "follows the blow), unison strings and two polarizations (beating, double decay), phantom partials from the longitudinal motion, dampers (16 voices)",
     .params = piano_params,
     .param_count = PIANO_P_COUNT,
     .voices = PIANO_VOICES,

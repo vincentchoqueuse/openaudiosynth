@@ -21,7 +21,8 @@
     "release": 0.2
   },
   "piano": {
-    "width": 0.4
+    "width": 0.4,
+    "phantom": 0.45
   },
   "output": {
     "volume": -7

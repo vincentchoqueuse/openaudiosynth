@@ -389,6 +389,7 @@
     "polymod.to_cutoff": "poly-mod -> filter cutoff",
     "polymod.to_freq1": "poly-mod -> oscillator 1 frequency",
     "polymod.to_pw1": "poly-mod -> oscillator 1 pulse width",
+    "piano.phantom": "the longitudinal motion of loud strings on the bridge (phantom partials)",
     "piano.width": "stereo along the keyboard: bass left, treble right",
     "resonator.aftersound": "double-decay contrast",
     "resonator.brightness": "high-mode level",

@@ -1405,7 +1405,7 @@ precision sines: per-sample envelopes, fixed or keyed pitch, pitch envelope, sec
 
 ## Engine `piano` (16 voices)
 
-modal piano: per note up to 96 inharmonic string modes struck by a nonlinear felt hammer (the tone follows the blow), unison strings and two polarizations (beating, double decay), dampers (16 voices)
+modal piano: per note up to 96 inharmonic string modes struck by a nonlinear felt hammer (the tone follows the blow), unison strings and two polarizations (beating, double decay), phantom partials from the longitudinal motion, dampers (16 voices)
 
 | name | range / choices | default | live | role | what it does |
 |---|---|---|---|---|---|
@@ -1421,3 +1421,4 @@ modal piano: per note up to 96 inharmonic string modes struck by a nonlinear fel
 | `volume` | -60 .. 24 dB | 0 | yes | `output.volume` | engine volume in dB |
 | `width` | 0 .. 1 | 0.5 |  | `piano.width` | stereo along the keyboard, as heard from the pianist's seat: the bass on the left, the treble on the right |
 | `bend_range` | 0 .. 24 st | 2 |  | `voice.bend_range` | pitch-bend range in semitones |
+| `phantom` | 0 .. 1 | 0.3 |  | `piano.phantom` | the longitudinal motion of loud strings reaching the soundboard: the phantom partials at the sums of the partials, the metallic, growling bass of a piano played hard (it grows with the square of the blow); 0 = none, saves CPU |

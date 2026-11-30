@@ -3,6 +3,9 @@
  * touches the string, so the tone follows the blow (harder: shorter contact, brighter, louder in a nonlinear way).
  * The unison strings and the second polarization are a smaller secondary bank driven by the same hammer: detuned and
  * losing less energy through the bridge than the in-phase motion, they give the beating and the double decay.
+ * Loud notes stretch the string: the tension follows the squared transverse motion, and the products of pairs of
+ * transverse modes drive the first longitudinal modes; both push on the bridge (the phantom partials at the sums and
+ * differences of the partials, the metallic bass of a piano).
  * References: B. Bank, S. Zambon & F. Fontana, "A modal-based real-time piano synthesizer" (IEEE TASLP 2010, the
  * equation numbers below); B. Bank & J. Chabassier, "Model-based digital pianos: from physics to sound synthesis"
  * (IEEE SPM 2019); A. Chaigne & A. Askenfelt, "Numerical simulations of piano strings" (JASA 1994, hammer and string
@@ -25,11 +28,17 @@
 #ifndef PIANO_SEC
 #define PIANO_SEC 32    /* modes of the secondary bank (the unison and the second polarization) */
 #endif
+#ifndef PIANO_EXC
+#define PIANO_EXC 40    /* transverse modes whose products drive the longitudinal motion (below fs/4 and 8 kHz) */
+#endif
+#define PIANO_LONG 8    /* longitudinal modes at most (below 0.4 fs) */
 
 enum {
     PIANO_P_HARDNESS = 0, PIANO_P_STRIKE, PIANO_P_DECAY, PIANO_P_DAMPING, PIANO_P_INHARMONICITY,
     PIANO_P_UNISON, PIANO_P_AFTERSOUND, PIANO_P_PARTIALS, PIANO_P_DAMPER, PIANO_P_VOLUME, PIANO_P_WIDTH,
     PIANO_P_BEND_RANGE,
+    /* appended: the longitudinal motion, its push on the bridge (phantom partials) */
+    PIANO_P_PHANTOM,
     PIANO_P_COUNT
 };
 extern const param_desc_t piano_params[PIANO_P_COUNT];
@@ -47,6 +56,13 @@ typedef struct {
     /* the hammer (eqs. 12-13): position now and before (m), last force (N), mass term T^2 / m, felt K and p */
     float yh1, yh2, fh, kh, felt_k, felt_p;
     int hammer, contact_left, quiet;
+    /* the longitudinal motion (Sec. V): the tension's gain on sum zi^2, the dynamic force's on sum zi_j zi_(j+s), the
+     * longitudinal modes (driven by the odd force for odd k, the even one for even k; their static part removed) */
+    reso_t lon[PIANO_LONG];
+    float lon_g[PIANO_LONG], lon_dc[PIANO_LONG], lon_w[PIANO_LONG];
+    float c_ten, c_dyn, hp_x, hp_y;
+    int nexc, nlon, lon_on;
+    float e_ref;
     float f0, vm_pitch;
     int released, damped;
     float pan_l, pan_r, energy;
@@ -55,7 +71,7 @@ typedef struct {
 typedef struct {
     float sr;
     float p[PIANO_P_COUNT];
-    float bend, vol_prev;
+    float bend, vol_prev, hp_r;
     uint32_t version;
     vpoly_t poly;
     piano_voice_t v[PIANO_VOICES];

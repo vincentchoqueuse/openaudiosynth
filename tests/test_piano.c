@@ -183,6 +183,33 @@ static void dampers(float *L, float *R)
     CHECK(db(before, rms(L + 9600, 4800)) < 10.0f, "pedal: the released note was damped");
 }
 
+/* the phantom partials: the longitudinal part (phantom on minus off: it only adds, it does not act back on the strings)
+ * grows with the square of the blow, so its level against the note rises from pp to ff; at full coupling, ff in the bass
+ * brings it to about the note's level (the prototype's), never far above */
+static void phantom(float *L, float *R)
+{
+    const int n = 24000;
+    float *off = malloc(sizeof(float) * (size_t)n);
+    float rel[2];
+    static const int vel[2] = {25, 127};
+    for (int k = 0; k < 2; k++) {
+        for (int on = 0; on < 2; on++) {
+            start();
+            set_p(PIANO_P_PHANTOM, on ? 1.0f : 0.0f);
+            midi3(0x90, 31, (uint8_t)vel[k]);
+            render(on ? L : off, R, n);
+        }
+        for (int i = 0; i < n; i++)
+            L[i] -= off[i];
+        rel[k] = db(rms(L, n), rms(off, n));
+    }
+    printf("  G1 longitudinal part re the note: pp %.1f dB, ff %.1f dB\n", (double)rel[0], (double)rel[1]);
+    CHECK(rel[1] - rel[0] > 15.0f, "phantom: %.1f dB at pp, %.1f at ff (not nonlinear enough)", (double)rel[0], (double)rel[1]);
+    CHECK(rel[1] > -30.0f && rel[1] < 3.0f, "phantom at ff: %.1f dB re the note", (double)rel[1]);
+    CHECK(all_finite_bounded(L, n, 1.0f), "phantom: NaN or > 0 dBFS");
+    free(off);
+}
+
 /* random settings, chords, bends, restrikes: always finite and below 0 dBFS, and the same twice to the bit */
 static void bounded_and_deterministic(float *L, float *R)
 {
@@ -243,6 +270,7 @@ void suite_piano(void)
     hammer(L, R);
     double_decay(L, R);
     dampers(L, R);
+    phantom(L, R);
     bounded_and_deterministic(L, R);
     modes_left_out();
     free(L), free(R);

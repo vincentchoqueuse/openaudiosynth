@@ -28,7 +28,8 @@ const param_desc_t piano_params[PIANO_P_COUNT] = {
           "how long the strings ring (T60 of C4's fundamental); lower notes ring longer, higher ones shorter"),
     PARAM(PIANO_P_DAMPING, "damping", "resonator.damping", 0.0f, 4.0f, 1.0f, PARAM_LIN, "", 1, NULL,
           "how much faster the high partials die than the low ones (the string's internal losses): 0 = all the "
-          "same, metallic; 1 = a piano; 3 = an old, dull one"),
+          "same, metallic; 0.15 = a grand as measured (its middle's partials ring on); 1 and above = dull, a felt "
+          "or worn piano (too much makes the middle sound plucked)"),
     PARAM(PIANO_P_INHARMONICITY, "inharmonicity", "resonator.inharmonicity", 0.0f, 4.0f, 1.0f, PARAM_LIN, "", 1, NULL,
           "string stiffness relative to a concert grand's (its partials sharpen as k sqrt(1 + B k^2), more in the "
           "treble): 0 = harmonic, 1 = a grand, 2-4 = a small upright's short strings"),

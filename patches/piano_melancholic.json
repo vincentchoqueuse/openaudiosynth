@@ -14,21 +14,22 @@
     "position": 0.25
   },
   "resonator": {
-    "decay": 11,
-    "damping": 1.2,
+    "decay": 22,
+    "damping": 0.18,
     "inharmonicity": 3.0,
     "unison": 0.8,
-    "aftersound": 0.6,
+    "aftersound": 0.85,
     "modes": 64,
     "release": 0.45
   },
   "piano": {
     "width": 0.5,
     "phantom": 0.2,
-    "board_tone": -1.5
+    "board_tone": -1.5,
+    "decay_track": 0.6
   },
   "output": {
-    "volume": -2.0
+    "volume": -2.7
   },
   "fx": {
     "reverb": {

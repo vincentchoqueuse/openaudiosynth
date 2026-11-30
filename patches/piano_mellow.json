@@ -3,14 +3,22 @@
   "engine": "piano",
   "name": "piano_mellow",
   "description": "The mellow piano of quiet film scores: heavy, soft hammers, a dark and warm body, recorded close; an equalizer before a short room takes the edge off (a dip at 3 kHz, softened highs) and adds a little warmth. Its demo is the opening of Debussy's Clair de lune (1905, public domain).",
-  "tags": ["piano", "soft", "mellow", "cinematic"],
-  "exciter": {"hardness": 0.3, "position": 0.2},
+  "tags": [
+    "piano",
+    "soft",
+    "mellow",
+    "cinematic"
+  ],
+  "exciter": {
+    "hardness": 0.3,
+    "position": 0.2
+  },
   "resonator": {
-    "decay": 13,
-    "damping": 1.6,
+    "decay": 26,
+    "damping": 0.24,
     "inharmonicity": 1.5,
     "unison": 0.7,
-    "aftersound": 0.6,
+    "aftersound": 0.85,
     "modes": 64,
     "release": 0.5
   },
@@ -21,11 +29,17 @@
     "hammer_mass": 1.6,
     "velocity_curve": 1.8,
     "board_damping": 0.8,
-    "board_tone": -0.5
+    "board_tone": -0.5,
+    "decay_track": 0.6
   },
-  "output": {"volume": 4.5},
+  "output": {
+    "volume": 3.9
+  },
   "fx": {
-    "rack": {"slot1": "eq", "slot2": "reverb"},
+    "rack": {
+      "slot1": "eq",
+      "slot2": "reverb"
+    },
     "eq": {
       "low_freq": 180,
       "low_gain": 2,
@@ -35,6 +49,11 @@
       "high_freq": 7000,
       "high_gain": -2
     },
-    "reverb": {"mix": 0.18, "decay": 0.55, "damping": 4000, "predelay": 0.015}
+    "reverb": {
+      "mix": 0.18,
+      "decay": 0.55,
+      "damping": 4000,
+      "predelay": 0.015
+    }
   }
 }

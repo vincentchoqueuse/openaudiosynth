@@ -914,7 +914,7 @@ static void test_outfilter(void)
     for (int b = 0; b < 1500; b++) {
         for (int i = 0; i < SYNTH_BLOCK; i++)
             l[i] = r[i] = 0.3f * sinf(0.05235988f * (float)(b * SYNTH_BLOCK + i)); /* 400 Hz */
-        if (b % 300 == 299)
+        if (b % 300 == 299 && b / 300 < 4)
             busfx_filter_set(&f, modes[b / 300], 400.0f, 0.707f);
         busfx_filter_process(&f, l, r, SYNTH_BLOCK);
         for (int i = 0; i < SYNTH_BLOCK; i++) {

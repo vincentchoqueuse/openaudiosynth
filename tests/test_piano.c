@@ -256,18 +256,19 @@ static void soundboard(float *L, float *R)
 }
 
 /* the bass's double decay: with the bridge loss no longer in proportion to the string's own (tiny) losses, a C2's
- * early decay is clearly steeper than its late one */
+ * early decay is steeper than its late one; but slower than in the middle, or the bass sounds plucked */
 static void bass_double_decay(float *L, float *R)
 {
     start();
     set_p(PIANO_P_AFTERSOUND, 0.6f);
     midi3(0x90, 36, 100);
-    render(L, R, 48000 * 4);
-    const float a = rms(L + 2400, 4800), b = rms(L + 48000, 4800), c = rms(L + 172800, 4800);
-    const float contrast = (db(a, b) / 0.9f) / (db(b, c) / 2.6f);
-    printf("  C2 early / late decay rate: %.2f (%.1f dB/s, then %.1f dB/s)\n", (double)contrast, (double)db(a, b) / 0.9,
-           (double)db(b, c) / 2.6);
+    render(L, R, 48000 * 7);
+    const float a = rms(L + 2400, 4800), b = rms(L + 96000, 4800), c = rms(L + 312000, 4800);
+    const float early = db(a, b) / 1.95f, late = db(b, c) / 4.5f, contrast = early / late;
+    printf("  C2 early / late decay rate: %.2f (%.1f dB/s, then %.1f dB/s)\n", (double)contrast, (double)early,
+           (double)late);
     CHECK(contrast > 1.5f, "C2 double decay: early/late %.2f", (double)contrast);
+    CHECK(early < 10.0f, "C2 prompt sound: %.1f dB/s (plucked if it dies as fast as the middle's)", (double)early);
 }
 
 /* the board falls silent with no note and is no longer computed */
@@ -371,7 +372,7 @@ static void modes_left_out(void)
 
 void suite_piano(void)
 {
-    const int n = 48000 * 4;
+    const int n = 48000 * 7; /* the longest test: the bass double decay */
     float *L = malloc(sizeof(float) * (size_t)n), *R = malloc(sizeof(float) * (size_t)n);
     in_tune(L, R);
     stiffness(L, R);

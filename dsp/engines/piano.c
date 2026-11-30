@@ -118,8 +118,10 @@ static void build(piano_t *e, piano_voice_t *v, int note, int keep)
     const int nstr = piano_strings(note);
     const float as = p[PIANO_P_AFTERSOUND];
     /* the in-phase motion loses more through the bridge, and not only in proportion to the string's own losses (which
-     * are tiny in the bass): the prompt sound of a bass note dies within a few seconds too */
-    const float extra = nstr > 1 ? as * (2.0f + b1) : 0.0f;
+     * are tiny in the bass): the prompt sound of a bass note dies within a few seconds too, but more slowly than in
+     * the middle (heavy strings against the same bridge: a C2 losing it at the middle's rate sounded plucked) */
+    const float bridge = 2.0f * fm_exp2(dsp_minf(0.0f, (n - 60.0f) * (1.0f / 18.0f)));
+    const float extra = nstr > 1 ? as * (bridge + b1) : 0.0f;
     const float fmax = dsp_minf(PIANO_FMAX, 0.45f * sr);
     const float xh = p[PIANO_P_STRIKE];
     const int nmax = keep > 0 ? keep : dsp_clampi((int)p[PIANO_P_PARTIALS], 1, PIANO_MODES); /* a live rebuild keeps them */

@@ -1,0 +1,67 @@
+{
+  "version": 2,
+  "engine": "piano",
+  "name": "piano_tines_rotary",
+  "description": "Tines through a rotary speaker cabinet: the horn and the drum turning slowly, a touch of the cabinet's tube amplifier, a small room. The first macro switches the rotors to fast; they take their time to get there. Its demo is an original soul vamp.",
+  "tags": [
+    "electric-piano",
+    "keys",
+    "rotary",
+    "tines"
+  ],
+  "exciter": {
+    "hardness": 0.55,
+    "position": 0.12
+  },
+  "resonator": {
+    "decay": 7.0,
+    "release": 0.12
+  },
+  "piano": {
+    "model": "tines",
+    "width": 0.2,
+    "bell": 0.6,
+    "bell_decay": 0.09,
+    "tonebar": 0.45,
+    "beat": 1.2,
+    "voicing": 0.55,
+    "bark": 1.2,
+    "tone": 6000,
+    "velocity_curve": 1.4
+  },
+  "output": {
+    "volume": -2
+  },
+  "fx": {
+    "rack": {
+      "slot1": "rotary",
+      "slot2": "reverb"
+    },
+    "rotary": {
+      "mix": 1.0,
+      "speed": "slow",
+      "drive": 0.25,
+      "spread": 0.8
+    },
+    "reverb": {
+      "type": "room",
+      "mix": 0.12,
+      "decay": 0.45,
+      "damping": 6000,
+      "predelay": 0.01
+    }
+  },
+  "macros": [
+    {
+      "name": "Rotor speed",
+      "value": 0,
+      "targets": [
+        {
+          "param": "fx.rotary.speed",
+          "from": 1,
+          "to": 2
+        }
+      ]
+    }
+  ]
+}

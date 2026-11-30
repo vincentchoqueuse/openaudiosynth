@@ -87,7 +87,7 @@ enum {
     SYNTH_PARAM_FLANGER_DEPTH,   /* 0 .. 1 */
     SYNTH_PARAM_FLANGER_FEEDBACK, /* -0.9 .. 0.9 */
     /* the effect rack: which effect sits at each place of the bus, in the order the signal goes through */
-    SYNTH_PARAM_FX_SLOT_1,       /* phaser, flanger, chorus, delay, reverb, tape, gain, drive, outfilter, crush, limiter, eq, autopan, width (default: in that order; the 7th to 14th places: SYNTH_PARAM_FX_SLOT_7 .. _14) */
+    SYNTH_PARAM_FX_SLOT_1,       /* phaser, flanger, chorus, delay, reverb, tape, gain, drive, outfilter, crush, limiter, eq, autopan, width, rotary (default: in that order; the 7th to 15th places: SYNTH_PARAM_FX_SLOT_7 .. _15) */
     SYNTH_PARAM_FX_SLOT_6 = SYNTH_PARAM_FX_SLOT_1 + 5,
     /* tape: wow, flutter, saturation, loss of highs and hiss on the whole signal (a place of the rack) */
     SYNTH_PARAM_TAPE,            /* off, on */
@@ -142,6 +142,14 @@ enum {
     SYNTH_PARAM_WIDTH,           /* 0 mono .. 1 as it is (default) .. 2 twice as wide */
     SYNTH_PARAM_FX_SLOT_13,      /* places 13 and 14 of the rack (default: none) */
     SYNTH_PARAM_FX_SLOT_14,
+    SYNTH_PARAM_FX_SLOT_15,      /* place 15 of the rack (default: none) */
+    /* a rotary speaker cabinet: a horn and a drum turning, heard by two microphones (by default before the delay) */
+    SYNTH_PARAM_ROTARY_MIX,      /* 0 (off, default) .. 1 (all through the cabinet) */
+    SYNTH_PARAM_ROTARY_SPEED,    /* stop, slow (default), fast */
+    SYNTH_PARAM_ROTARY_ACCEL,    /* 0.25 .. 4 (1): how quickly the rotors reach a new speed */
+    SYNTH_PARAM_ROTARY_DRIVE,    /* 0 (clean, default) .. 1: the cabinet's tube amplifier */
+    SYNTH_PARAM_ROTARY_BALANCE,  /* -1 (drum only) .. 0 (default) .. 1 (horn only) */
+    SYNTH_PARAM_ROTARY_SPREAD,   /* 0 (mono) .. 1 (microphones on opposite sides), 0.8 */
     SYNTH_PARAM_GLOBAL_END
 };
 

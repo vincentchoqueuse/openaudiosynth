@@ -497,7 +497,7 @@ stereo phaser: a chain of first-order all-pass filters (TPT, Zavalishin) whose b
 - `void phaser_process(phaser_t *p, float *L, float *R, int n)` — in place allowed; passes the signal through untouched while the mix is and was 0
 
 ## `dsp/fx/rack.h`
-the synth's effect rack: effects on the bus (phaser, flanger, chorus, tape delay, reverb of four types with its shimmer, tape machine, gain, distortion, a four-band equalizer, an auto-pan, a stereo width, and the output filter, crush and limiter of the mix) run in the order of its places, with their parameter descriptors. The delay and the reverb add their wet to the signal; the reverb takes what reaches it, the echoes too when it follows the delay. Delay, reverb, shimmer and tape memory comes from a caller-provided arena; if it is too small the reverb size and the maximum delay time shrink. An effect whose mix stays at 0 is fed silence, then stops being computed after its tail (CPU).
+the synth's effect rack: effects on the bus (phaser, flanger, chorus, tape delay, reverb of four types with its shimmer, tape machine, gain, distortion, a four-band equalizer, an auto-pan, a stereo width, a rotary speaker, and the output filter, crush and limiter of the mix) run in the order of its places, with their parameter descriptors. The delay and the reverb add their wet to the signal; the reverb takes what reaches it, the echoes too when it follows the delay. Delay, reverb, shimmer and tape memory comes from a caller-provided arena; if it is too small the reverb size and the maximum delay time shrink. An effect whose mix stays at 0 is fed silence, then stops being computed after its tail (CPU).
 - types: `rack_t`
 - data: `const param_desc_t rack_params[RACK_P_COUNT]`
 - `int rack_slot_param(int k)` — the parameter of place k (0..RACK_UNITS-1)
@@ -519,6 +519,14 @@ reverb of four types. Plate, room and hall: J. Dattorro's figure-of-eight tank (
 - `void reverb_set_type(reverb_t *r, int type, float size)` — type (REVERB_PLATE..), size 0..1 (0.5 = the type's own; x0.5 .. x2 around it, within the memory given)
 - `void reverb_set_tone(reverb_t *r, float lowcut_hz, float width)` — lowcut_hz: 20 (off) .. 1000 Hz, on the input; width 0 (mono) .. 1 (the reverb's own stereo)
 - `void reverb_process(reverb_t *r, const float *in, float *outL, float *outR, int n)` — Mono input, wet stereo output (outL/outR are overwritten).
+
+## `dsp/fx/rotary.h`
+a rotating-speaker cabinet: the sound (summed to mono, through an optional tube drive like the cabinet's own amplifier) is split at 800 Hz (Linkwitz-Riley, 24 dB/oct) between a horn for the highs and a drum for the lows, each turning at its own speed with its own inertia (the horn speeds up in about a second, the drum in several), and heard by two microphones on either side. A rotor's sound reaches a microphone straight from its mouth and once more off the cabinet's walls (from the other side of its turn, later): the path lengths change as it turns (the Doppler vibrato, on modulated delay lines), the horn's directivity changes the level and the brightness (bright when it faces the microphone, dull and quiet away), the drum's much less. Slow (chorale), fast (tremolo) or stopped. The geometry is computed once per block and ramped across it. Untouched while its mix is and was 0. References: J. Smith, S. Serafin, J. Abel & D. Berners, "Doppler simulation and the Leslie" (DAFx 2002); J. Pekonen, T. Pihlajamaki & V. Valimaki, "Computationally efficient Hammond organ synthesis" (DAFx 2011, the rotor speeds and their acceleration); S. Linkwitz, "Active crossover networks for noncoincident drivers" (JAES 1976).
+- types: `rotary_t`
+- `void rotary_init(rotary_t *r, float sample_rate)`
+- `void rotary_reset(rotary_t *r)`
+- `void rotary_set(rotary_t *r, float mix, int speed, float accel, float drive, float balance, float spread)` — mix 0..1 (0 off: untouched, 1 all through the cabinet); speed ROTARY_STOP / SLOW / FAST; accel 0.25..4 (how fast the rotors reach a new speed, 1 as the cabinet); drive 0..1 (the amplifier's tube drive, 0 clean); balan...
+- `void rotary_process(rotary_t *r, float *L, float *R, int n)` — in place
 
 ## `dsp/fx/spatial.h`
 two effects of the rack that place the sound: the auto-pan (an LFO moves it between left and right at constant power, free or on the tempo's grid, sine or triangle) and the width (mid / side: 0 mono, 1 as it is, 2 twice as wide). Both are untouched at their rest (depth 0, width 1) and ramp their settings across a block. References: constant-power panning (the sine / cosine law); mid / side stereo (Blumlein).

@@ -20,6 +20,7 @@
 #include "fx/dist.h"
 #include "fx/eq.h"
 #include "fx/spatial.h"
+#include "fx/rotary.h"
 #include "fx/flanger.h"
 #include "fx/rack.h"
 #include "fx/phaser.h"
@@ -370,7 +371,7 @@ static void rack_render(const int *slots, float *L, float *R, int n)
     synth_set_param(s, SYNTH_PARAM_TAPE, 1.0f);
     if (slots)
         for (int k = 0; k < 6; k++)
-            synth_set_param(s, SYNTH_PARAM_FX_SLOT_1 + k, ((float)slots[k] + 0.25f) / 14.0f); /* 14 effects and none: 0 .. 14 */
+            synth_set_param(s, SYNTH_PARAM_FX_SLOT_1 + k, ((float)slots[k] + 0.25f) / (float)RACK_UNITS); /* the effects and none: 0 .. RACK_UNITS */
     const uint8_t on[3] = {0x90, 57, 100}, off[3] = {0x80, 57, 0};
     synth_midi(s, on, 3, 0);
     for (int i = 0; i < n; i += 64) {
@@ -427,7 +428,7 @@ static void test_rack(void)
             synth_set_param(s, SYNTH_PARAM_SATURATION, 0.34f);      /* soft */
             synth_set_param(s, SYNTH_PARAM_SATURATION_DRIVE, 1.0f); /* 24 dB */
             if (run)
-                synth_set_param(s, SYNTH_PARAM_FX_SLOT_1, (7.0f + 0.25f) / 14.0f); /* the distortion (the saturation now) first */
+                synth_set_param(s, SYNTH_PARAM_FX_SLOT_1, (7.0f + 0.25f) / (float)RACK_UNITS); /* the distortion (the saturation now) first */
             const uint8_t on[3] = {0x90, 45, 110}, off[3] = {0x80, 45, 0};
             synth_midi(s, on, 3, 0);
             float *X = run ? B : A;
@@ -745,6 +746,98 @@ static void test_spatial(void)
           "width 2: the side not doubled or the mid moved");
 }
 
+/* the rotary speaker: untouched at mix 0; on a 3 kHz tone (the horn's) at fast speed, a tremolo near 6.7 Hz of
+ * several dB and a Doppler vibrato; the horn reaches its fast speed within a second, the drum takes longer;
+ * spread 0 is mono, 1 wide; finite and deterministic. */
+static void test_rotary(void)
+{
+    enum { N = 48000 * 3 };
+    static float L[N], R[N], L2[N], R2[N];
+    static rotary_t r;
+    for (int i = 0; i < N; i++)
+        L[i] = R[i] = L2[i] = 0.25f * sinf(0.39269908f * (float)i); /* 3 kHz */
+    rotary_init(&r, 48000.0f);
+    for (int i = 0; i < N; i += SYNTH_BLOCK)
+        rotary_process(&r, L + i, R + i, SYNTH_BLOCK);
+    CHECK(memcmp(L, L2, sizeof L) == 0, "rotary at mix 0 changed the sound");
+
+    /* fast from the start: the tremolo's rate and depth on the left microphone, over the last two seconds */
+    for (int k = 0; k < 2; k++) {
+        float *l = k ? L2 : L, *rr = k ? R2 : R;
+        for (int i = 0; i < N; i++)
+            l[i] = rr[i] = 0.25f * sinf(0.39269908f * (float)i);
+        rotary_init(&r, 48000.0f);
+        rotary_set(&r, 1.0f, ROTARY_FAST, 1.0f, 0.0f, 0.0f, 1.0f);
+        for (int i = 0; i < N; i += SYNTH_BLOCK)
+            rotary_process(&r, l + i, rr + i, SYNTH_BLOCK);
+    }
+    CHECK(memcmp(L, L2, sizeof L) == 0 && memcmp(R, R2, sizeof R) == 0, "rotary: not deterministic");
+    int finite = 1;
+    float pk = 0.0f;
+    for (int i = 0; i < N; i++)
+        finite &= isfinite(L[i]) && isfinite(R[i]), pk = fmaxf(pk, fmaxf(fabsf(L[i]), fabsf(R[i])));
+    CHECK(finite && pk < 1.0f, "rotary: finite %d, peak %g", finite, (double)pk);
+    /* the envelope: the RMS of each 10 ms window, and how many times it crosses its mean upwards */
+    enum { W = 480 };
+    float env[N / W], emin = 1e9f, emax = 0.0f, emean = 0.0f;
+    const int w0 = 48000 / W, nw = N / W;
+    for (int j = 0; j < nw; j++) {
+        float m = 0.0f;
+        for (int i = 0; i < W; i++)
+            m += L[j * W + i] * L[j * W + i];
+        m = sqrtf(m / (float)W);
+        env[j] = m;
+        if (j >= w0)
+            emin = fminf(emin, m), emax = fmaxf(emax, m), emean += m / (float)(nw - w0);
+    }
+    int ups = 0;
+    for (int j = w0 + 1; j < nw; j++)
+        ups += env[j - 1] < emean && env[j] >= emean;
+    const float am_db = 20.0f * log10f(emax / emin), am_hz = (float)ups / 2.0f;
+    /* the vibrato: the spread of the mean period over 30 upward zero crossings (10 ms: the direct sound and the
+     * reflection beat faster than that, the rotation is slower) */
+    float tmin = 1e9f, tmax = 0.0f, zc[N / 16];
+    int nz = 0;
+    for (int i = 48000 + 1; i < N; i++)
+        if (L[i - 1] < 0.0f && L[i] >= 0.0f)
+            zc[nz++] = (float)(i - 1) + L[i - 1] / (L[i - 1] - L[i]);
+    for (int j = 30; j < nz; j++)
+        tmin = fminf(tmin, zc[j] - zc[j - 30]), tmax = fmaxf(tmax, zc[j] - zc[j - 30]);
+    const float vib = 100.0f * (tmax - tmin) / (tmax + tmin);
+    double lr = 0.0, ll = 0.0, rr2 = 0.0;
+    for (int i = 48000; i < N; i++)
+        lr += (double)L[i] * (double)R[i], ll += (double)L[i] * (double)L[i], rr2 += (double)R[i] * (double)R[i];
+    const double corr = lr / sqrt(ll * rr2);
+    printf("  rotary fast at 3 kHz: tremolo %.1f dB at %.1f Hz, vibrato +-%.2f %%, L/R correlation %.2f\n",
+           (double)am_db, (double)am_hz, (double)vib, corr);
+    CHECK(am_db > 4.0f && am_db < 20.0f, "rotary: the horn's tremolo %.1f dB (4..20 expected)", (double)am_db);
+    CHECK(fabsf(am_hz - 6.7f) < 1.0f, "rotary: the tremolo at %.1f Hz (6.7 expected)", (double)am_hz);
+    CHECK(vib > 0.5f && vib < 4.0f, "rotary: the Doppler vibrato +-%.2f %% (0.5..4 expected)", (double)vib);
+    CHECK(corr < 0.9, "rotary at spread 1: no stereo (correlation %.2f)", corr);
+
+    /* spread 0: one microphone place, mono */
+    rotary_init(&r, 48000.0f);
+    rotary_set(&r, 1.0f, ROTARY_FAST, 1.0f, 0.3f, 0.0f, 0.0f);
+    for (int i = 0; i < N; i++)
+        L[i] = 0.25f * sinf(0.39269908f * (float)i), R[i] = 0.1f * sinf(0.01f * (float)i);
+    for (int i = 0; i < N; i += SYNTH_BLOCK)
+        rotary_process(&r, L + i, R + i, SYNTH_BLOCK);
+    /* (after the first block, where the mix rises from the dry stereo) */
+    CHECK(memcmp(L + SYNTH_BLOCK, R + SYNTH_BLOCK, sizeof L - SYNTH_BLOCK * sizeof(float)) == 0, "rotary at spread 0: not mono");
+
+    /* the inertia: slow, then fast for a second */
+    rotary_init(&r, 48000.0f);
+    rotary_set(&r, 1.0f, ROTARY_SLOW, 1.0f, 0.0f, 0.0f, 0.8f);
+    for (int i = 0; i < 48000; i += SYNTH_BLOCK)
+        rotary_process(&r, L + i, R + i, SYNTH_BLOCK);
+    rotary_set(&r, 1.0f, ROTARY_FAST, 1.0f, 0.0f, 0.0f, 0.8f);
+    for (int i = 0; i < 48000; i += SYNTH_BLOCK)
+        rotary_process(&r, L + i, R + i, SYNTH_BLOCK);
+    printf("  rotary slow -> fast after 1 s: horn %.2f Hz, drum %.2f Hz\n", (double)r.f[1], (double)r.f[0]);
+    CHECK(r.f[1] > 6.3f && r.f[0] > 2.0f && r.f[0] < 4.5f,
+          "rotary: after 1 s the horn at %.2f Hz (> 6.3), the drum at %.2f Hz (2..4.5)", (double)r.f[1], (double)r.f[0]);
+}
+
 static void test_shimmer(void)
 {
     const float sr = 48000.0f;
@@ -1017,6 +1110,7 @@ void suite_fx(void)
     test_shimmer();
     test_eq();
     test_spatial();
+    test_rotary();
     test_modfx();
     test_dist();
     test_delay();

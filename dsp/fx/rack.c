@@ -14,17 +14,18 @@ static const char *const chorus_labels[] = {"off", "I", "II", "I+II", "ensemble"
 static const char *const phaser_stage_labels[] = {"2", "4", "6", "8", "10", "12", NULL};
 /* the effects of the rack, by the id of their stage (synth_fx_stages) */
 static const char *const rack_labels[] = {"phaser", "flanger", "chorus", "delay", "reverb", "tape", "gain", "drive",
-                                          "outfilter", "crush", "limiter", "eq", "autopan", "width", "none", NULL};
+                                          "outfilter", "crush", "limiter", "eq", "autopan", "width", "rotary", "none", NULL};
 static const char *const drive_labels[] = {"soft", "tube", "hard", "fold", NULL};
 static const char *const shimmer_labels[] = {"octave_up", "fifth_up", "twelfth_up", "octave_down", NULL};
 static const float shimmer_semitones[4] = {12.0f, 7.0f, 19.0f, -12.0f};
-/* a place's default names the effect of its number; the places 9 .. 14 name none (so the output filter and the
+/* a place's default names the effect of its number; the places 9 .. 15 name none (so the output filter and the
  * crush stay in front, the equalizer and the limiter at the end) */
 #define SLOT(K, N) PARAM((K) < 6 ? RACK_P_SLOT_1 + (K) : (K) == 6 ? RACK_P_SLOT_7 : (K) == 7 ? RACK_P_SLOT_8 : (K) < 12 ? RACK_P_SLOT_9 + (K) - 8 : RACK_P_SLOT_13 + (K) - 12, "fx_slot" #N, "fx.rack.slot" #N, 0.0f, (float)RACK_UNITS, (K) < 8 ? (float)(K) : (float)RACK_UNITS, PARAM_INT, "", 0, \
                            rack_labels, "the effect at this place of the rack (the signal goes through the places in order); an effect named twice keeps its first place, one not named goes just before the effect that usually follows it")
 
 static const char *const reverb_type_labels[] = {"plate", "room", "hall", "spring", NULL};
 static const char *const pan_shape_labels[] = {"sine", "triangle", NULL};
+static const char *const rotary_speed_labels[] = {"stop", "slow", "fast", NULL};
 const param_desc_t rack_params[RACK_P_COUNT] = {
     PARAM(RACK_P_CHORUS_MODE, "chorus_mode", "fx.chorus.mode", 0.0f, 4.0f, 0.0f, PARAM_INT, "", 0, chorus_labels,
           "chorus: I = slow and deep, II = faster, I+II = both, ensemble = 3-phase string-machine shimmer"),
@@ -160,7 +161,23 @@ const param_desc_t rack_params[RACK_P_COUNT] = {
           "sine (smooth) or triangle (it travels at a constant speed and turns at the sides)"),
     PARAM(RACK_P_WIDTH, "width", "fx.width.amount", 0.0f, 2.0f, 1.0f, PARAM_LIN, "", 1, NULL,
           "stereo width (mid / side): 0 mono, 1 as it is, 2 twice as wide (what is only on one side, made more so)"),
-    SLOT(12, 13), SLOT(13, 14),
+    SLOT(12, 13), SLOT(13, 14), SLOT(14, 15),
+    PARAM(RACK_P_ROTARY_MIX, "rotary_mix", "fx.rotary.mix", 0.0f, 1.0f, 0.0f, PARAM_LIN, "", 1, NULL,
+          "how much of the sound goes through the rotary speaker cabinet: 0 off, 1 all of it (the cabinet sums to "
+          "mono, its two microphones give the stereo back)"),
+    PARAM(RACK_P_ROTARY_SPEED, "rotary_speed", "fx.rotary.speed", 0.0f, 2.0f, 1.0f, PARAM_INT, "", 1,
+          rotary_speed_labels, "the rotors: stopped, slow (chorale, under 1 Hz) or fast (tremolo, about 6 Hz); "
+          "switching makes them speed up or slow down with their inertia, the horn quicker than the drum"),
+    PARAM(RACK_P_ROTARY_ACCEL, "rotary_accel", "fx.rotary.accel", 0.25f, 4.0f, 1.0f, PARAM_EXP, "", 1, NULL,
+          "how quickly the rotors reach a new speed: 1 as a real cabinet (the horn in about a second, the drum in "
+          "several), higher quicker, lower a slower, wider ramp"),
+    PARAM(RACK_P_ROTARY_DRIVE, "rotary_drive", "fx.rotary.drive", 0.0f, 1.0f, 0.0f, PARAM_LIN, "", 1, NULL,
+          "the cabinet's tube amplifier pushed harder: 0 clean, 0.3 a warm edge, 1 a growl"),
+    PARAM(RACK_P_ROTARY_BALANCE, "rotary_balance", "fx.rotary.balance", -1.0f, 1.0f, 0.0f, PARAM_LIN, "", 1, NULL,
+          "the drum (lows, below 800 Hz) against the horn (highs): -1 the drum only, 0 both, 1 the horn only"),
+    PARAM(RACK_P_ROTARY_SPREAD, "rotary_spread", "fx.rotary.spread", 0.0f, 1.0f, 0.8f, PARAM_LIN, "", 1, NULL,
+          "how far apart the two microphones are around the cabinet: 0 at one place (mono), 1 on opposite sides "
+          "(the widest swirl)"),
 };
 
 static void apply_extra(rack_t *f, int id);
@@ -192,6 +209,7 @@ void rack_init(rack_t *f, float sr, float *mem, size_t mem_floats, float max_del
     }
     f->drive_mix = f->drive_x = 0.0f, f->drive_lev = 1.0f;
     autopan_init(&f->autopan, sr);
+    rotary_init(&f->rotary, sr);
     f->width_prev = 1.0f;
     f->beat = 0.0f, f->bpm = 120.0f;
     f->glide_k = 1.0f - fm_exp2(-FM_LOG2E * (float)SYNTH_BLOCK / (0.005f * sr));
@@ -264,8 +282,8 @@ static void set_tape(rack_t *f)
  * the output filter and the crush, at the head of that order, go to the front. So naming only the first place
  * moves that effect to the front and leaves the others as they were, and every effect runs once whatever the
  * values are. */
-static const uint8_t USUAL[RACK_UNITS] = {RACK_OUTFILTER, RACK_CRUSH, RACK_PHASER, RACK_FLANGER, RACK_CHORUS, RACK_DELAY,
-                                          RACK_REVERB, RACK_TAPE, RACK_GAIN, RACK_DRIVE, RACK_EQ, RACK_AUTOPAN,
+static const uint8_t USUAL[RACK_UNITS] = {RACK_OUTFILTER, RACK_CRUSH, RACK_PHASER, RACK_FLANGER, RACK_CHORUS, RACK_ROTARY,
+                                          RACK_DELAY, RACK_REVERB, RACK_TAPE, RACK_GAIN, RACK_DRIVE, RACK_EQ, RACK_AUTOPAN,
                                           RACK_WIDTH, RACK_LIMITER};
 #define USUAL_HEAD 2 /* the output filter and the crush */
 
@@ -321,6 +339,9 @@ static void apply_extra(rack_t *f, int id)
         return; /* read each block, ramped */
     else if (id == RACK_P_SLOT_8)
         rack_resolve(f);
+    else if (id >= RACK_P_ROTARY_MIX)
+        rotary_set(&f->rotary, p[RACK_P_ROTARY_MIX], (int)p[RACK_P_ROTARY_SPEED], p[RACK_P_ROTARY_ACCEL],
+                   p[RACK_P_ROTARY_DRIVE], p[RACK_P_ROTARY_BALANCE], p[RACK_P_ROTARY_SPREAD]);
     else if ((id >= RACK_P_SLOT_9 && id <= RACK_P_SLOT_12) || id >= RACK_P_SLOT_13)
         rack_resolve(f);
     else if (id >= RACK_P_AUTOPAN_DEPTH)
@@ -609,6 +630,12 @@ DSP_FAST_CODE void rack_process(rack_t *f, float *L, float *R, int n)
             }
             break;
         }
+        case RACK_ROTARY:
+            if (f->rotary.mix > 0.0f || f->rotary.mix_prev > 0.0f) { /* off (its default): untouched */
+                flush(f, L, R, n);
+                rotary_process(&f->rotary, L, R, n);
+            }
+            break;
         case RACK_OUTFILTER:
             flush(f, L, R, n);
             busfx_filter_process(&f->outf, L, R, n);

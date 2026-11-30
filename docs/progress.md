@@ -343,3 +343,4 @@ Kept in French, as written with the owner. Newest work at the end of each list.
 - 2026-11-30: piano_melancholic dialled by ear: struck at 1/4 (rounder bass), inharmonicity 3, a shorter hall (reverb decay 0.55).
 - 2026-11-30: piano: the prompt sound of the bass (in-phase bridge loss) dies more slowly below C4 (C2: 12.9 -> 9.1 dB/s at the default decay), so the bass no longer sounds plucked; the double decay stays (test bass_double_decay).
 - 2026-11-30: piano: seven settings that were fixed in the model are now set by ear (bridge, bass_sustain, decay_track, hammer_mass, velocity_curve, board_damping, board_tone); their defaults keep every fingerprint.
+- 2026-11-30: patch piano_mellow (heavy soft hammers, a dark board, an equalizer before a short room) with a clip of the opening of Debussy's Clair de lune (bars 1-10, from the public-domain Mutopia edition, velocities mine).

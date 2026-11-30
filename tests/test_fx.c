@@ -833,6 +833,42 @@ static void test_rotary(void)
     /* (after the first block, where the mix rises from the dry stereo) */
     CHECK(memcmp(L + SYNTH_BLOCK, R + SYNTH_BLOCK, sizeof L - SYNTH_BLOCK * sizeof(float)) == 0, "rotary at spread 0: not mono");
 
+    /* the drum turns the lows too (a piano's energy is below the crossover): on 300 Hz at fast speed, a tremolo of
+     * several dB, a Doppler vibrato and the two microphones apart (it was a fixed gain: the lows came out nearly mono
+     * and still) */
+    {
+        rotary_init(&r, 48000.0f);
+        rotary_set(&r, 1.0f, ROTARY_FAST, 1.0f, 0.0f, 0.0f, 0.8f);
+        for (int i = 0; i < N; i++)
+            L[i] = R[i] = 0.25f * sinf(0.03926991f * (float)i); /* 300 Hz */
+        for (int i = 0; i < N; i += SYNTH_BLOCK)
+            rotary_process(&r, L + i, R + i, SYNTH_BLOCK);
+        float emin = 1e9f, emax = 0.0f;
+        for (int j = 48000 / 480; j < N / 480; j++) {
+            float m = 0.0f;
+            for (int i = 0; i < 480; i++)
+                m += L[j * 480 + i] * L[j * 480 + i];
+            emin = fminf(emin, m), emax = fmaxf(emax, m);
+        }
+        float zmin = 1e9f, zmax = 0.0f, last = -1.0f;
+        for (int i = 48001; i < N; i++)
+            if (L[i - 1] < 0.0f && L[i] >= 0.0f) {
+                const float z = (float)(i - 1) + L[i - 1] / (L[i - 1] - L[i]);
+                if (last >= 0.0f)
+                    zmin = fminf(zmin, z - last), zmax = fmaxf(zmax, z - last);
+                last = z;
+            }
+        double lr = 0.0, ll = 0.0, rr2 = 0.0;
+        for (int i = 48000; i < N; i++)
+            lr += (double)L[i] * (double)R[i], ll += (double)L[i] * (double)L[i], rr2 += (double)R[i] * (double)R[i];
+        const float trem = 10.0f * log10f(emax / emin), vib = 100.0f * (zmax - zmin) / (zmax + zmin);
+        const double corr = lr / sqrt(ll * rr2);
+        printf("  rotary fast at 300 Hz (the drum): tremolo %.1f dB, vibrato +-%.2f %%, L/R correlation %.2f\n",
+               (double)trem, (double)vib, corr);
+        CHECK(trem > 4.0f && vib > 0.5f && corr < 0.8, "rotary: the drum leaves the lows still (tremolo %.1f dB, vibrato "
+              "%.2f %%, correlation %.2f)", (double)trem, (double)vib, corr);
+    }
+
     /* a partial mix does not dip: on 800 Hz (the crossover, where the cabinet's phase turns most), the level at mix
      * 0.5 within 1.5 dB of mix 0's and mix 1's */
     float lev[3];

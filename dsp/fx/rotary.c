@@ -1,8 +1,7 @@
 /* rotary.c — the rotating-speaker cabinet (see rotary.h). Per block: the rotors' speeds glide towards their targets,
  * their angles advance, and each microphone's two paths per rotor get a delay (distance over the speed of sound) and
- * a gain (the rotor's directivity); per sample these are ramped by steps, the horn's line read with linear
- * interpolation, its sum through a low-pass that opens when it faces the microphone; the drum is a gain per
- * microphone on a fixed delay. */
+ * a gain (the rotor's directivity); per sample these are ramped by steps, the lines read with linear interpolation,
+ * the horn's sum through a low-pass that opens when it faces the microphone. */
 #include "rotary.h"
 #include "../core/fastmath.h"
 
@@ -13,9 +12,9 @@
 /* per rotor (drum, horn): radius of the mouth's circle (m), the wall reflection's extra path (s), the directivity
  * (gain 1 + a cos, at the angle from the microphone), the speeds slow and fast (Hz) and the time constants of the
  * inertia speeding up and slowing down (s) */
-static const float RADIUS[2] = {0.10f, 0.15f};
+static const float RADIUS[2] = {0.15f, 0.15f};
 static const float REFL_S[2] = {0.0016f, 0.0011f};
-static const float DIRECT[2] = {0.2f, 0.55f};
+static const float DIRECT[2] = {0.5f, 0.6f};
 #define REFL_G 0.2f /* the reflection's level against the direct sound */
 static const float SLOW_HZ[2] = {0.67f, 0.80f};
 static const float FAST_HZ[2] = {5.70f, 6.70f};
@@ -165,19 +164,18 @@ DSP_FAST_CODE void rotary_process(rotary_t *r, float *L, float *R, int n)
         }
     }
 
-    /* per sample: the ramps advance by a step (no multiply per sample); the drum turns a baffle in front of a woofer
-     * whose Doppler on the lows is too small to hear: its two paths are one gain per microphone on a fixed delay
-     * (its mean path, so the bands stay in time); only the horn reads its line at moving positions */
+    /* per sample: the ramps advance by a step (no multiply per sample); each rotor's line read at its two moving
+     * positions per microphone (the Doppler), the horn's sum through its low-pass. Index: (rotor, microphone, path). */
     const float inv = 1.0f / (float)n;
-    float hd[4], hds[4], hgn[4], hgs[4], dg0[2], dgs[2];
-    for (int m = 0; m < 2; m++) {
-        for (int t = 0; t < 2; t++) {
-            hd[2 * m + t] = r->d_prev[1][m][t], hds[2 * m + t] = (d1[1][m][t] - r->d_prev[1][m][t]) * inv;
-            hgn[2 * m + t] = r->g_prev[1][m][t], hgs[2 * m + t] = (g1[1][m][t] - r->g_prev[1][m][t]) * inv;
-        }
-        dg0[m] = r->g_prev[0][m][0] + r->g_prev[0][m][1];
-        dgs[m] = (g1[0][m][0] + g1[0][m][1] - dg0[m]) * inv;
-    }
+    float dl[8], dls[8], gn[8], gs[8];
+    for (int k = 0; k < 2; k++)
+        for (int m = 0; m < 2; m++)
+            for (int t = 0; t < 2; t++) {
+                const int j = (k * 2 + m) * 2 + t;
+                dl[j] = r->d_prev[k][m][t], dls[j] = (d1[k][m][t] - dl[j]) * inv;
+                gn[j] = r->g_prev[k][m][t], gs[j] = (g1[k][m][t] - gn[j]) * inv;
+            }
+    /* the dry signal is delayed like the drum's mean path, so the bands and a partial mix stay in time */
     const int drum_d = dsp_clampi((int)((BASE_S + RADIUS[0] * (1.0f / SOUND_MPS)) * r->sr + 0.5f), 1, ROTARY_DRY - 1);
     float k0 = r->k_prev[0], k1v = r->k_prev[1];
     const float ks0 = (k1[0] - k0) * inv, ks1 = (k1[1] - k1v) * inv;
@@ -205,14 +203,15 @@ DSP_FAST_CODE void rotary_process(rotary_t *r, float *L, float *R, int n)
         xover(r->xs[2], &r->xc, b, &dummy, &hi);
         w = (w + 1) & (ROTARY_LINE - 1);
         lo_line[w] = lo, hi_line[w] = hi;
-        for (int j = 0; j < 4; j++)
-            hd[j] += hds[j], hgn[j] += hgs[j];
-        dg0[0] += dgs[0], dg0[1] += dgs[1], k0 += ks0, k1v += ks1, wet += wets, dry += drys;
-        const float drum = lo_line[(w - drum_d) & (ROTARY_LINE - 1)];
-        lp0 += k0 * (hgn[0] * tap(hi_line, w, hd[0]) + hgn[1] * tap(hi_line, w, hd[1]) - lp0);
-        lp1 += k1v * (hgn[2] * tap(hi_line, w, hd[2]) + hgn[3] * tap(hi_line, w, hd[3]) - lp1);
-        const float o0 = (dg0[0] * drum + lp0) * wet, o1 = (dg0[1] * drum + lp1) * wet;
-        if (has_dry) { /* the dry signal with the cabinet's phase and the drum's delay: a partial mix does not cancel */
+        for (int j = 0; j < 8; j++)
+            dl[j] += dls[j], gn[j] += gs[j];
+        k0 += ks0, k1v += ks1, wet += wets, dry += drys;
+        const float drum0 = gn[0] * tap(lo_line, w, dl[0]) + gn[1] * tap(lo_line, w, dl[1]);
+        const float drum1 = gn[2] * tap(lo_line, w, dl[2]) + gn[3] * tap(lo_line, w, dl[3]);
+        lp0 += k0 * (gn[4] * tap(hi_line, w, dl[4]) + gn[5] * tap(hi_line, w, dl[5]) - lp0);
+        lp1 += k1v * (gn[6] * tap(hi_line, w, dl[6]) + gn[7] * tap(hi_line, w, dl[7]) - lp1);
+        const float o0 = (drum0 + lp0) * wet, o1 = (drum1 + lp1) * wet;
+        if (has_dry) {
             const int wd = w & (ROTARY_DRY - 1), rd = (w - drum_d) & (ROTARY_DRY - 1);
             r->dry[0][wd] = allpass(r->ap[0], &r->xc, L[i]);
             r->dry[1][wd] = allpass(r->ap[1], &r->xc, R[i]);

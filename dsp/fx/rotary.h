@@ -4,8 +4,8 @@
  * heard by two microphones on either side. The horn's sound reaches a microphone straight from its mouth and once more
  * off the cabinet's walls (from the other side of its turn, later): the path lengths change as it turns (the Doppler
  * vibrato, on modulated delay lines), its directivity changes the level and the brightness (bright when it faces the
- * microphone, dull and quiet away). The drum's Doppler on the lows is too small to hear: only its directivity, a
- * gentler tremolo, on a fixed delay. Slow (chorale), fast (tremolo) or stopped.
+ * microphone, dull and quiet away); the drum's scoop throws the lows to one side too: a deep tremolo and its own
+ * Doppler, what a piano with its energy below the crossover is heard through. Slow (chorale), fast (tremolo) or stopped.
  * The geometry is computed once per block and ramped across it. Untouched while its mix is and was 0.
  * References: J. Smith, S. Serafin, J. Abel & D. Berners, "Doppler simulation and the Leslie" (DAFx 2002); J. Pekonen,
  * T. Pihlajamaki & V. Valimaki, "Computationally efficient Hammond organ synthesis" (DAFx 2011, the rotor speeds and

@@ -10,5 +10,23 @@
   "amp": {"attack": 0.002, "decay": 0.6, "sustain": 0.8, "release": 0.03, "velocity": 0.4},
   "filter_env": {"decay": 0.2, "sustain": 0},
   "output": {"volume": 3.8},
-  "voice": {"drift": 1, "pan_spread": 0, "mode": "legato", "glide": 0.06, "glide_mode": "legato"}
+  "voice": {"drift": 1, "pan_spread": 0, "mode": "legato", "glide": 0.06, "glide_mode": "legato"},
+  "macros": [
+    {"name": "Cutoff", "value": 0.382043, "targets": [{"param": "filter.cutoff", "from": 20.0, "to": 20000.0}]},
+    {"name": "Resonance", "value": 0.651003, "targets": [{"param": "filter.resonance", "from": 3.052, "to": 25.0}]},
+    {
+      "name": "Env amount",
+      "value": 0.583333,
+      "targets": [{"param": "filter.envelope_amount", "from": -1.6, "to": 8.0}]
+    },
+    {
+      "name": "Env decay",
+      "value": 0.499994,
+      "targets": [{"param": "filter_env.decay", "from": 0.004253, "to": 9.406}]
+    },
+    {"name": "Attack", "value": 0.512194, "targets": [{"param": "amp.attack", "from": 0.0005, "to": 0.007489}]},
+    {"name": "Release", "value": 0.499994, "targets": [{"param": "amp.release", "from": 0.0006379, "to": 1.411}]},
+    {"name": "Delay", "value": 0, "targets": [{"param": "fx.delay.mix", "from": 0, "to": 1}]},
+    {"name": "Reverb", "value": 0, "targets": [{"param": "fx.reverb.mix", "from": 0, "to": 1}]}
+  ]
 }

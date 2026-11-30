@@ -79,7 +79,7 @@
  "patch/sampler_glitch_chop": "2c488f8e04acd764",
  "patch/sampler_lofi_flip": "fcda9adcdff84f16",
  "patch/va_acid_bass": "52f5104a92e70310",
- "patch/va_acid_slide": "6932eb4b7209876a",
+ "patch/va_acid_slide": "6c6aa62865b34bea",
  "patch/va_air": "b2666e72fddffb8c",
  "patch/va_arp_pluck": "d2947afd6f314772",
  "patch/va_brass": "545aae8f81199667",
@@ -151,7 +151,7 @@
  "song/prog_pump": "a65aac670a1683e5",
  "song/swarm": "b56c34d417d689b7",
  "song/synthwave_drive": "c208a554f17b6c70",
- "song/techno_hybrid": "e58c3ffd0091d751",
+ "song/techno_hybrid": "3e4e46fd92266b91",
  "song/trame_blanche": "04b549523115efdb",
  "song/warp_piano": "5309212fbfdef6bb",
  "song/wavetable_drive": "a812459b90bf9f35"

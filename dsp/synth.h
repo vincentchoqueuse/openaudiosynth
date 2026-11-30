@@ -150,6 +150,8 @@ enum {
     SYNTH_PARAM_ROTARY_DRIVE,    /* 0 (clean, default) .. 1: the cabinet's tube amplifier */
     SYNTH_PARAM_ROTARY_BALANCE,  /* -1 (drum only) .. 0 (default) .. 1 (horn only) */
     SYNTH_PARAM_ROTARY_SPREAD,   /* 0 (mono) .. 1 (microphones on opposite sides), 0.8 */
+    SYNTH_PARAM_ROTARY_SLOW,     /* the horn's slow speed, 0.2 .. 3 Hz (0.8); the drum turns a little slower */
+    SYNTH_PARAM_ROTARY_FAST,     /* the horn's fast speed, 2 .. 10 Hz (6.7) */
     SYNTH_PARAM_GLOBAL_END
 };
 

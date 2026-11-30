@@ -40,6 +40,7 @@ typedef struct {
     dist_t drive;
     /* settings */
     float mix, accel, drive_amt, balance, spread;
+    float rate[2][2];           /* [slow, fast][drum, horn]: the speeds (Hz) */
     int speed;
 } rotary_t;
 
@@ -48,8 +49,9 @@ void rotary_reset(rotary_t *r);
 /* mix 0..1 (0 off: untouched, 1 all through the cabinet); speed ROTARY_STOP / SLOW / FAST; accel 0.25..4 (how fast
  * the rotors reach a new speed, 1 as the cabinet); drive 0..1 (the amplifier's tube drive, 0 clean); balance -1..1
  * (-1 the drum only, 0 both, 1 the horn only); spread 0..1 (the microphones' angle apart: 0 one place, mono; 1 on
- * opposite sides). */
-void rotary_set(rotary_t *r, float mix, int speed, float accel, float drive, float balance, float spread);
+ * opposite sides); slow_hz, fast_hz: the horn's two speeds (the drum turns at the cabinet's ratio to it). */
+void rotary_set(rotary_t *r, float mix, int speed, float accel, float drive, float balance, float spread, float slow_hz,
+                float fast_hz);
 /* in place */
 void rotary_process(rotary_t *r, float *L, float *R, int n);
 

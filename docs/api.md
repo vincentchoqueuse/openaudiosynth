@@ -535,7 +535,7 @@ a rotating-speaker cabinet: the sound (summed to mono, through an optional tube 
 - types: `rotary_t`
 - `void rotary_init(rotary_t *r, float sample_rate)`
 - `void rotary_reset(rotary_t *r)`
-- `void rotary_set(rotary_t *r, float mix, int speed, float accel, float drive, float balance, float spread)` — mix 0..1 (0 off: untouched, 1 all through the cabinet); speed ROTARY_STOP / SLOW / FAST; accel 0.25..4 (how fast the rotors reach a new speed, 1 as the cabinet); drive 0..1 (the amplifier's tube drive, 0 clean); balan...
+- `void rotary_set(rotary_t *r, float mix, int speed, float accel, float drive, float balance, float spread, float slow_hz, float fast_hz)` — mix 0..1 (0 off: untouched, 1 all through the cabinet); speed ROTARY_STOP / SLOW / FAST; accel 0.25..4 (how fast the rotors reach a new speed, 1 as the cabinet); drive 0..1 (the amplifier's tube drive, 0 clean); balan...
 - `void rotary_process(rotary_t *r, float *L, float *R, int n)` — in place
 
 ## `dsp/fx/spatial.h`

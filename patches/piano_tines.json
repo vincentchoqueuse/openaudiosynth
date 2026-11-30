@@ -2,7 +2,7 @@
   "version": 2,
   "engine": "piano",
   "name": "piano_tines",
-  "description": "A tine electric piano, warm and round: the tines a little off the pickups' poles, a soft bell, the tone bars ringing on, a small room. Through a rotary speaker cabinet: macro 1 sets how much (down to the amplifier's stereo tremolo alone), macro 2 switches its rotors from slow to fast; they take their time to get there. Its demo is an original ballad phrase.",
+  "description": "A tine electric piano, warm and round: the tines a little off the pickups' poles, a soft bell, the tone bars ringing on, a small room. Through a rotary speaker cabinet: macro 1 sets how much (down to the amplifier's stereo tremolo alone), its speed (slow or fast, each rate in Hz) is set in the effect, and the rotors take their time to change; macro 2 drives the cabinet's amplifier. Its demo is an original ballad phrase.",
   "tags": [
     "electric-piano",
     "keys",
@@ -41,7 +41,6 @@
     },
     "rotary": {
       "speed": "slow",
-      "drive": 0.2,
       "spread": 0.8
     },
     "autopan": {
@@ -72,13 +71,13 @@
       ]
     },
     {
-      "name": "Rotor speed",
-      "value": 0,
+      "name": "Drive",
+      "value": 0.333333,
       "targets": [
         {
-          "param": "fx.rotary.speed",
-          "from": 1,
-          "to": 2
+          "param": "fx.rotary.drive",
+          "from": 0,
+          "to": 0.6
         }
       ]
     },

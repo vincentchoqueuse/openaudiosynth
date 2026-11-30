@@ -53,6 +53,7 @@ enum {
     RACK_P_SLOT_15, /* the place of the rotary speaker */
     RACK_P_ROTARY_MIX, RACK_P_ROTARY_SPEED, RACK_P_ROTARY_ACCEL, RACK_P_ROTARY_DRIVE, RACK_P_ROTARY_BALANCE,
     RACK_P_ROTARY_SPREAD,
+    RACK_P_ROTARY_SLOW, RACK_P_ROTARY_FAST, /* the horn's speeds (the drum's follow), appended: the ids stay */
     RACK_P_COUNT
 };
 extern const param_desc_t rack_params[RACK_P_COUNT];

@@ -775,7 +775,7 @@ static void test_rotary(void)
         for (int i = 0; i < N; i++)
             l[i] = rr[i] = 0.25f * sinf(0.39269908f * (float)i);
         rotary_init(&r, 48000.0f);
-        rotary_set(&r, 1.0f, ROTARY_FAST, 1.0f, 0.0f, 0.0f, 1.0f);
+        rotary_set(&r, 1.0f, ROTARY_FAST, 1.0f, 0.0f, 0.0f, 1.0f, 0.8f, 6.7f);
         for (int i = 0; i < N; i += SYNTH_BLOCK)
             rotary_process(&r, l + i, rr + i, SYNTH_BLOCK);
     }
@@ -825,7 +825,7 @@ static void test_rotary(void)
 
     /* spread 0: one microphone place, mono */
     rotary_init(&r, 48000.0f);
-    rotary_set(&r, 1.0f, ROTARY_FAST, 1.0f, 0.3f, 0.0f, 0.0f);
+    rotary_set(&r, 1.0f, ROTARY_FAST, 1.0f, 0.3f, 0.0f, 0.0f, 0.8f, 6.7f);
     for (int i = 0; i < N; i++)
         L[i] = 0.25f * sinf(0.39269908f * (float)i), R[i] = 0.1f * sinf(0.01f * (float)i);
     for (int i = 0; i < N; i += SYNTH_BLOCK)
@@ -838,7 +838,7 @@ static void test_rotary(void)
      * and still) */
     {
         rotary_init(&r, 48000.0f);
-        rotary_set(&r, 1.0f, ROTARY_FAST, 1.0f, 0.0f, 0.0f, 0.8f);
+        rotary_set(&r, 1.0f, ROTARY_FAST, 1.0f, 0.0f, 0.0f, 0.8f, 0.8f, 6.7f);
         for (int i = 0; i < N; i++)
             L[i] = R[i] = 0.25f * sinf(0.03926991f * (float)i); /* 300 Hz */
         for (int i = 0; i < N; i += SYNTH_BLOCK)
@@ -874,7 +874,7 @@ static void test_rotary(void)
     float lev[3];
     for (int k = 0; k < 3; k++) {
         rotary_init(&r, 48000.0f);
-        rotary_set(&r, 0.5f * (float)k, ROTARY_SLOW, 1.0f, 0.0f, 0.0f, 0.8f);
+        rotary_set(&r, 0.5f * (float)k, ROTARY_SLOW, 1.0f, 0.0f, 0.0f, 0.8f, 0.8f, 6.7f);
         double e = 0.0;
         for (int i = 0; i < N; i++)
             L[i] = R[i] = 0.25f * sinf(0.10471976f * (float)i);
@@ -892,14 +892,14 @@ static void test_rotary(void)
      * comes 23 samples late): the largest second difference around the switch stays near the steady driven one's */
     {
         rotary_init(&r, 48000.0f);
-        rotary_set(&r, 1.0f, ROTARY_STOP, 1.0f, 0.0f, 0.0f, 0.8f);
+        rotary_set(&r, 1.0f, ROTARY_STOP, 1.0f, 0.0f, 0.0f, 0.8f, 0.8f, 6.7f);
         float at = 0.0f, after = 0.0f, p1 = 0.0f, p2 = 0.0f;
         for (int b = 0; b < 1000; b++) {
             float l[SYNTH_BLOCK], rr[SYNTH_BLOCK];
             for (int i = 0; i < SYNTH_BLOCK; i++)
                 l[i] = rr[i] = 0.3f * sinf(0.02617994f * (float)(b * SYNTH_BLOCK + i)); /* 200 Hz */
             if (b == 600)
-                rotary_set(&r, 1.0f, ROTARY_STOP, 1.0f, 0.5f, 0.0f, 0.8f);
+                rotary_set(&r, 1.0f, ROTARY_STOP, 1.0f, 0.5f, 0.0f, 0.8f, 0.8f, 6.7f);
             rotary_process(&r, l, rr, SYNTH_BLOCK);
             for (int i = 0; i < SYNTH_BLOCK; i++) {
                 const float d2 = fabsf(l[i] - 2.0f * p1 + p2);
@@ -917,13 +917,24 @@ static void test_rotary(void)
 
     /* the inertia: slow, then fast for a second */
     rotary_init(&r, 48000.0f);
-    rotary_set(&r, 1.0f, ROTARY_SLOW, 1.0f, 0.0f, 0.0f, 0.8f);
+    rotary_set(&r, 1.0f, ROTARY_SLOW, 1.0f, 0.0f, 0.0f, 0.8f, 0.8f, 6.7f);
     for (int i = 0; i < 48000; i += SYNTH_BLOCK)
         rotary_process(&r, L + i, R + i, SYNTH_BLOCK);
-    rotary_set(&r, 1.0f, ROTARY_FAST, 1.0f, 0.0f, 0.0f, 0.8f);
+    rotary_set(&r, 1.0f, ROTARY_FAST, 1.0f, 0.0f, 0.0f, 0.8f, 0.8f, 6.7f);
     for (int i = 0; i < 48000; i += SYNTH_BLOCK)
         rotary_process(&r, L + i, R + i, SYNTH_BLOCK);
     printf("  rotary slow -> fast after 1 s: horn %.2f Hz, drum %.2f Hz\n", (double)r.f[1], (double)r.f[0]);
+    /* the speeds are settings: a fast speed of 4 Hz is reached (the drum at the cabinet's ratio, 4 x 5.7 / 6.7) */
+    {
+        static rotary_t q;
+        rotary_init(&q, 48000.0f);
+        rotary_set(&q, 1.0f, ROTARY_FAST, 1.0f, 0.0f, 0.0f, 0.8f, 0.8f, 4.0f);
+        float l[SYNTH_BLOCK] = {0}, rr[SYNTH_BLOCK] = {0};
+        for (int b = 0; b < 48000 * 10 / SYNTH_BLOCK; b++)
+            rotary_process(&q, l, rr, SYNTH_BLOCK);
+        CHECK(fabsf(q.f[1] - 4.0f) < 0.01f && fabsf(q.f[0] - 4.0f * 5.7f / 6.7f) < 0.01f,
+              "rotary fast speed set to 4 Hz: horn %.3f Hz, drum %.3f Hz", (double)q.f[1], (double)q.f[0]);
+    }
     CHECK(r.f[1] > 6.3f && r.f[0] > 2.0f && r.f[0] < 4.5f,
           "rotary: after 1 s the horn at %.2f Hz (> 6.3), the drum at %.2f Hz (2..4.5)", (double)r.f[1], (double)r.f[0]);
 }

@@ -164,6 +164,8 @@
     "fx.rotary.drive": "the rotary cabinet's tube amplifier drive",
     "fx.rotary.balance": "the rotary's drum (lows) against its horn (highs)",
     "fx.rotary.spread": "the rotary's microphones apart: 0 mono, 1 opposite sides",
+    "fx.rotary.slow": "the rotary horn's slow speed (Hz)",
+    "fx.rotary.fast": "the rotary horn's fast speed (Hz)",
     "fx.drive.level": "output level of the distortion (dB), following its mix",
     "fx.drive.mode": "shape of the distortion",
     "fx.eq.high_freq": "corner of the equalizer's high shelf (Hz)",

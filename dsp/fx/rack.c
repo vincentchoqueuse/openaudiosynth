@@ -178,6 +178,10 @@ const param_desc_t rack_params[RACK_P_COUNT] = {
     PARAM(RACK_P_ROTARY_SPREAD, "rotary_spread", "fx.rotary.spread", 0.0f, 1.0f, 0.8f, PARAM_LIN, "", 1, NULL,
           "how far apart the two microphones are around the cabinet: 0 at one place (mono), 1 on opposite sides "
           "(the widest swirl)"),
+    PARAM(RACK_P_ROTARY_SLOW, "rotary_slow", "fx.rotary.slow", 0.2f, 3.0f, 0.8f, PARAM_EXP, "Hz", 1, NULL,
+          "how fast the horn turns at the slow speed (chorale): 0.8 Hz as the cabinet; the drum a little slower"),
+    PARAM(RACK_P_ROTARY_FAST, "rotary_fast", "fx.rotary.fast", 2.0f, 10.0f, 6.7f, PARAM_EXP, "Hz", 1, NULL,
+          "how fast the horn turns at the fast speed (tremolo): 6.7 Hz as the cabinet; the drum a little slower"),
 };
 
 static void apply_extra(rack_t *f, int id);
@@ -341,7 +345,8 @@ static void apply_extra(rack_t *f, int id)
         rack_resolve(f);
     else if (id >= RACK_P_ROTARY_MIX)
         rotary_set(&f->rotary, p[RACK_P_ROTARY_MIX], (int)p[RACK_P_ROTARY_SPEED], p[RACK_P_ROTARY_ACCEL],
-                   p[RACK_P_ROTARY_DRIVE], p[RACK_P_ROTARY_BALANCE], p[RACK_P_ROTARY_SPREAD]);
+                   p[RACK_P_ROTARY_DRIVE], p[RACK_P_ROTARY_BALANCE], p[RACK_P_ROTARY_SPREAD], p[RACK_P_ROTARY_SLOW],
+                   p[RACK_P_ROTARY_FAST]);
     else if ((id >= RACK_P_SLOT_9 && id <= RACK_P_SLOT_12) || id >= RACK_P_SLOT_13)
         rack_resolve(f);
     else if (id >= RACK_P_AUTOPAN_DEPTH)

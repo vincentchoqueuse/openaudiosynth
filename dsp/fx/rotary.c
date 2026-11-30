@@ -10,7 +10,8 @@
 #define SOUND_MPS 343.0f
 #define BASE_S 0.0003f /* the shortest path: the rotor's mouth facing the microphone */
 /* per rotor (drum, horn): radius of the mouth's circle (m), the wall reflection's extra path (s), the directivity
- * (gain 1 + a cos, at the angle from the microphone), the speeds slow and fast (Hz) and the time constants of the
+ * (gain 1 + a cos, at the angle from the microphone), the speeds slow and fast (Hz: the defaults, and the ratio of
+ * the drum's to the horn's) and the time constants of the
  * inertia speeding up and slowing down (s) */
 static const float RADIUS[2] = {0.15f, 0.15f};
 static const float REFL_S[2] = {0.0016f, 0.0011f};
@@ -31,6 +32,8 @@ void rotary_init(rotary_t *r, float sr)
     r->xc = svf_coef(fm_tan_pi(XOVER_HZ / sr), XOVER_K);
     dist_init(&r->drive, sr);
     r->mix = r->drive_amt = r->balance = 0.0f, r->accel = 1.0f, r->spread = 0.8f;
+    for (int k = 0; k < 2; k++)
+        r->rate[0][k] = SLOW_HZ[k], r->rate[1][k] = FAST_HZ[k];
     r->speed = ROTARY_SLOW;
     r->mix_prev = 0.0f;
     r->glide_k = fm_onepole((float)SYNTH_BLOCK / (0.005f * sr));
@@ -51,7 +54,7 @@ void rotary_reset(rotary_t *r)
     r->w = 0;
     for (int k = 0; k < 2; k++) {
         r->ph[k] = 0.0f;
-        r->f[k] = r->speed == ROTARY_FAST ? FAST_HZ[k] : r->speed == ROTARY_SLOW ? SLOW_HZ[k] : 0.0f;
+        r->f[k] = r->speed == ROTARY_FAST ? r->rate[1][k] : r->speed == ROTARY_SLOW ? r->rate[0][k] : 0.0f;
         r->lp[k] = 0.0f;
     }
     r->primed = 0;
@@ -59,8 +62,13 @@ void rotary_reset(rotary_t *r)
     r->drive_x = r->drive_amt > 0.0f ? 1.0f : 0.0f; /* from idle: at its place at once (the mix fades in) */
 }
 
-void rotary_set(rotary_t *r, float mix, int speed, float accel, float drive, float balance, float spread)
+void rotary_set(rotary_t *r, float mix, int speed, float accel, float drive, float balance, float spread, float slow_hz,
+                float fast_hz)
 {
+    for (int k = 0; k < 2; k++) { /* the drum at the cabinet's ratio to the horn */
+        r->rate[0][k] = dsp_clampf(slow_hz, 0.05f, 12.0f) * (SLOW_HZ[k] / SLOW_HZ[1]);
+        r->rate[1][k] = dsp_clampf(fast_hz, 0.05f, 12.0f) * (FAST_HZ[k] / FAST_HZ[1]);
+    }
     r->mix = dsp_clampf(mix, 0.0f, 1.0f);
     r->speed = dsp_clampi(speed, ROTARY_STOP, ROTARY_FAST);
     r->accel = dsp_clampf(accel, 0.25f, 4.0f);
@@ -109,7 +117,7 @@ DSP_FAST_CODE void rotary_process(rotary_t *r, float *L, float *R, int n)
     /* the rotors: speed towards the target (the inertia), then the angle */
     const float dt = (float)n * r->inv_sr;
     for (int k = 0; k < 2; k++) {
-        const float want = r->speed == ROTARY_FAST ? FAST_HZ[k] : r->speed == ROTARY_SLOW ? SLOW_HZ[k] : 0.0f;
+        const float want = r->speed == ROTARY_FAST ? r->rate[1][k] : r->speed == ROTARY_SLOW ? r->rate[0][k] : 0.0f;
         const float tau = (want > r->f[k] ? TAU_UP[k] : TAU_DOWN[k]) / r->accel;
         r->f[k] += (want - r->f[k]) * fm_onepole(dt / tau);
         r->ph[k] = fm_frac(r->ph[k] + r->f[k] * dt);

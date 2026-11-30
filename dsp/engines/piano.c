@@ -80,10 +80,10 @@ const param_desc_t piano_params[PIANO_P_COUNT] = {
     PARAM(PIANO_P_MODEL, "model", "piano.model", 0.0f, 1.0f, 0.0f, PARAM_INT, "", 0, model_labels,
           "the instrument: acoustic (strings, hammers of felt, a soundboard) or tines (an electric piano: a struck "
           "tine and its tone bar before an electromagnetic pickup); a note keeps the model it was struck with"),
-    PARAM(PIANO_P_BELL, "bell", "piano.bell", 0.0f, 2.0f, 1.0f, PARAM_LIN, "", 1, NULL,
+    PARAM(PIANO_P_BELL, "bell", "piano.bell", 0.0f, 2.0f, 0.6f, PARAM_LIN, "", 1, NULL,
           "tines: level of the tine's higher modes, the bell of the attack (0 = none, 2 = a glassy chime)"),
-    PARAM(PIANO_P_BELL_DECAY, "bell_decay", "piano.bell_decay", 0.02f, 2.0f, 0.25f, PARAM_EXP, "s", 1, NULL,
-          "tines: how long the bell rings (T60 at C4, shorter above)"),
+    PARAM(PIANO_P_BELL_DECAY, "bell_decay", "piano.bell_decay", 0.01f, 2.0f, 0.08f, PARAM_EXP, "s", 1, NULL,
+          "tines: how long the bell rings (T60 at C4, shorter above): a real tine is nearly a sine within tens of ms"),
     PARAM(PIANO_P_TONEBAR, "tonebar", "piano.tonebar", 0.0f, 1.0f, 0.4f, PARAM_LIN, "", 1, NULL,
           "tines: how much the tone bar rings with the tine (its slower decay, the beat with the tine); 0 = the tine "
           "alone, one even decay"),
@@ -367,9 +367,12 @@ static DSP_FAST_CODE void board_render(piano_t *e, float *L, float *R)
  * phi(x) = cosh bx - cos bx - sigma (sinh bx - sin bx) has a mean square of 1 and is +-2 at the free end */
 static const float CANT_BETA[4] = {1.87510407f, 4.69409113f, 7.85475744f, 10.99554073f};
 static const float CANT_SIGMA[4] = {0.734095514f, 1.018467319f, 0.999224497f, 1.000033553f};
-#define TINE_FIELD 0.0015f   /* width of the pickup's field across the tine's path (m) */
+#define TINE_FIELD 0.012f   /* width of the pickup's field across the tine's path (m) */
 #define TINE_GAIN 0.5f       /* the pickup's voltage to output: about -18 dBFS for a forte C4 */
-#define TINE_NEOPRENE_K 3e9f /* the hammer tip's K (N/m^p, p = 2.5): contact about a millisecond */
+#define TINE_NEOPRENE_K 1.5e11f /* the hammer tip (Hunt-Crossley, Sonderbo 2024 Table 3.2): K (N/m^p) at C4 */
+#define TINE_NEOPRENE_P 2.8f    /* its exponent */
+#define TINE_NEOPRENE_MU 0.6f   /* its losses lambda / K (s/m): the tip squeezes back less than it was pressed */
+#define TINE_HAMMER_M 0.011f    /* the hammer's mass (kg) at C4, lighter above */
 
 static float cantilever(int k, float x)
 {
@@ -380,7 +383,12 @@ static float cantilever(int k, float x)
 
 /* the modes of a tine: the first cantilever mode as two close normal modes (the tine with its tone bar: the
  * partner, beat cents apart, rings longer and as loud as the tone bar is coupled), then three higher modes (short,
- * the bell); M the tine's mass, heavier and longer in the bass; damped strings keep their dampers' decay */
+ * the bell); M the tine's mass, heavier and longer in the bass. The tuning spring, a mass near the free end, raises
+ * the higher modes above a uniform beam's (6.27, 17.5): measured 7.11 and 20.25 (Gabrielli et al. 2020, via
+ * Sonderbo 2024 p. 22), the third extrapolated alike. A real tine's motion is nearly a sine soon after the blow
+ * (Pfeifle 2017; Munster et al. 2014): the higher modes die within tens of ms and the pickup makes the harmonics.
+ * The hammer strikes the long bass tines near their middle, the short treble ones nearer the base (0.4 L .. 0.2 L,
+ * Sonderbo p. 14); strike scales that (0.12 = as built). */
 static void tine_build(piano_t *e, piano_voice_t *v, int note)
 {
     const float *p = e->p, sr = e->sr, inv_sr = 1.0f / sr, n = (float)note, f0 = v->f0;
@@ -388,8 +396,9 @@ static void tine_build(piano_t *e, piano_voice_t *v, int note)
     const float t60 = dsp_clampf(p[PIANO_P_DECAY] * fm_exp2(-(n - 60.0f) * (p[PIANO_P_DECAY_TRACK] / 12.0f)), 0.2f, 40.0f);
     const float tb = p[PIANO_P_TONEBAR], bell = p[PIANO_P_BELL];
     const float bell_t60 = p[PIANO_P_BELL_DECAY] * fm_exp2(-(n - 60.0f) * (1.0f / 24.0f));
-    const float xh = p[PIANO_P_STRIKE];
-    static const float ratio[PIANO_TINE_MODES] = {1.0f, 1.0f, 6.2669f, 17.5475f, 34.3861f};
+    const float xh = dsp_clampf((0.4f - 0.2f * (n - 28.0f) * (1.0f / 68.0f)) * p[PIANO_P_STRIKE] * (1.0f / 0.12f),
+                                0.05f, 0.7f);
+    static const float ratio[PIANO_TINE_MODES] = {1.0f, 1.0f, 7.11f, 20.25f, 39.8f};
     const float fmax = 0.42f * sr;
     int k = 0;
     for (; k < PIANO_TINE_MODES; k++) {
@@ -399,7 +408,7 @@ static void tine_build(piano_t *e, piano_voice_t *v, int note)
         if (f >= fmax)
             break;
         const float level = k == 0 ? 1.0f : k == 1 ? tb : bell;
-        const float t = k == 0 ? t60 : k == 1 ? 2.0f * t60 : dsp_maxf(0.01f, bell_t60 * fm_exp2(0.5f * fm_log2(6.2669f / r)));
+        const float t = k == 0 ? t60 : k == 1 ? 2.0f * t60 : dsp_maxf(0.005f, bell_t60 * fm_exp2(0.5f * fm_log2(7.11f / r)));
         const float phi = cantilever(shape, xh), w = FM_TWO_PI * f;
         v->ratio[k] = r;
         v->radius[k] = radius_of(6.9077553f / t, sr);
@@ -455,11 +464,11 @@ static void voice_start(void *eng, int vi, int note, float vel, int hard)
     const float blow = vv > 0.0f ? fm_exp2(e->p[PIANO_P_VELOCITY_CURVE] * fm_log2(vv)) : 0.0f;
     float mh, speed;
     if (model == PIANO_MODEL_TINE) {
-        /* a small hammer with a neoprene tip, stiffer than felt: 0.05 .. 3 m/s */
-        mh = 0.006f * fm_exp2(-(n - 60.0f) * (1.0f / 48.0f)) * e->p[PIANO_P_HAMMER_MASS];
-        v->felt_k = TINE_NEOPRENE_K * hard_k;
-        v->felt_p = 2.5f;
-        speed = dsp_maxf(0.05f, 3.0f * blow);
+        /* a hammer with a neoprene tip, stiffer for the higher (shorter) tines: 0.05 .. 4 m/s */
+        mh = TINE_HAMMER_M * fm_exp2(-(n - 60.0f) * (1.0f / 48.0f)) * e->p[PIANO_P_HAMMER_MASS];
+        v->felt_k = TINE_NEOPRENE_K * fm_exp2((n - 60.0f) * (1.0f / 24.0f)) * hard_k;
+        v->felt_p = TINE_NEOPRENE_P;
+        speed = dsp_maxf(0.05f, 4.0f * blow);
     } else {
         mh = along_keys(KEYS(HAMMER_M), n) * e->p[PIANO_P_HAMMER_MASS];
         v->felt_k = along_keys(KEYS(FELT_K), n) * hard_k;
@@ -472,6 +481,8 @@ static void voice_start(void *eng, int vi, int note, float vel, int hard)
         ys += v->h[k] * v->mode[k].zi;
     v->yh1 = ys;
     v->yh2 = ys - speed / e->sr;
+    if (model == PIANO_MODEL_TINE)
+        v->hp_x = 0.0f; /* the hammer's last squeeze (Hunt-Crossley): it arrives touching */
     v->fh = 0.0f;
     v->hammer = 1;
     v->lon_on = 1;
@@ -703,7 +714,7 @@ static DSP_FAST_CODE void voice_render(piano_t *e, int vi, float vol0, float vol
 /* ---------------- rendering the tine model ---------------- */
 
 /* the hammer against the tine, sample by sample (as the felt against a string): q gets the tip's displacement */
-static DSP_FAST_CODE void tine_strike(piano_voice_t *v, float *q, int n)
+static DSP_FAST_CODE void tine_strike(piano_voice_t *v, float *q, int n, float sr)
 {
     const int nm = v->nmodes;
     for (int i = 0; i < n; i++) {
@@ -718,7 +729,10 @@ static DSP_FAST_CODE void tine_strike(piano_voice_t *v, float *q, int n)
         }
         const float yh = 2.0f * v->yh1 - v->yh2 - v->fh * v->kh;
         const float d = yh - ys;
-        const float F = d > 0.0f ? v->felt_k * fm_exp2(v->felt_p * fm_log2(d)) : 0.0f;
+        /* Hunt-Crossley: K d^p (1 + mu dd/dt), never pulling */
+        const float F = d > 0.0f ? dsp_maxf(0.0f, v->felt_k * fm_exp2(v->felt_p * fm_log2(d)) *
+                                                      (1.0f + TINE_NEOPRENE_MU * (d - v->hp_x) * sr)) : 0.0f;
+        v->hp_x = d; /* the last squeeze (the acoustic model's DC blocker state is free here) */
         for (int k = 0; k < nm; k++)
             v->mode[k].zr += v->g[k] * F;
         v->yh2 = v->yh1, v->yh1 = yh, v->fh = F;
@@ -789,7 +803,7 @@ static DSP_FAST_CODE void tine_render(piano_t *e, int vi, float vol0, float vol1
         damp(e, v);
     float q[SYNTH_BLOCK] = {0.0f}, y[SYNTH_BLOCK];
     if (v->hammer)
-        tine_strike(v, q, n);
+        tine_strike(v, q, n, e->sr);
     else
         tine_ring(v, q, n);
     tine_pickup(e, v, q, y, n);

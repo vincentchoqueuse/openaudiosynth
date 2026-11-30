@@ -9,8 +9,8 @@
   "piano": {
     "model": "tines",
     "width": 0.3,
-    "bell": 1.0,
-    "bell_decay": 0.3,
+    "bell": 0.7,
+    "bell_decay": 0.1,
     "tonebar": 0.5,
     "beat": 1.2,
     "voicing": 0.5,

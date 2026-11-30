@@ -391,10 +391,10 @@ static void tines_pickup(float *L, float *R)
     CHECK(oct[0] > 6.0f && oct[1] < -6.0f, "tines voicing: octave %+.1f / %+.1f dB", (double)oct[0], (double)oct[1]);
 }
 
-/* the bell: the tine's second mode (6.27 x) at the attack, gone within the bell's decay */
+/* the bell: the tine's second mode (7.11 x, raised by the tuning spring) at the attack, gone within the bell's decay */
 static void tines_bell(float *L, float *R)
 {
-    const float f = fm_mtof(60.0f) * 6.2669f;
+    const float f = fm_mtof(60.0f) * 7.11f;
     float b[2], late;
     for (int k = 0; k < 2; k++) {
         tines_start();

@@ -597,7 +597,7 @@ DSP_FAST_CODE void rack_process(rack_t *f, float *L, float *R, int n)
         }
         case RACK_GAIN: {
             flush(f, L, R, n);
-            const float g0 = f->gain_prev, g1 = smooth_next(&f->sm_gain, fm_db2lin(f->p[RACK_P_GAIN]));
+            const float g0 = f->gain_prev, g1 = smooth_next_exact(&f->sm_gain, fm_db2lin(f->p[RACK_P_GAIN]));
             f->gain_prev = g1;
             if (g0 != 1.0f || g1 != 1.0f) { /* at 0 dB: untouched */
                 dsp_ramp_mul(L, g0, g1, n);

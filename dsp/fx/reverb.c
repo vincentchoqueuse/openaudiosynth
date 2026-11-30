@@ -210,7 +210,8 @@ static inline int otap_delay(int len, int ref_pos, float k)
 static DSP_FAST_CODE void spring_process(reverb_t *r, const float *in, float *outL, float *outR, int n)
 {
     const float bw = r->bandwidth, gl = r->glide, a = SPRING_A;
-    const float t_decay = r->freeze ? 0.9999f : r->decay, t_damp = r->freeze ? 1.0f : r->damping;
+    /* frozen: the decay whose loop gain (below) is 0.9999, so the tail holds like the plate's */
+    const float t_decay = r->freeze ? (0.9999f - 0.35f) / 0.6f : r->decay, t_damp = r->freeze ? 1.0f : r->damping;
     const float t_in = r->freeze ? 0.0f : 1.0f;
     float cur_decay = r->cur_decay, cur_damp = r->cur_damp, cur_in = r->cur_in, bw_state = r->bw_state, lc = r->lc_state;
     const int predelay = r->predelay, lowcut = r->lowcut;

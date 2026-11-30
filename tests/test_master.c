@@ -45,20 +45,24 @@ static float level_at(float f)
         m = fmaxf(m, db[k + d]);
     return m;
 }
+static int lim_qmax; /* the longest the limiter's queue got in the last run */
 static void run_limiter(const float *inl, const float *inr, float *outl, float *outr, int n)
 {
+    lim_qmax = 0;
     for (int i = 0; i < n; i += 32) {
         memcpy(outl + i, inl + i, sizeof(float) * 32);
         memcpy(outr + i, inr + i, sizeof(float) * 32);
         limiter_process(&lim, outl + i, outr + i, 32);
+        lim_qmax = lim.qn > lim_qmax ? lim.qn : lim_qmax;
     }
 }
 
 static void test_limiter(void)
 {
-    /* the ceiling holds: noise bursts up to +12 dBFS and a sine 18 dB over, 12 dB of gain, at two rates */
-    static const float rates[2] = {48000.0f, 96000.0f};
-    for (int k = 0; k < 2; k++) {
+    /* the ceiling holds: noise bursts up to +12 dBFS and a sine 18 dB over, 12 dB of gain, at three rates (at 192 kHz
+     * the window is the longest the queue holds, and the sine's falling halves fill it) */
+    static const float rates[3] = {48000.0f, 96000.0f, 192000.0f};
+    for (int k = 0; k < 3; k++) {
         uint32_t rng = dsp_seed(7u);
         for (int i = 0; i < N; i++) {
             const float burst = (i / 2400) % 3 == 0 ? 4.0f : 0.05f;
@@ -69,6 +73,8 @@ static void test_limiter(void)
         limiter_set(&lim, 12.0f, -1.0f, 0.1f);
         run_limiter(X, L2, L, R, N);
         const float peak = fmaxf(max_abs(L, N), max_abs(R, N)), ceil = powf(10.0f, -1.0f / 20.0f);
+        CHECK(lim_qmax <= LIMITER_MAX, "limiter at %.0f Hz: its queue overfilled (%d > %d)", (double)rates[k], lim_qmax,
+              LIMITER_MAX);
         CHECK(all_finite_bounded(L, N, 2.0f) && peak <= ceil * 1.0001f, "limiter at %.0f Hz: peak %.5f over the ceiling %.5f",
               (double)rates[k], (double)peak, (double)ceil);
     }

@@ -146,37 +146,42 @@ static void test_chorus(void)
     free(R);
 }
 
+/* freeze holds the tail for every type, the spring too (its own loop gain), keeps the input out, lets go after */
 static void test_freeze(void)
 {
     const float sr = 48000.0f;
     reverb_t r;
     float *mem = malloc(sizeof(float) * reverb_mem_floats(sr, 1.0f));
-    reverb_init(&r, sr, 1.0f, mem);
-    reverb_set(&r, 0.5f, 6000.0f, 0.0f);
-    float in[32], oL[32], oR[32];
-    uint32_t s = 9u;
-    float e_before = 0.0f, e_frozen = 0.0f, e_after = 0.0f;
-    for (int b = 0; b < 1500 * 16; b++) { /* 16 s */
-        for (int j = 0; j < 32; j++)
-            in[j] = b < 1500 ? 0.3f * dsp_rand_bipolar(&s) : (b < 1500 * 13 ? 0.3f * dsp_rand_bipolar(&s) : 0.0f);
-        if (b == 1500)
-            reverb_set_freeze(&r, 1); /* input keeps playing but must not enter */
-        if (b == 1500 * 13)
-            reverb_set_freeze(&r, 0);
-        reverb_process(&r, in, oL, oR, 32);
-        const float e = rms(oL, 32);
-        if (b == 1499)
-            e_before = e;
-        if (b > 1500 * 12 && b < 1500 * 13)
-            e_frozen = fmaxf(e_frozen, e);
-        if (b == 1500 * 16 - 1)
-            e_after = e;
+    static const int types[2] = {REVERB_PLATE, REVERB_SPRING};
+    for (int k = 0; k < 2; k++) {
+        reverb_init(&r, sr, 1.0f, mem);
+        reverb_set_type(&r, types[k], 1.0f);
+        reverb_set(&r, 0.5f, 6000.0f, 0.0f);
+        float in[32], oL[32], oR[32];
+        uint32_t s = 9u;
+        float e_before = 0.0f, e_frozen = 0.0f, e_after = 0.0f;
+        for (int b = 0; b < 1500 * 16; b++) { /* 16 s */
+            for (int j = 0; j < 32; j++)
+                in[j] = b < 1500 * 13 ? 0.3f * dsp_rand_bipolar(&s) : 0.0f;
+            if (b == 1500)
+                reverb_set_freeze(&r, 1); /* input keeps playing but must not enter */
+            if (b == 1500 * 13)
+                reverb_set_freeze(&r, 0);
+            reverb_process(&r, in, oL, oR, 32);
+            const float e = rms(oL, 32);
+            if (b == 1499)
+                e_before = e;
+            if (b > 1500 * 12 && b < 1500 * 13)
+                e_frozen = fmaxf(e_frozen, e);
+            if (b == 1500 * 16 - 1)
+                e_after = e;
+        }
+        printf("  freeze (%s): level before %.4f, after 11 s frozen %.4f, 3 s after release %.6f\n",
+               k ? "spring" : "plate", (double)e_before, (double)e_frozen, (double)e_after);
+        CHECK(e_frozen > 0.2f * e_before, "freeze (%s) does not hold the tail", k ? "spring" : "plate");
+        CHECK(e_frozen < 3.0f * e_before, "freeze (%s) lets the input in or grows", k ? "spring" : "plate");
+        CHECK(e_after < 0.01f * e_before, "tail (%s) does not decay after unfreeze", k ? "spring" : "plate");
     }
-    printf("  freeze: level before %.4f, after 11 s frozen %.4f, 3 s after release %.6f\n", (double)e_before,
-           (double)e_frozen, (double)e_after);
-    CHECK(e_frozen > 0.2f * e_before, "freeze does not hold the tail");
-    CHECK(e_frozen < 3.0f * e_before, "freeze lets the input in or grows");
-    CHECK(e_after < 0.01f * e_before, "tail does not decay after unfreeze");
     free(mem);
 }
 
@@ -937,6 +942,18 @@ static void test_gain(void)
     CHECK(fabsf(up - 1.995f) < 0.05f, "gain +6 dB: x%.3f (x1.995 expected)", (double)up);
     CHECK(fabsf(down - 0.251f) < 0.01f, "gain -12 dB: x%.3f (x0.251 expected)", (double)down);
     CHECK(all_finite_bounded(L, n, 1.0f), "gain: NaN or > 0 dBFS");
+
+    /* moved to +6 dB and back to 0 dB, it lands on unity exactly and leaves the sound alone again */
+    static rack_t f;
+    rack_init(&f, 48000.0f, NULL, 0, 0.0f, 0.0f);
+    float l[SYNTH_BLOCK] = {0}, r[SYNTH_BLOCK] = {0};
+    rack_set_param(&f, RACK_P_GAIN, 30.0f / 48.0f);
+    for (int b = 0; b < 300; b++)
+        rack_process(&f, l, r, SYNTH_BLOCK);
+    rack_set_param(&f, RACK_P_GAIN, 24.0f / 48.0f);
+    for (int b = 0; b < 300; b++)
+        rack_process(&f, l, r, SYNTH_BLOCK);
+    CHECK(f.gain_prev == 1.0f, "gain back at 0 dB: still %.9f, not unity", (double)f.gain_prev);
 }
 
 

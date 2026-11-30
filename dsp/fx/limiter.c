@@ -50,14 +50,15 @@ DSP_FAST_CODE void limiter_process(limiter_t *l, float *L, float *R, int n)
         const float xl = L[i] * g, xr = R[i] * g;
         const float peak = dsp_maxf(dsp_absf(xl), dsp_absf(xr));
         const float need = peak > c ? c / peak : 1.0f;
-        /* sliding minimum over the last len samples */
-        while (l->qn > 0 && l->mv[(l->qh + l->qn - 1) % LIMITER_MAX] >= need)
+        /* sliding minimum over the last len samples. The head left the window: out first, so a full window plus this sample never overfills the queue; the
+         * index wraps after 2^30 samples (6 h at 48 kHz), hence the mask */
+        if (l->qn > 0 && ((l->t - l->mi[l->qh]) & 0x3FFFFFFF) >= len)
+            l->qh = (l->qh + 1) & (LIMITER_MAX - 1), l->qn--;
+        while (l->qn > 0 && l->mv[(l->qh + l->qn - 1) & (LIMITER_MAX - 1)] >= need)
             l->qn--;
-        const int tail = (l->qh + l->qn) % LIMITER_MAX;
+        const int tail = (l->qh + l->qn) & (LIMITER_MAX - 1);
         l->mv[tail] = need, l->mi[tail] = l->t;
         l->qn++;
-        if (l->t - l->mi[l->qh] >= len)
-            l->qh = (l->qh + 1) % LIMITER_MAX, l->qn--;
         const float held = l->mv[l->qh];
         l->t = (l->t + 1) & 0x3FFFFFFF;
         if (l->t == 0) /* the index wrapped: re-base the queue (rare) */

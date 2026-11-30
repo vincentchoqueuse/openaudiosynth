@@ -10,7 +10,7 @@
 #include "../core/dsp.h"
 
 #define LIMITER_LOOKAHEAD_S 0.0015f
-#define LIMITER_MAX 256 /* window length at most (1.5 ms up to 170 kHz) */
+#define LIMITER_MAX 256 /* window length at most, a power of two (1.5 ms up to 170 kHz, shorter above) */
 
 typedef struct {
     float sr;

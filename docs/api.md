@@ -78,6 +78,7 @@ parameter smoothing with a one-pole low-pass filter, evaluated once per block (c
 - types: `smooth_t`
 - `void smooth_init(smooth_t *s, float tau_s, float rate_hz, float initial)` — tau_s: time constant in seconds; rate_hz: rate at which smooth_next is called.
 - `float smooth_next(smooth_t *s, float target)`
+- `float smooth_next_exact(smooth_t *s, float target)` — the same, landing exactly on the target once within a millionth of it: for a stage that does nothing at a value (a gain at 0 dB) and must find that value again
 - `void smooth_snap(smooth_t *s, float v)`
 
 ## `dsp/osc/fm_op.h`

@@ -24,6 +24,16 @@ static inline float smooth_next(smooth_t *s, float target)
     return s->y;
 }
 
+/* the same, landing exactly on the target once within a millionth of it: for a stage that does nothing at a value
+ * (a gain at 0 dB) and must find that value again */
+static inline float smooth_next_exact(smooth_t *s, float target)
+{
+    s->y += (target - s->y) * s->coef;
+    if (dsp_absf(target - s->y) <= 1e-6f * dsp_maxf(1.0f, dsp_absf(target)))
+        s->y = target;
+    return s->y;
+}
+
 static inline void smooth_snap(smooth_t *s, float v) { s->y = v; }
 
 #endif /* SMOOTH_H */

@@ -102,7 +102,7 @@
 
     <footer class:closed={!live}>
       <!-- the Live player: the keyboard, folded or shown from its bar (remembered). Folded, the page gets its room and
-           the computer's keys no longer play; the macros are in the Synth view's Modulation tab. -->
+           the computer's keys no longer play; the macros are the Synth view's first tab. -->
       <div class="dockbar" role="toolbar" aria-label="Live player">
         <button class="docktab" class:on={live} aria-expanded={live} onclick={() => (live = !live)}
                 title="{live ? 'Hide' : 'Show'} the Live player (the keyboard)">

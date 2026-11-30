@@ -11,12 +11,12 @@
   ],
   "exciter": {
     "hardness": 0.35,
-    "position": 0.12
+    "position": 0.25
   },
   "resonator": {
     "decay": 11,
     "damping": 1.2,
-    "inharmonicity": 1.0,
+    "inharmonicity": 3.0,
     "unison": 0.8,
     "aftersound": 0.6,
     "modes": 64,
@@ -32,7 +32,7 @@
   "fx": {
     "reverb": {
       "mix": 0.15,
-      "decay": 0.9,
+      "decay": 0.55,
       "damping": 5000,
       "predelay": 0.025
     }

@@ -10,12 +10,14 @@
 #define EQ_H
 
 #include "../core/dsp.h"
+#include "../filter/svf_tpt.h"
 
 #define EQ_BANDS 4 /* low shelf, bell 1, bell 2, high shelf */
 #define EQ_SHELF_Q 0.7071f
 
 typedef struct {
-    float a1, a2, a3, m0, m1, m2; /* the SVF's and the mix of its outputs (input, band, low) */
+    svf_coef_t s;                 /* the SVF's coefficients */
+    float m0, m1, m2;             /* the mix of its outputs (input, band, low) */
 } eq_coef_t;
 
 typedef struct {

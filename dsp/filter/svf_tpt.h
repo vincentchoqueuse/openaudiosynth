@@ -17,6 +17,27 @@ typedef struct {
     int snap;
 } svf_t;
 
+/* One sample with fixed coefficients, for filters built by hand (a crossover, an equalizer): g = tan(pi fc / sr),
+ * k = 1 / Q. Outputs v1 (band-pass, unnormalized: k v1 has unity gain at the centre) and v2 (low-pass); the others
+ * are mixes: high-pass x - k v1 - v2, notch x - k v1, all-pass x - 2 k v1. ic: the two integrator states. */
+typedef struct { float a1, a2, a3; } svf_coef_t;
+static inline svf_coef_t svf_coef(float g, float k)
+{
+    svf_coef_t c;
+    c.a1 = 1.0f / (1.0f + g * (g + k));
+    c.a2 = g * c.a1;
+    c.a3 = g * c.a2;
+    return c;
+}
+static inline void svf_tick(float *ic, const svf_coef_t *c, float x, float *v1, float *v2)
+{
+    const float v3 = x - ic[1];
+    *v1 = c->a1 * ic[0] + c->a2 * v3;
+    *v2 = ic[1] + c->a2 * ic[0] + c->a3 * v3;
+    ic[0] = 2.0f * *v1 - ic[0];
+    ic[1] = 2.0f * *v2 - ic[1];
+}
+
 void svf_init(svf_t *s, float sample_rate);
 void svf_reset(svf_t *s);
 void svf_set_mode(svf_t *s, svf_mode_t mode);

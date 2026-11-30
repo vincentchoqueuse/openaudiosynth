@@ -48,7 +48,6 @@ const param_desc_t drone_params[DRN_P_COUNT] = {
           "resonance of the air's bands: 1 = as the temperature sets it (whistling when cold), 0 = wide and soft"),
 };
 
-static float lerpf(float a, float b, float t) { return a + (b - a) * t; }
 
 /* one step of a smoothed walk: a = dt / T, kick = sqrt(3) sqrt(2 a) (uniform noise of unit variance) */
 static float walk_step(drone_walk_t *w, uint32_t *rng, float a, float kick)
@@ -169,10 +168,10 @@ static DSP_FAST_CODE void voice_render(drone_t *e, int vi, float *L, float *R)
     /* envelope (block rate): exponential towards an overshooting target, as an analog one */
     v->env_prev = v->env;
     if (v->gate) {
-        const float c = 1.0f - fm_exp2(-FM_LOG2E * 1.609f * dt / p[DRN_P_ATTACK]); /* 0 -> 1 in `attack` */
+        const float c = fm_onepole(1.609f * dt / p[DRN_P_ATTACK]); /* 0 -> 1 in `attack` */
         v->env = dsp_minf(v->env + (1.25f - v->env) * c, 1.0f);
     } else {
-        const float c = 1.0f - fm_exp2(-FM_LOG2E * 3.932f * dt / p[DRN_P_RELEASE]); /* 1 -> 0 in `release` */
+        const float c = fm_onepole(3.932f * dt / p[DRN_P_RELEASE]); /* 1 -> 0 in `release` */
         v->env += (-0.02f - v->env) * c;
         if (v->env < 0.0f)
             v->env = 0.0f;
@@ -188,7 +187,7 @@ static DSP_FAST_CODE void voice_render(drone_t *e, int vi, float *L, float *R)
     const float lfo0 = fm_sin_pos(v->lfo[0]), lfo1 = fm_sin_pos(v->lfo[1]);
 
     /* partials: harmonic h (stretched when cold), tilt, density fade-in, wandering level, pitch, place */
-    const float tilt = dsp_clampf(lerpf(0.3f, 1.2f, t) + 1.2f * (0.5f - bright) - 0.25f * vm[VM_BRIGHT], 0.0f, 3.0f);
+    const float tilt = dsp_clampf(dsp_lerp(0.3f, 1.2f, t) + 1.2f * (0.5f - bright) - 0.25f * vm[VM_BRIGHT], 0.0f, 3.0f);
     const float stretch = 0.0004f * (1.0f - t);
     const float n_on = 1.0f + dens * (float)(DRN_PARTIALS - 1);
     const float beat_hz = 0.08f + 0.5f * p[DRN_P_MOTION];
@@ -293,8 +292,8 @@ static DSP_FAST_CODE void voice_render(drone_t *e, int vi, float *L, float *R)
     /* air: noise in two band-passes on harmonics of the note (high and sharp when cold, low and soft warm) */
     const float g_air = fm_db2lin(p[DRN_P_AIR_LEVEL]) * (0.15f + 0.85f * dens) * fm_exp2(depth * 1.0f * lfo1);
     if (g_air > 1e-5f) {
-        const float q = lerpf(1.0f, lerpf(22.0f, 4.0f, t), p[DRN_P_AIR_RESO]);
-        const float h_air[2] = {lerpf(6.0f, 2.0f, t), lerpf(11.0f, 3.0f, t)};
+        const float q = dsp_lerp(1.0f, dsp_lerp(22.0f, 4.0f, t), p[DRN_P_AIR_RESO]);
+        const float h_air[2] = {dsp_lerp(6.0f, 2.0f, t), dsp_lerp(11.0f, 3.0f, t)};
         const float gq = g_air * 5.0f * fm_exp2(0.5f * fm_log2(q)); /* sharper = narrower: same loudness */
         const float air_shift = fm_exp2(p[DRN_P_AIR_TONE]);
         for (int i = 0; i < n; i++)
@@ -320,8 +319,8 @@ static DSP_FAST_CODE void voice_render(drone_t *e, int vi, float *L, float *R)
             v->ping_inc = f * inv_sr;
             v->ping_peak = fm_db2lin(p[DRN_P_SPARKLE_LEVEL]) * (0.5f + 0.5f * dsp_rand_unipolar(&v->rng)) * 1.5f;
             v->ping_rising = 1;
-            v->ping_up = 1.0f - fm_exp2(-FM_LOG2E * dt / 0.05f);
-            v->ping_down = fm_exp2(-FM_LOG2E * dt / lerpf(3.0f, 1.2f, t)); /* cold rings longer */
+            v->ping_up = fm_onepole(dt / 0.05f);
+            v->ping_down = fm_exp2(-FM_LOG2E * dt / dsp_lerp(3.0f, 1.2f, t)); /* cold rings longer */
             voice_pan(dsp_rand_bipolar(&v->rng) * width, &v->ping_l, &v->ping_r);
         }
     }
@@ -351,12 +350,9 @@ static DSP_FAST_CODE void voice_render(drone_t *e, int vi, float *L, float *R)
 
     /* envelope and gain, interpolated over the block */
     const float g1 = DRN_GAIN * fm_db2lin(p[DRN_P_VOLUME]) * (0.6f + 0.4f * v->vel);
-    const float e0 = v->env_prev * v->gain_prev, de = (v->env * g1 - e0) * inv_n;
-    float g = e0;
-    for (int i = 0; i < n; i++) {
-        g += de;
-        xl[i] *= g, xr[i] *= g;
-    }
+    const float e0 = v->env_prev * v->gain_prev, e1 = v->env * g1;
+    dsp_ramp_mul(xl, e0, e1, n);
+    dsp_ramp_mul(xr, e0, e1, n);
     v->gain_prev = g1;
     voice_out_stereo(&e->poly, vi, xl, xr, SYNTH_BLOCK, L, R, &e->poly.nan_count);
     vpoly_end_block(&e->poly, vi, v->gate || v->env > 0.0f);

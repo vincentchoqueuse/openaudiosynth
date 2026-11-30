@@ -55,4 +55,26 @@ void suite_fastmath(void)
     }
     CHECK(e < 0.025, "fm_tanh: max error %.3g", e);
     CHECK(mono, "fm_tanh not monotonic or outside [-1, 1]");
+
+    /* fm_onepole: 1 - e^-x */
+    e = 0.0;
+    for (int i = 0; i <= 1000; i++) {
+        const float x = 1e-5f * powf(1e6f, (float)i / 1000.0f); /* 1e-5 .. 10 */
+        const double ref = 1.0 - exp(-(double)x);
+        e = fmax(e, fabs((double)fm_onepole(x) - ref) / ref);
+    }
+    CHECK(e < 1e-3, "fm_onepole: max relative error %.3g", e);
+
+    /* interpolation: dsp_lerp at its ends and middle; dsp_hermite4 through its points, exact on a quadratic */
+    CHECK(dsp_lerp(2.0f, 6.0f, 0.0f) == 2.0f && dsp_lerp(2.0f, 6.0f, 1.0f) == 6.0f && dsp_lerp(2.0f, 6.0f, 0.25f) == 3.0f,
+          "dsp_lerp");
+    e = 0.0;
+    for (int i = 0; i <= 8; i++) {
+        const float t = (float)i / 8.0f;
+        /* y = x^2 at x = -1, 0, 1, 2: between 0 and 1 the cubic is x^2 itself */
+        e = fmax(e, fabs((double)dsp_hermite4(1.0f, 0.0f, 1.0f, 4.0f, t) - (double)(t * t)));
+    }
+    CHECK(e < 1e-6, "dsp_hermite4: not exact on a quadratic (error %.3g)", e);
+    CHECK(dsp_hermite4(3.0f, -1.0f, 5.0f, 2.0f, 0.0f) == -1.0f && dsp_hermite4(3.0f, -1.0f, 5.0f, 2.0f, 1.0f) == 5.0f,
+          "dsp_hermite4: does not pass through its points");
 }

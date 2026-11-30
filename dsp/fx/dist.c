@@ -62,7 +62,7 @@ void dist_set(dist_t *d, dist_mode_t mode, float drive_db, float tone_hz, float 
     }
     d->mix = dsp_clampf(mix, 0.0f, 1.0f);
     const float fc = dsp_clampf(tone_hz, 200.0f, 0.45f * d->sr);
-    d->a = 1.0f - fm_exp2(-FM_LOG2E * FM_TWO_PI * fc / d->sr);
+    d->a = fm_onepole(FM_TWO_PI * fc / d->sr);
     if (switched_on)
         dist_reset(d); /* no stale history, no ramp from old settings */
 }

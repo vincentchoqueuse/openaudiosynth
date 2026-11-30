@@ -115,7 +115,7 @@ DSP_FAST_CODE void tape_process(tape_t *t, float *L, float *R, int n)
         for (int c = 0; c < 2; c++) {
             const float x = ch[c][i];
             t->buf[c][t->w] = x;
-            float y = t->buf[c][r0] + (t->buf[c][r1] - t->buf[c][r0]) * fr;
+            float y = dsp_lerp(t->buf[c][r0], t->buf[c][r1], fr);
             y = fm_tanh(y * g) * norm;
             t->lp[c] += (y - t->lp[c]) * k;
             y = t->lp[c] + hiss * dsp_rand_bipolar(&t->rng);

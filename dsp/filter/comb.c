@@ -46,11 +46,8 @@ DSP_FAST_CODE void comb_process(comb_t *c, const float *in, float *out, int n)
         const float pos = (float)(w + COMB_SIZE) - d; /* > 0: d < COMB_SIZE - 4 */
         const int i0 = (int)pos;
         const float t = pos - (float)i0;
-        const float ym1 = c->buf[(i0 - 1) & mask], y0 = c->buf[i0 & mask], y1 = c->buf[(i0 + 1) & mask],
-                    y2 = c->buf[(i0 + 2) & mask];
-        const float c1 = 0.5f * (y1 - ym1), c2 = ym1 - 2.5f * y0 + 2.0f * y1 - 0.5f * y2,
-                    c3 = 0.5f * (y2 - ym1) + 1.5f * (y0 - y1);
-        const float delayed = ((c3 * t + c2) * t + c1) * t + y0;
+        const float delayed = dsp_hermite4(c->buf[(i0 - 1) & mask], c->buf[i0 & mask], c->buf[(i0 + 1) & mask],
+                                           c->buf[(i0 + 2) & mask], t);
         lp += (1.0f - a) * (delayed - lp); /* damping in the loop */
         const float y = in[i] + g * lp;
         c->buf[w] = y;

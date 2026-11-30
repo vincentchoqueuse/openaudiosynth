@@ -31,7 +31,7 @@ void limiter_set(limiter_t *l, float gain_db, float ceiling_db, float release_s)
 {
     l->gain = fm_db2lin(dsp_clampf(gain_db, 0.0f, 24.0f));
     l->ceiling = fm_db2lin(dsp_clampf(ceiling_db, -24.0f, 0.0f));
-    l->rel = 1.0f - fm_exp(-1.0f / (dsp_clampf(release_s, 0.001f, 5.0f) * l->sr));
+    l->rel = fm_onepole(1.0f / (dsp_clampf(release_s, 0.001f, 5.0f) * l->sr));
 }
 
 DSP_FAST_CODE void limiter_process(limiter_t *l, float *L, float *R, int n)

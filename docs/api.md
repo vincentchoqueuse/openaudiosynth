@@ -36,6 +36,8 @@ definitions shared by the whole engine: block size, memory placement (DTCM/ITCM 
 - `float dsp_rand_bipolar(uint32_t *s)` — Value in [-1, 1).
 - `float dsp_rand_unipolar(uint32_t *s)` — Value in [0, 1).
 - `uint32_t dsp_seed(uint32_t x)` — Mixes an arbitrary seed into a valid (non-zero) xorshift state.
+- `float dsp_lerp(float a, float b, float t)` — a at t = 0, b at t = 1
+- `float dsp_hermite4(float ym1, float y0, float y1, float y2, float t)` — 4-point, 3rd-order Hermite (Catmull-Rom) between y0 (t = 0) and y1 (t = 1), ym1 before y0 and y2 after y1: flatter in the highs than the linear one, for delays read at moving positions
 - `void dsp_ramp_mul(float *restrict x, float g0, float g1, int n)` — x[i] *= g, g going from g0 (excluded) to g1 (reached on the last sample).
 - `void dsp_ramp_mac(float *restrict acc, const float *restrict x, float g0, float g1, int n)` — acc[i] += x[i] * g, same ramp.
 - `void dsp_guard_block(float *x, int n, uint32_t *count)` — ---- NaN/Inf guard (debug build only: SYNTH_NAN_GUARD) ---- Host: immediate stop (__builtin_trap) to catch the bug in the debugger. Board: zero the block and increment the counter.
@@ -49,6 +51,7 @@ fast math functions for the audio path, with no libm calls. Sine: 2048-point tab
 - `float fm_sin_pos(float phase)` — fm_sin for a phase known to be >= 0 (|phase| < 2^31): the same value, without fm_frac's negative branch.
 - `float fm_cos(float phase)`
 - `float fm_exp2(float x)` — 2^x, x clamped to [-126, 126].
+- `float fm_onepole(float x)` — the coefficient of a one-pole smoother or low-pass, 1 - e^-x, for x = the steps per time constant: 2 pi fc / sr for a cutoff fc, step / tau for a time constant tau (y += c (x - y) at each step). Small x (long times, l...
 - `float fm_log2(float x)` — log2(x) for x > 0 (returns -126 otherwise).
 - `float fm_exp(float x)`
 - `float fm_mtof(float note)` — MIDI note number (fractional) -> frequency in Hz (A4 = 69 = 440 Hz).
@@ -222,7 +225,9 @@ complex one-pole resonator: z <- (c + i s) z + g x, output = Im(z). A rotation b
 
 ## `dsp/filter/svf_tpt.h`
 2-pole state variable filter in TPT/ZDF topology (trapezoidal, zero delay). Reference: V. Zavalishin, "The Art of VA Filter Design", ch. 4; A. Simper's "a1/a2/a3" form. Coefficients are linearly interpolated over the block: fast modulation without clicks or instability.
-- types: `svf_mode_t`, `svf_t`
+- types: `svf_mode_t`, `svf_t`, `svf_coef_t`
+- `svf_coef_t svf_coef(float g, float k)`
+- `void svf_tick(float *ic, const svf_coef_t *c, float x, float *v1, float *v2)`
 - `void svf_init(svf_t *s, float sample_rate)`
 - `void svf_reset(svf_t *s)`
 - `void svf_set_mode(svf_t *s, svf_mode_t mode)`

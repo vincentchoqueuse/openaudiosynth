@@ -9,7 +9,7 @@ static float tri(float p) { return 1.0f - 4.0f * dsp_absf(p - 0.5f); } /* -1..1 
 void chorus_init(chorus_t *c, float sr)
 {
     c->sr = sr;
-    c->lp_coef = 1.0f - fm_exp(-FM_TWO_PI * 9000.0f / sr);
+    c->lp_coef = fm_onepole(FM_TWO_PI * 9000.0f / sr);
     c->mode = CHORUS_OFF;
     c->mix = c->mix_prev = 0.0f;
     c->inc_slow = c->inc_fast = 0.0f;
@@ -43,9 +43,7 @@ static inline float tap(const chorus_t *c, float delay)
 {
     const int di = (int)delay;
     const float t = delay - (float)di;
-    const float a = c->buf[(c->pos - di) & (CHORUS_BUF - 1)];
-    const float b = c->buf[(c->pos - di - 1) & (CHORUS_BUF - 1)];
-    return a + (b - a) * t;
+    return dsp_lerp(c->buf[(c->pos - di) & (CHORUS_BUF - 1)], c->buf[(c->pos - di - 1) & (CHORUS_BUF - 1)], t);
 }
 
 DSP_FAST_CODE void chorus_process(chorus_t *c, const float *inL, const float *inR, float *outL, float *outR, int n)

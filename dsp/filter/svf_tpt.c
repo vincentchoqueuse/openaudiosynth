@@ -31,9 +31,8 @@ void svf_set(svf_t *s, float cutoff_hz, float q)
     q = dsp_clampf(q, 0.1f, 50.0f);
     const float g = fm_tan_pi(fc * s->inv_sr);
     const float k = 1.0f / q;
-    s->ta1 = 1.0f / (1.0f + g * (g + k));
-    s->ta2 = g * s->ta1;
-    s->ta3 = g * s->ta2;
+    const svf_coef_t c = svf_coef(g, k);
+    s->ta1 = c.a1, s->ta2 = c.a2, s->ta3 = c.a3;
     s->tk = k;
     if (s->snap) {
         s->a1 = s->ta1;
@@ -57,24 +56,22 @@ DSP_FAST_CODE void svf_process(svf_t *s, const float *in, float *out, int n)
     const float inv_n = 1.0f / (float)n;
     const float da1 = (s->ta1 - s->a1) * inv_n, da2 = (s->ta2 - s->a2) * inv_n;
     const float da3 = (s->ta3 - s->a3) * inv_n, dk = (s->tk - s->k) * inv_n;
-    float a1 = s->a1, a2 = s->a2, a3 = s->a3, k = s->k;
-    float ic1 = s->ic1, ic2 = s->ic2;
+    svf_coef_t c = {s->a1, s->a2, s->a3};
+    float k = s->k;
+    float ic[2] = {s->ic1, s->ic2};
 
     for (int i = 0; i < n; i++) {
-        a1 += da1;
-        a2 += da2;
-        a3 += da3;
+        c.a1 += da1;
+        c.a2 += da2;
+        c.a3 += da3;
         k += dk;
         const float v0 = in[i];
-        const float v3 = v0 - ic2;
-        const float v1 = a1 * ic1 + a2 * v3;
-        const float v2 = ic2 + a2 * ic1 + a3 * v3;
-        ic1 = 2.0f * v1 - ic1;
-        ic2 = 2.0f * v2 - ic2;
+        float v1, v2;
+        svf_tick(ic, &c, v0, &v1, &v2);
         out[i] = m0 * v0 + m1 * k * v1 + m2 * v2;
     }
-    s->ic1 = ic1;
-    s->ic2 = ic2;
+    s->ic1 = ic[0];
+    s->ic2 = ic[1];
     s->a1 = s->ta1;
     s->a2 = s->ta2;
     s->a3 = s->ta3;

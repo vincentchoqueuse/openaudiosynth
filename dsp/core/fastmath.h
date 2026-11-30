@@ -58,6 +58,14 @@ static inline float fm_exp2(float x)
     return p * b.f;
 }
 
+/* the coefficient of a one-pole smoother or low-pass, 1 - e^-x, for x = the steps per time constant: 2 pi fc / sr for
+ * a cutoff fc, step / tau for a time constant tau (y += c (x - y) at each step). Small x (long times, low cutoffs):
+ * its series, where 1 - e^-x would lose its digits */
+static inline float fm_onepole(float x)
+{
+    return x < 0.01f ? x * (1.0f - x * (0.5f - x * (1.0f / 6.0f))) : 1.0f - fm_exp2(-FM_LOG2E * x);
+}
+
 /* log2(x) for x > 0 (returns -126 otherwise). */
 static inline float fm_log2(float x)
 {

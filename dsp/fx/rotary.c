@@ -7,6 +7,7 @@
 #include "../core/fastmath.h"
 
 #define XOVER_HZ 800.0f
+#define XOVER_K 1.41421356f /* 1 / Q: Butterworth sections (two in a row: Linkwitz-Riley) */
 #define SOUND_MPS 343.0f
 #define BASE_S 0.0003f /* the shortest path: the rotor's mouth facing the microphone */
 /* per rotor (drum, horn): radius of the mouth's circle (m), the wall reflection's extra path (s), the directivity
@@ -28,9 +29,7 @@ void rotary_init(rotary_t *r, float sr)
 {
     r->sr = sr;
     r->inv_sr = 1.0f / sr;
-    r->xg = fm_tan_pi(XOVER_HZ / sr);
-    const float k = 1.41421356f; /* 1 / Q, Butterworth */
-    r->xa1 = 1.0f / (1.0f + r->xg * (r->xg + k));
+    r->xc = svf_coef(fm_tan_pi(XOVER_HZ / sr), XOVER_K);
     dist_init(&r->drive, sr);
     r->mix = r->drive_amt = r->balance = 0.0f, r->accel = 1.0f, r->spread = 0.8f;
     r->speed = ROTARY_SLOW;
@@ -71,36 +70,30 @@ void rotary_set(rotary_t *r, float mix, int speed, float accel, float drive, flo
     dist_set(&r->drive, DIST_TUBE, 30.0f * r->drive_amt, 9000.0f, 1.0f);
 }
 
-/* one section of the crossover (TPT state variable, Q 0.707): low-pass and high-pass of x */
-static inline void xover(float *s, float g, float a1, float x, float *lo, float *hi)
+/* one section of the crossover: low-pass and high-pass of x */
+static inline void xover(float *ic, const svf_coef_t *c, float x, float *lo, float *hi)
 {
-    const float h = (x - (g + 1.41421356f) * s[0] - s[1]) * a1;
-    const float b = g * h + s[0];
-    s[0] = g * h + b;
-    const float l = g * b + s[1];
-    s[1] = g * b + l;
-    *lo = l, *hi = h;
+    float v1, v2;
+    svf_tick(ic, c, x, &v1, &v2);
+    *lo = v2, *hi = x - XOVER_K * v1 - v2;
 }
 
-/* the same section as an all-pass (low + high - band / Q: the sum of the crossover, LP4 + HP4): the dry signal gets
- * the cabinet's phase, so a partial mix does not cancel around the crossover */
-static inline float allpass(float *s, float g, float a1, float x)
+/* the same section as an all-pass (the sum of the crossover, LP4 + HP4): the dry signal gets the cabinet's phase, so
+ * a partial mix does not cancel around the crossover */
+static inline float allpass(float *ic, const svf_coef_t *c, float x)
 {
-    const float h = (x - (g + 1.41421356f) * s[0] - s[1]) * a1;
-    const float b = g * h + s[0];
-    s[0] = g * h + b;
-    const float l = g * b + s[1];
-    s[1] = g * b + l;
-    return l + h - 1.41421356f * b;
+    float v1, v2;
+    svf_tick(ic, c, x, &v1, &v2);
+    return x - 2.0f * XOVER_K * v1;
 }
 
+/* the line read d samples back from w, between two samples */
 static inline float tap(const float *line, int w, float d)
 {
     const float pos = (float)w - d;
     const int i = (int)(pos + (float)ROTARY_LINE); /* pos > -ROTARY_LINE: never negative */
     const float fr = pos + (float)ROTARY_LINE - (float)i;
-    const float a = line[i & (ROTARY_LINE - 1)], b = line[(i + 1) & (ROTARY_LINE - 1)];
-    return a + fr * (b - a);
+    return dsp_lerp(line[i & (ROTARY_LINE - 1)], line[(i + 1) & (ROTARY_LINE - 1)], fr);
 }
 
 DSP_FAST_CODE void rotary_process(rotary_t *r, float *L, float *R, int n)
@@ -117,7 +110,7 @@ DSP_FAST_CODE void rotary_process(rotary_t *r, float *L, float *R, int n)
     for (int k = 0; k < 2; k++) {
         const float want = r->speed == ROTARY_FAST ? FAST_HZ[k] : r->speed == ROTARY_SLOW ? SLOW_HZ[k] : 0.0f;
         const float tau = (want > r->f[k] ? TAU_UP[k] : TAU_DOWN[k]) / r->accel;
-        r->f[k] += (want - r->f[k]) * (1.0f - fm_exp2(-FM_LOG2E * dt / tau));
+        r->f[k] += (want - r->f[k]) * fm_onepole(dt / tau);
         r->ph[k] = fm_frac(r->ph[k] + r->f[k] * dt);
     }
     /* each path's delay and gain at the end of this block; the horn's brightness per microphone */
@@ -134,7 +127,7 @@ DSP_FAST_CODE void rotary_process(rotary_t *r, float *L, float *R, int n)
             g1[k][m][0] = (1.0f + a * c) * lvl;
             g1[k][m][1] = REFL_G * (1.0f - a * c) * lvl;
             if (k == 1)
-                k1[m] = 1.0f - fm_exp2(-FM_LOG2E * 6.2831853f * HORN_LP_LO *
+                k1[m] = fm_onepole(FM_TWO_PI * HORN_LP_LO *
                                        fm_exp2(HORN_LP_OCT * (0.5f + 0.5f * c)) * r->inv_sr);
         }
     }
@@ -191,9 +184,9 @@ DSP_FAST_CODE void rotary_process(rotary_t *r, float *L, float *R, int n)
     int w = r->w;
     for (int i = 0; i < n; i++) {
         float a, b, lo, hi, dummy;
-        xover(r->xs[0], r->xg, r->xa1, x[i], &a, &b);
-        xover(r->xs[1], r->xg, r->xa1, a, &lo, &dummy);
-        xover(r->xs[2], r->xg, r->xa1, b, &dummy, &hi);
+        xover(r->xs[0], &r->xc, x[i], &a, &b);
+        xover(r->xs[1], &r->xc, a, &lo, &dummy);
+        xover(r->xs[2], &r->xc, b, &dummy, &hi);
         w = (w + 1) & (ROTARY_LINE - 1);
         lo_line[w] = lo, hi_line[w] = hi;
         for (int j = 0; j < 4; j++)
@@ -205,8 +198,8 @@ DSP_FAST_CODE void rotary_process(rotary_t *r, float *L, float *R, int n)
         const float o0 = (dg0[0] * drum + lp0) * wet, o1 = (dg0[1] * drum + lp1) * wet;
         if (has_dry) { /* the dry signal with the cabinet's phase and the drum's delay: a partial mix does not cancel */
             const int wd = w & (ROTARY_DRY - 1), rd = (w - drum_d) & (ROTARY_DRY - 1);
-            r->dry[0][wd] = allpass(r->ap[0], r->xg, r->xa1, L[i]);
-            r->dry[1][wd] = allpass(r->ap[1], r->xg, r->xa1, R[i]);
+            r->dry[0][wd] = allpass(r->ap[0], &r->xc, L[i]);
+            r->dry[1][wd] = allpass(r->ap[1], &r->xc, R[i]);
             L[i] = o0 + dry * r->dry[0][rd];
             R[i] = o1 + dry * r->dry[1][rd];
         } else

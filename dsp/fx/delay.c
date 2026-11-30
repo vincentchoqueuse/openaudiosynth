@@ -24,7 +24,7 @@ void delay_init(delay_t *d, float sr, float max_time_s, float *mem)
     d->buf[0] = mem;
     d->buf[1] = mem + d->len;
     d->glide = 1.0f - fm_exp2(-FM_LOG2E / (GLIDE_S * sr));
-    d->hp_coef = 1.0f - fm_exp(-FM_TWO_PI * HP_HZ * d->inv_sr);
+    d->hp_coef = fm_onepole(FM_TWO_PI * HP_HZ * d->inv_sr);
     d->wow_inc = 0.55f * d->inv_sr;
     d->flutter_inc = 6.5f * d->inv_sr;
     d->rng = dsp_seed(0xDE1A7u);
@@ -54,7 +54,7 @@ void delay_set(delay_t *d, float time_s, float ratio_r, float feedback, float to
     d->d_target[0] = dsp_clampf(time_s * d->sr, 4.0f + margin, dmax);
     d->d_target[1] = dsp_clampf(time_s * r * d->sr, 4.0f + margin, dmax);
     d->feedback = dsp_clampf(feedback, 0.0f, 0.98f);
-    d->lp_coef = 1.0f - fm_exp(-FM_TWO_PI * dsp_clampf(tone_hz, 200.0f, 0.45f * d->sr) * d->inv_sr);
+    d->lp_coef = fm_onepole(FM_TWO_PI * dsp_clampf(tone_hz, 200.0f, 0.45f * d->sr) * d->inv_sr);
     d->drive = 1.0f + 4.0f * dsp_clampf(drive, 0.0f, 1.0f);
     d->inv_drive = 1.0f / d->drive;
     wow = dsp_clampf(wow, 0.0f, 1.0f);
@@ -79,11 +79,7 @@ static inline float read_hermite(const float *buf, int len, int pos, float delay
     const int im1 = i0 + 1 >= len ? i0 + 1 - len : i0 + 1; /* newer */
     const int i1 = i0 - 1 < 0 ? i0 - 1 + len : i0 - 1;     /* older */
     const int i2 = i1 - 1 < 0 ? i1 - 1 + len : i1 - 1;
-    const float xm1 = buf[im1], x0 = buf[i0], x1 = buf[i1], x2 = buf[i2];
-    const float c1 = 0.5f * (x1 - xm1);
-    const float c2 = xm1 - 2.5f * x0 + 2.0f * x1 - 0.5f * x2;
-    const float c3 = 0.5f * (x2 - xm1) + 1.5f * (x0 - x1);
-    return ((c3 * t + c2) * t + c1) * t + x0;
+    return dsp_hermite4(buf[im1], buf[i0], buf[i1], buf[i2], t);
 }
 
 DSP_FAST_CODE void delay_process(delay_t *d, const float *inL, const float *inR, float *outL, float *outR, int n)

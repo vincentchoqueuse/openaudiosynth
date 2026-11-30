@@ -894,7 +894,7 @@ static DSP_FAST_CODE void piano_render(void *st, float *L, float *R)
     for (int i = 0; i < SYNTH_BLOCK; i++)
         L[i] += l[i], R[i] += r[i];
     if (tines) {
-        const float a = 1.0f - fm_exp(-FM_TWO_PI * e->p[PIANO_P_TONE] / e->sr);
+        const float a = fm_onepole(FM_TWO_PI * e->p[PIANO_P_TONE] / e->sr);
         float yl = e->lp_l, yr = e->lp_r;
         for (int i = 0; i < SYNTH_BLOCK; i++) {
             yl += a * (tl[i] - yl), yr += a * (tr[i] - yr);

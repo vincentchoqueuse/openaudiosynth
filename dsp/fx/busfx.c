@@ -16,7 +16,7 @@ void busfx_filter_reset(busfx_filter_t *f)
 void busfx_filter_init(busfx_filter_t *f, float sr)
 {
     f->sr = sr;
-    f->glide = 1.0f - fm_exp2(-FM_LOG2E * (float)SYNTH_BLOCK / (0.005f * sr)); /* 5 ms */
+    f->glide = fm_onepole((float)SYNTH_BLOCK / (0.005f * sr)); /* 5 ms */
     for (int c = 0; c < 2; c++)
         svf_init(&f->f[c], sr);
     f->mode = 0;

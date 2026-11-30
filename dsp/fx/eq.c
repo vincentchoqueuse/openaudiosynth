@@ -10,7 +10,7 @@ void eq_init(eq_t *e, float sr)
 {
     e->sr = sr;
     e->inv_sr = 1.0f / sr;
-    e->k = 1.0f - fm_exp2(-FM_LOG2E * (float)SYNTH_BLOCK / (EQ_GLIDE_S * sr));
+    e->k = fm_onepole((float)SYNTH_BLOCK / (EQ_GLIDE_S * sr));
     static const float f0[EQ_BANDS] = {100.0f, 500.0f, 2500.0f, 8000.0f};
     for (int b = 0; b < EQ_BANDS; b++) {
         eq_set_band(e, b, f0[b], 0.0f, 1.0f);
@@ -62,23 +62,19 @@ static void coefs(eq_t *e, int b)
         k = 1.0f / (q * A);
         c->m0 = 1.0f, c->m1 = k * (A * A - 1.0f), c->m2 = 0.0f;
     }
-    c->a1 = 1.0f / (1.0f + g * (g + k));
-    c->a2 = g * c->a1;
-    c->a3 = g * c->a2;
+    c->s = svf_coef(g, k);
 }
 
 static DSP_FAST_CODE void band(const eq_coef_t *c, float *ic, float *x, int n)
 {
-    float ic1 = ic[0], ic2 = ic[1];
+    float st[2] = {ic[0], ic[1]};
     for (int i = 0; i < n; i++) {
-        const float v0 = x[i], v3 = v0 - ic2;
-        const float v1 = c->a1 * ic1 + c->a2 * v3;
-        const float v2 = ic2 + c->a2 * ic1 + c->a3 * v3;
-        ic1 = 2.0f * v1 - ic1;
-        ic2 = 2.0f * v2 - ic2;
+        const float v0 = x[i];
+        float v1, v2;
+        svf_tick(st, &c->s, v0, &v1, &v2);
         x[i] = c->m0 * v0 + c->m1 * v1 + c->m2 * v2;
     }
-    ic[0] = ic1, ic[1] = ic2;
+    ic[0] = st[0], ic[1] = st[1];
 }
 
 DSP_FAST_CODE void eq_process(eq_t *e, float *L, float *R, int n)

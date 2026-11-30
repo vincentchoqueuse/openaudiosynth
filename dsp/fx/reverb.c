@@ -91,7 +91,7 @@ void reverb_set_type(reverb_t *r, int type, float size)
 void reverb_set_tone(reverb_t *r, float lowcut_hz, float width)
 {
     r->lowcut = lowcut_hz > 20.5f;
-    r->lc_coef = 1.0f - fm_exp(-FM_TWO_PI * dsp_clampf(lowcut_hz, 20.0f, 1000.0f) / r->sr);
+    r->lc_coef = fm_onepole(FM_TWO_PI * dsp_clampf(lowcut_hz, 20.0f, 1000.0f) / r->sr);
     r->width = dsp_clampf(width, 0.0f, 1.0f);
 }
 
@@ -154,7 +154,7 @@ void reverb_set(reverb_t *r, float decay, float damping_hz, float predelay_s)
 {
     r->decay = dsp_clampf(decay, 0.0f, 0.99f);
     /* one-pole low-pass coefficient for the tank damping: y += (x - y)·c, c = 1 - exp(-2 pi·fc/SR) */
-    r->damping = 1.0f - fm_exp(-FM_TWO_PI * dsp_clampf(damping_hz, 100.0f, 0.45f * r->sr) / r->sr);
+    r->damping = fm_onepole(FM_TWO_PI * dsp_clampf(damping_hz, 100.0f, 0.45f * r->sr) / r->sr);
     r->predelay = (int)(dsp_clampf(predelay_s, 0.0f, REVERB_MAX_PREDELAY_S) * r->sr);
 }
 
@@ -190,7 +190,7 @@ static inline float allpass_frac(reverb_line_t *l, float x, float g, float d)
     const int di = (int)d;
     const float fr = d - (float)di;
     const float a = tap(l, di), b = tap(l, di + 1);
-    const float del = a + (b - a) * fr;
+    const float del = dsp_lerp(a, b, fr);
     const float w = x - g * del;
     push(l, w);
     return del + g * w;

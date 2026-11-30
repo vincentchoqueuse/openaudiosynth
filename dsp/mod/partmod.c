@@ -289,7 +289,7 @@ void partmod_init(partmod_t *m, float sample_rate, uint32_t seed)
     m->n_live = m->n_routes = m->n_maps = m->held = 0;
     for (int i = 0; i < PM_ENGINE_PARAMS; i++)
         m->base[i] = m->cur[i] = 0.0f, m->is_live[i] = 0;
-    m->smooth_k = 1.0f - fm_exp2(-FM_LOG2E * (float)SYNTH_BLOCK / (PM_SMOOTH_S * sample_rate));
+    m->smooth_k = fm_onepole((float)SYNTH_BLOCK / (PM_SMOOTH_S * sample_rate));
     m->vcfg.tuning = 0;
     m->vcfg.tuning_root = 0;
     m->vcfg.mpe = 0;

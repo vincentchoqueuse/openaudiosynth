@@ -28,7 +28,6 @@ static const morph_section_t TABLES[MORPH_TABLE_COUNT][MORPH_FRAMES][MORPH_SECTI
     },
 };
 
-static float lerp(float a, float b, float t) { return a + (b - a) * t; }
 /* the zeros' place on 0..1 (0 = DC, 1 = Nyquist ratio), so a zero can travel from one end to the other */
 static float zwarp(float r) { return r / (1.0f + r); }
 
@@ -45,15 +44,15 @@ void morph_frame(int table, float position, morph_section_t *out)
             *o = *a;
             continue;
         }
-        o->pole = fm_exp2(lerp(fm_log2(a->pole), fm_log2(b->pole), t));
-        o->q = fm_exp2(lerp(fm_log2(a->q), fm_log2(b->q), t));
-        const float ua = zwarp(a->zero), ub = zwarp(b->zero), u = lerp(ua, ub, t);
+        o->pole = fm_exp2(dsp_lerp(fm_log2(a->pole), fm_log2(b->pole), t));
+        o->q = fm_exp2(dsp_lerp(fm_log2(a->q), fm_log2(b->q), t));
+        const float ua = zwarp(a->zero), ub = zwarp(b->zero), u = dsp_lerp(ua, ub, t);
         o->zero = u / dsp_maxf(1.0f - u, 1e-6f);
         /* zeros crossing the spectrum (low-pass to high-pass) would cross the poles: they draw in toward the origin on
          * the way, all the way at mid-path for a full crossing, so a section is never a notch on its own resonance */
         const float du = ub > ua ? ub - ua : ua - ub;
-        o->depth = a->depth < 0.0f ? -1.0f : lerp(a->depth, b->depth, t) * (1.0f - 4.0f * t * (1.0f - t) * du);
-        o->gain = lerp(a->gain, b->gain, t);
+        o->depth = a->depth < 0.0f ? -1.0f : dsp_lerp(a->depth, b->depth, t) * (1.0f - 4.0f * t * (1.0f - t) * du);
+        o->gain = dsp_lerp(a->gain, b->gain, t);
     }
 }
 
@@ -71,8 +70,8 @@ void morph_init(morph_t *m, float sample_rate)
     m->table = MORPH_CLASSIC;
     m->cutoff = 1000.0f;
     m->position = m->reso = m->drive = m->feedback = m->follow = 0.0f;
-    m->env_up = 1.0f - fm_exp(-1.0f / (0.002f * sample_rate));   /* 2 ms up */
-    m->env_down = 1.0f - fm_exp(-1.0f / (0.080f * sample_rate)); /* 80 ms down */
+    m->env_up = fm_onepole(1.0f / (0.002f * sample_rate));   /* 2 ms up */
+    m->env_down = fm_onepole(1.0f / (0.080f * sample_rate)); /* 80 ms down */
     for (int i = 0; i < MORPH_SECTIONS; i++) {
         m->b0[i] = m->t0[i] = 1.0f;
         m->b1[i] = m->b2[i] = m->a1[i] = m->a2[i] = 0.0f;

@@ -47,11 +47,8 @@ static inline float read(const float *b, int pos, float d)
 {
     const int di = (int)d;
     const float t = d - (float)di;
-    const float y0 = b[(pos - di + 1) & (FLANGER_BUF - 1)], y1 = b[(pos - di) & (FLANGER_BUF - 1)];
-    const float y2 = b[(pos - di - 1) & (FLANGER_BUF - 1)], y3 = b[(pos - di - 2) & (FLANGER_BUF - 1)];
-    const float c1 = 0.5f * (y2 - y0), c2 = y0 - 2.5f * y1 + 2.0f * y2 - 0.5f * y3;
-    const float c3 = 0.5f * (y3 - y0) + 1.5f * (y1 - y2);
-    return ((c3 * t + c2) * t + c1) * t + y1;
+    return dsp_hermite4(b[(pos - di + 1) & (FLANGER_BUF - 1)], b[(pos - di) & (FLANGER_BUF - 1)],
+                        b[(pos - di - 1) & (FLANGER_BUF - 1)], b[(pos - di - 2) & (FLANGER_BUF - 1)], t);
 }
 
 DSP_FAST_CODE void flanger_process(flanger_t *f, float *L, float *R, int n)

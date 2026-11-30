@@ -53,7 +53,7 @@ static inline ortho_blk_t ortho_block_at(float mix, float width_hz, int mode, fl
     if (k.mode == ORTHO_SMOOTH) {
         /* one-pole stage y += c (x - y) at 1.554 W (two in series: -3 dB at W); white in [-1, 1) has variance 1/3 and
          * the pair passes c^4 (1 + r^2) / (1 - r^2)^3 of it, r = 1 - c */
-        const float c = 1.0f - fm_exp2(-FM_LOG2E * FM_TWO_PI * 1.554f * w / sample_rate);
+        const float c = fm_onepole(FM_TWO_PI * 1.554f * w / sample_rate);
         const float r = 1.0f - c, q = 1.0f - r * r;
         const float var = (1.0f / 3.0f) * c * c * c * c * (1.0f + r * r) / (q * q * q);
         k.c = c;

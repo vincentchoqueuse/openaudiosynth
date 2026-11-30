@@ -357,13 +357,8 @@ static DSP_FAST_CODE void mono_render(void *st, float *L, float *R)
     adsr_process(&e->amp, env, n);
     const float g1 = MONO_GAIN * fm_db2lin(p[MONO_P_VOLUME]) * (1.0f + vel_term);
     if (p[MONO_P_FEEDBACK] > 0.0f) {
-        const float dg = (g1 - e->gain_prev) / (float)n;
-        float g = e->gain_prev;
-        for (int i = 0; i < n; i++) {
-            g += dg;
-            env[i] *= g; /* env becomes the whole post gain */
-        }
-        const float hp = 1.0f - fm_exp2(-FM_LOG2E * FM_TWO_PI * 20.0f / e->sr); /* AC coupling at 20 Hz */
+        dsp_ramp_mul(env, e->gain_prev, g1, n); /* env becomes the whole post gain */
+        const float hp = fm_onepole(FM_TWO_PI * 20.0f / e->sr); /* AC coupling at 20 Hz */
         ladder_process_fb(&e->filter, x, env, MONO_FEEDBACK_GAIN * p[MONO_P_FEEDBACK] / MONO_GAIN, hp, e->fb_state, x, n);
         for (int i = 0; i < n; i++)
             x[i] *= env[i];

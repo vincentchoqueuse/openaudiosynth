@@ -434,7 +434,7 @@ static DSP_FAST_CODE void voice_render(modal_t *e, int vi, float vol0, float vol
     const int bowing = bow_target > 0.0f || v->bow_env > 1e-5f;
     if (bowing) {
         const float t = v->released ? e->p[MODAL_P_RELEASE] : e->p[MODAL_P_BOW_ATTACK];
-        const float k = 1.0f - fm_exp2(-FM_LOG2E * (float)n / (t * e->sr));
+        const float k = fm_onepole((float)n / (t * e->sr));
         const float b0 = v->bow_env, b1 = b0 + (bow_target - b0) * k;
         v->bow_env = b1;
         for (int i = 0; i < n; i++) {

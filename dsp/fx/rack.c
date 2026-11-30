@@ -212,7 +212,7 @@ void rack_init(rack_t *f, float sr, float *mem, size_t mem_floats, float max_del
     rotary_init(&f->rotary, sr);
     f->width_prev = 1.0f;
     f->beat = 0.0f, f->bpm = 120.0f;
-    f->glide_k = 1.0f - fm_exp2(-FM_LOG2E * (float)SYNTH_BLOCK / (0.005f * sr));
+    f->glide_k = fm_onepole((float)SYNTH_BLOCK / (0.005f * sr));
 
     /* the shimmer's line from the end of the arena */
     f->sh_buf = 0;
@@ -509,7 +509,7 @@ static DSP_FAST_CODE void stage_reverb(rack_t *f, float *L, float *R, int n)
                 const int di = (int)d;
                 const float fr = d - (float)di;
                 const int a0 = (f->sh_w - di) & (RACK_SHIMMER_LEN - 1), a1 = (a0 - 1) & (RACK_SHIMMER_LEN - 1);
-                y += (f->sh_buf[a0] + (f->sh_buf[a1] - f->sh_buf[a0]) * fr) * (0.5f - 0.5f * fm_cos(ph));
+                y += dsp_lerp(f->sh_buf[a0], f->sh_buf[a1], fr) * (0.5f - 0.5f * fm_cos(ph));
             }
             f->sh_fb[i] = fm_tanh(g * y);
             f->sh_w = (f->sh_w + 1) & (RACK_SHIMMER_LEN - 1);

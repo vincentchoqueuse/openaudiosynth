@@ -71,6 +71,18 @@ static inline uint32_t dsp_seed(uint32_t x)
     return x ? x : 0x9E3779B9u;
 }
 
+/* ---- Interpolation between samples (fractional delays, tables) ---- */
+/* a at t = 0, b at t = 1 */
+static inline float dsp_lerp(float a, float b, float t) { return a + (b - a) * t; }
+/* 4-point, 3rd-order Hermite (Catmull-Rom) between y0 (t = 0) and y1 (t = 1), ym1 before y0 and y2 after y1: flatter
+ * in the highs than the linear one, for delays read at moving positions */
+static inline float dsp_hermite4(float ym1, float y0, float y1, float y2, float t)
+{
+    const float c1 = 0.5f * (y1 - ym1), c2 = ym1 - 2.5f * y0 + 2.0f * y1 - 0.5f * y2;
+    const float c3 = 0.5f * (y2 - ym1) + 1.5f * (y0 - y1);
+    return ((c3 * t + c2) * t + c1) * t + y0;
+}
+
 /* ---- Per-sample linear ramps (interpolation of control values) ---- */
 /* x[i] *= g, g going from g0 (excluded) to g1 (reached on the last sample). */
 static inline void dsp_ramp_mul(float *restrict x, float g0, float g1, int n)

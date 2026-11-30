@@ -14,6 +14,7 @@
 #define ROTARY_H
 
 #include "../core/dsp.h"
+#include "../filter/svf_tpt.h"
 #include "dist.h"
 
 #define ROTARY_DRY 64   /* the dry signal's line (a power of two): above the drum's delay up to 96 kHz */
@@ -26,7 +27,7 @@ typedef struct {
     float line[2][ROTARY_LINE]; /* the drum's (lows) and the horn's (highs) signal */
     int w;
     float xs[3][2];             /* the crossover: a shared first section, then the low and the high second sections */
-    float xg, xa1;              /* its coefficients (800 Hz, Q 0.707) */
+    svf_coef_t xc;              /* its coefficients (800 Hz, Q 0.707) */
     float ap[2][2];             /* the dry signal's all-pass, per channel: the crossover's phase */
     float dry[2][ROTARY_DRY];   /* the dry signal delayed like the drum, per channel: in time with the cabinet */
     float ph[2], f[2];          /* each rotor's angle (cycles) and speed (Hz) */

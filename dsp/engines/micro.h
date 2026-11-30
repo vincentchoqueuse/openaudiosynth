@@ -101,11 +101,12 @@ typedef struct {
     float low_tail, low_tail_d;     /* what the last hit was still playing when this one cut it: fades in 2 ms */
     float vm_gain;
     int vm_fresh;
+    float pan_prev, pan_d;       /* the pan and its per-voice offset last block (ramped to this one's) */
     float side; /* space alternate: the side of the current hit, -1 left, +1 right */
     ortho_t ortho; /* the main sine's random part (ortho) */
     float pu_g[MICRO_PULSES];  /* each pulse's gain, slewed (-1: set on the first sample) */
     float pu_gn[MICRO_PULSES]; /* the same for its inverse (NOT) */
-    int32_t pu_n[MICRO_PULSES];  /* free pulses: samples since the note */
+    int64_t pu_n[MICRO_PULSES];  /* free pulses: samples since the note (64 bits: a note held for days) */
     int32_t pu_q[MICRO_PULSES];  /* free pulses: steps since the note */
     int64_t pu_nb[MICRO_PULSES]; /* free pulses: the sample (since the note) where the next step starts */
     int8_t pu_last[MICRO_PULSES]; /* each pulse's step at the last sample (-1: none yet): what a new step opens acts on it */

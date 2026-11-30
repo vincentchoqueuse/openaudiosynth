@@ -127,6 +127,7 @@ static void voice_start(void *eng, int vi, int note, float vel, int hard)
         v->pitch = (e->p[WT_P_GLIDE] > 0.0f && e->has_last) ? e->last_note : (float)note;
         v->pan_pos = e->p[WT_P_SPREAD] * dsp_rand_bipolar(&e->rng);
         v->gain_prev = 0.0f;
+        v->pan_fresh = 1;
         for (int k = 0; k < 4; k++)
             v->lvl_prev[k] = 0.0f;
     }
@@ -216,6 +217,7 @@ static void wt_init(void *st, float sr)
         v->rnd = 0.0f;
         v->pan_pos = 0.0f;
         v->gain_prev = 0.0f;
+        v->pan_fresh = 1;
         v->sub_phase = 0.0f;
         for (int k = 0; k < 4; k++)
             v->lvl_prev[k] = 0.0f;
@@ -401,9 +403,12 @@ static DSP_FAST_CODE void voice_render(wt_t *e, int vi, float *L, float *R)
     const float g1 = WT_GAIN * velgain * fm_db2lin(p[WT_P_VOLUME]) * dsp_clampf(1.0f + dst[WT_DST_AMP], 0.0f, 2.0f);
     dsp_ramp_env_mul(x, env, v->gain_prev, g1, n);
     v->gain_prev = g1;
-    float pan_l, pan_r;
+    float pan_l, pan_r; /* the pan (an LFO of the matrix may move it): ramped from the last block's */
     voice_pan(dsp_clampf(v->pan_pos + dst[WT_DST_PAN], -1.0f, 1.0f), &pan_l, &pan_r);
-    voice_out(&e->poly, vi, x, n, pan_l, pan_r, L, R, &e->poly.nan_count);
+    if (v->pan_fresh)
+        v->pan_l = pan_l, v->pan_r = pan_r, v->pan_fresh = 0;
+    voice_out_ramp(&e->poly, vi, x, n, v->pan_l, v->pan_r, pan_l, pan_r, L, R, &e->poly.nan_count);
+    v->pan_l = pan_l, v->pan_r = pan_r;
     vpoly_end_block(&e->poly, vi, adsr_active(&v->amp));
 }
 

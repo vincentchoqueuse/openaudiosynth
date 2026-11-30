@@ -61,6 +61,8 @@ typedef struct {
     adsr_t amp, env2;
     lfo_t lfo[2];
     float pitch, vel, rnd, pan_pos, gain_prev;
+    float pan_l, pan_r; /* the pan's gains last block (ramped to this one's) */
+    int pan_fresh;      /* started: no last block to ramp from */
     float lvl_prev[4]; /* A, B, sub, noise mix levels at the end of the previous block */
     int note;
     int comb_on; /* the comb ran in the previous block (else its line holds stale sound) */

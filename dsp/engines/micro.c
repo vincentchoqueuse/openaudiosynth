@@ -691,7 +691,6 @@ typedef struct {
     int cm, drive_on;
     float click_g, click_mul;
     float db;                                 /* beats per sample */
-    float pan_l, pan_r;
     float ln;                                 /* the noise layer */
     int ntype, nfilt, nenv;
     float nrate, nmul;
@@ -715,6 +714,16 @@ static inline void hard_pan(float x, float *l, float *r)
 {
     *l = x > 0.33f ? 0.0f : x < -0.33f ? 1.0f : VOICE_CENTER;
     *r = x > 0.33f ? 1.0f : x < -0.33f ? 0.0f : VOICE_CENTER;
+}
+
+/* a place's gains: snapped (space hard) or equal power, the position clamped to -1..1 */
+static inline void place(int hard, float x, float *l, float *r)
+{
+    x = dsp_clampf(x, -1.0f, 1.0f);
+    if (hard)
+        hard_pan(x, l, r);
+    else
+        voice_pan(x, l, r);
 }
 
 /* A gate's gain one sample further toward its target, by at most `slew` (its edge); a gain below 0 has just
@@ -751,9 +760,16 @@ static DSP_FAST_CODE void voice_mix(micro_t *e, int vi, const micro_block_t *b, 
     if (low_live)
         dsp_ramp_mul(xw, g0 * ll, g1 * ll, n);
     float fade[SYNTH_BLOCK];
-    if (vpoly_fade(&e->poly, vi, fade, n))
+    if (vpoly_fade(&e->poly, vi, fade, n)) { /* (the noise and low layers hold nothing when off: left alone) */
         for (int i = 0; i < n; i++)
-            xa[i] *= fade[i], xb[i] *= fade[i], xn[i] *= ln > 0.0f ? fade[i] : 0.0f, xw[i] *= low_live ? fade[i] : 0.0f;
+            xa[i] *= fade[i], xb[i] *= fade[i];
+        if (ln > 0.0f)
+            for (int i = 0; i < n; i++)
+                xn[i] *= fade[i];
+        if (low_live)
+            for (int i = 0; i < n; i++)
+                xw[i] *= fade[i];
+    }
     float d = 0.0f;
     if (voicemod_cfg_active(e->poly.vm_cfg)) {
         const float vg1 = vm[VM_LEVEL] != 0.0f ? fm_db2lin(dsp_clampf(vm[VM_LEVEL], -96.0f, 24.0f)) : 1.0f;
@@ -767,6 +783,9 @@ static DSP_FAST_CODE void voice_mix(micro_t *e, int vi, const micro_block_t *b, 
         v->vm_gain = vg1;
         d = dsp_clampf(vm[VM_PAN], -1.0f, 1.0f);
     }
+    /* the pan and its per-voice offset at the block's start (the last block's end) and end: ramped across it */
+    const float pan1 = p[MICRO_P_PAN], pan0 = v->vm_fresh ? pan1 : v->pan_prev, d0 = v->vm_fresh ? d : v->pan_d;
+    v->pan_prev = pan1, v->pan_d = d;
     v->vm_fresh = 0;
     dsp_guard_block(xa, n, &e->poly.nan_count);
     dsp_guard_block(xb, n, &e->poly.nan_count);
@@ -791,42 +810,33 @@ static DSP_FAST_CODE void voice_mix(micro_t *e, int vi, const micro_block_t *b, 
     const int hard = b->space == 1;
     if (ln > 0.0f) { /* the noise at its own place */
         dsp_guard_block(xn, n, &e->poly.nan_count);
-        float nl, nr;
-        const float np = dsp_clampf(p[MICRO_P_PAN] + d + p[MICRO_P_NOISE_PAN], -1.0f, 1.0f);
-        if (hard)
-            hard_pan(np, &nl, &nr);
-        else
-            voice_pan(np, &nl, &nr);
-        for (int i = 0; i < n; i++) {
-            L[i] += xn[i] * nl;
-            R[i] += xn[i] * nr;
-        }
+        float l0, r0, l1, r1;
+        place(hard, pan0 + d0 + p[MICRO_P_NOISE_PAN], &l0, &r0);
+        place(hard, pan1 + d + p[MICRO_P_NOISE_PAN], &l1, &r1);
+        voice_pan_ramp(xn, n, l0, r0, l1, r1, L, R);
     }
     if (b->split) { /* main sine on the left, second on the right, around the pan */
-        float al, ar, bl, br;
-        const float pa = dsp_clampf(p[MICRO_P_PAN] + d - 1.0f, -1.0f, 1.0f), pb = dsp_clampf(p[MICRO_P_PAN] + d + 1.0f, -1.0f, 1.0f);
-        if (hard) {
-            hard_pan(pa, &al, &ar);
-            hard_pan(pb, &bl, &br);
-        } else {
-            voice_pan(pa, &al, &ar);
-            voice_pan(pb, &bl, &br);
-        }
-        for (int i = 0; i < n; i++) {
-            L[i] += xa[i] * al + xb[i] * bl;
-            R[i] += xa[i] * ar + xb[i] * br;
-        }
+        float l0, r0, l1, r1;
+        place(hard, pan0 + d0 - 1.0f, &l0, &r0);
+        place(hard, pan1 + d - 1.0f, &l1, &r1);
+        voice_pan_ramp(xa, n, l0, r0, l1, r1, L, R);
+        place(hard, pan0 + d0 + 1.0f, &l0, &r0);
+        place(hard, pan1 + d + 1.0f, &l1, &r1);
+        voice_pan_ramp(xb, n, l0, r0, l1, r1, L, R);
     } else {
-        float pl, pr;
-        if (hard)
-            hard_pan(p[MICRO_P_PAN] + d, &pl, &pr);
-        else
-            voice_pan_offset(d, b->pan_l, b->pan_r, &pl, &pr);
-        for (int i = 0; i < n; i++) {
-            const float x = xa[i] + xb[i];
-            L[i] += x * pl;
-            R[i] += x * pr;
+        float l0, r0, l1, r1, x[SYNTH_BLOCK];
+        if (hard) {
+            hard_pan(pan0 + d0, &l0, &r0);
+            hard_pan(pan1 + d, &l1, &r1);
+        } else { /* the pan's equal-power gains, the offset's balance on top */
+            voice_pan(pan0, &l0, &r0);
+            voice_pan_offset(d0, l0, r0, &l0, &r0);
+            voice_pan(pan1, &l1, &r1);
+            voice_pan_offset(d, l1, r1, &l1, &r1);
         }
+        for (int i = 0; i < n; i++)
+            x[i] = xa[i] + xb[i];
+        voice_pan_ramp(x, n, l0, r0, l1, r1, L, R);
     }
 }
 
@@ -1132,7 +1142,6 @@ static DSP_FAST_CODE void micro_render(void *st, float *L, float *R)
     b.click_mul = fm_exp2(-9.966f / (p[MICRO_P_CLICK_DECAY] * e->sr)); /* -60 dB after click_decay */
     b.drive_on = p[MICRO_P_DRIVE] > 0.05f;
     b.db = (e->beat1 - e->beat0) / (float)n;
-    voice_pan(p[MICRO_P_PAN], &b.pan_l, &b.pan_r);
     /* the noise layer */
     b.ln = p[MICRO_P_NOISE_LEVEL] <= -59.9f ? 0.0f : fm_db2lin(p[MICRO_P_NOISE_LEVEL]);
     b.ntype = (int)p[MICRO_P_NOISE_TYPE], b.nfilt = (int)p[MICRO_P_NOISE_FILTER];

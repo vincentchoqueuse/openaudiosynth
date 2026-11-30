@@ -305,6 +305,32 @@ void suite_voicemod(void)
     }
     CHECK(hi - lo > 3.0f && hi - lo < 9.0f, "per-voice vibrato: %.2f .. %.2f Hz", (double)lo, (double)hi);
 
+    /* per-voice LFO on pan (micro mixes its own voices): the pan glides across each block, the pan angle
+     * atan(|R| / |L|) does not jump at the blocks' edges */
+    sine_sustain();
+    setmod(PM_VLFO(PM_VLFO_RATE), 8.0f);
+    setmod(PM_VROUTE(0, PM_VR_SRC), (float)VM_SRC_LFO);
+    setmod(PM_VROUTE(0, PM_VR_DST), (float)VM_PAN);
+    setmod(PM_VROUTE(0, PM_VR_FROM), -1.0f);
+    setmod(PM_VROUTE_TO(0), 1.0f);
+    midi3(0x90, 69, 100);
+    render(N);
+    {
+        float worst = 0.0f, prev = -1.0f;
+        for (int i = 4800; i < N; i++) {
+            if (fabsf(L[i]) + fabsf(R[i]) < 0.02f) {
+                prev = -1.0f;
+                continue;
+            }
+            const float th = atan2f(fabsf(R[i]), fabsf(L[i]));
+            if (prev >= 0.0f)
+                worst = fmaxf(worst, fabsf(th - prev));
+            prev = th;
+        }
+        printf("  micro per-voice LFO -> pan: largest move of the pan angle in one sample %.5f rad\n", (double)worst);
+        CHECK(worst < 0.006f, "micro per-voice pan: steps at the blocks' edges (%.5f rad in one sample)", (double)worst);
+    }
+
     /* per-voice MSEG on level: from -24 dB up to 0 dB over 1 s */
     sine_sustain();
     setmod(PM_VMSEG(PM_MSEG_POINTS), 2.0f);

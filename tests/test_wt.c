@@ -278,6 +278,31 @@ void suite_wt(void)
     CHECK(spread[0] < 1.05f && spread[1] > 1.5f, "wt LFO -> position: brightness ratio %.2f (off) %.2f (on)",
           (double)spread[0], (double)spread[1]);
 
+    /* an LFO on the pan glides it across each block: the pan angle atan(|R| / |L|) moves a little every sample, it
+     * does not jump at the block's edges (a step per block: about 30 times the per-sample move) */
+    {
+        wt();
+        setp(WT_MOD(0, WT_M_SRC), WT_SRC_LFO1);
+        setp(WT_MOD(0, WT_M_DST), WT_DST_PAN);
+        setp(WT_MOD(0, WT_M_AMOUNT), 1.0f);
+        setp(WT_P_LFO1_RATE, 8.0f);
+        midi3(0x90, 57, 127);
+        render(L, R, n);
+        float worst = 0.0f, prev = -1.0f;
+        for (int i = 4800; i < n; i++) {
+            if (fabsf(L[i]) + fabsf(R[i]) < 0.02f) {
+                prev = -1.0f;
+                continue;
+            }
+            const float th = atan2f(fabsf(R[i]), fabsf(L[i]));
+            if (prev >= 0.0f)
+                worst = fmaxf(worst, fabsf(th - prev));
+            prev = th;
+        }
+        printf("  wt LFO -> pan: largest move of the pan angle in one sample %.5f rad\n", (double)worst);
+        CHECK(worst < 0.004f, "wt LFO -> pan: the pan steps at the blocks' edges (%.5f rad in one sample)", (double)worst);
+    }
+
     free(L);
     free(R);
     free(L2);

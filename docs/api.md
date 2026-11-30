@@ -369,8 +369,11 @@ the few steps every engine voice shares: constant-power pan, glide coefficient, 
 - `void voice_vmod_apply(vpoly_t *p, int vi, float *x, int n, float *pan_from, float *pan_to)` — Per-voice level (ramped over the block) of voice vi, and its pan offset at the start and at the end of the block (balance on top of the voice's own pan); nothing when no per-voice modulation is configured (bit-exact w...
 - `void voice_pan_offset(float d, float pan_l, float pan_r, float *l, float *r)` — Gains of a pan offset d (-1..1) applied to a voice's own pan: the far side is attenuated.
 - `void voice_pan_out(float *x, int n, float pan_l, float pan_r, float *L, float *R, uint32_t *nan_count)` — NaN guard then pan of a mono voice block into the stereo bus (L, R accumulate).
-- `void voice_vmod_out(vpoly_t *p, int vi, float *x, int n, float pan_l, float pan_r, float *L, float *R, uint32_t *nan_count)` — Per-voice modulation of level and pan of voice vi, NaN guard, then pan into the stereo bus.
-- `void voice_out(vpoly_t *p, int vi, float *x, int n, float pan_l, float pan_r, float *L, float *R, uint32_t *nan_count)` — Output of voice vi: applies its steal fade (vpoly), then voice_vmod_out.
+- `void voice_pan_ramp(const float *x, int n, float l0, float r0, float l1, float r1, float *L, float *R)` — A mono block into the stereo bus with gains ramping from (l0, r0) (excluded) to (l1, r1) over the block.
+- `void voice_vmod_out_ramp(vpoly_t *p, int vi, float *x, int n, float pl0, float pr0, float pl1, float pr1, float *L, float *R, uint32_t *nan_count)` — Per-voice modulation of level and pan of voice vi, NaN guard, then pan into the stereo bus; the voice's own pan goes from (pl0, pr0) to (pl1, pr1) over the block (a modulated pan: a step every block would add sideband...
+- `void voice_vmod_out(vpoly_t *p, int vi, float *x, int n, float pan_l, float pan_r, float *L, float *R, uint32_t *nan_count)` — The same with a constant pan of its own.
+- `void voice_out_ramp(vpoly_t *p, int vi, float *x, int n, float pl0, float pr0, float pl1, float pr1, float *L, float *R, uint32_t *nan_count)` — Output of voice vi: applies its steal fade (vpoly), then voice_vmod_out_ramp.
+- `void voice_out(vpoly_t *p, int vi, float *x, int n, float pan_l, float pan_r, float *L, float *R, uint32_t *nan_count)` — The same with a constant pan of its own.
 - `void voice_out_stereo(vpoly_t *p, int vi, float *xl, float *xr, int n, float *L, float *R, uint32_t *nan_count)` — The same for a voice that is already a stereo pair (xl, xr): steal fade, per-voice level and pan modulation (the pan offset ramped over the block), NaN guard, then added to the bus.
 
 ## `dsp/voice/voice_alloc.h`

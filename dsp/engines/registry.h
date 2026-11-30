@@ -9,6 +9,7 @@
 #include "micro.h"
 #include "modal.h"
 #include "mono.h"
+#include "piano.h"
 #include "sampler.h"
 #include "va.h"
 #include "wt.h"
@@ -23,6 +24,7 @@ typedef union {
     sampler_t sampler;
     drone_t drone;
     micro_t micro;
+    piano_t piano;
 } engine_state_t;
 
 #endif /* ENGINE_REGISTRY_H */

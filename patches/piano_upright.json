@@ -1,0 +1,37 @@
+{
+  "version": 2,
+  "engine": "piano",
+  "name": "piano_upright",
+  "description": "An old upright: short stiff strings (twice a grand's inharmonicity), shorter ring, hard voiced hammers and a unison gone out of tune: bright, beating, a little honky-tonk.",
+  "tags": [
+    "piano",
+    "bright"
+  ],
+  "exciter": {
+    "hardness": 0.8,
+    "position": 0.11
+  },
+  "resonator": {
+    "decay": 5,
+    "damping": 1.2,
+    "inharmonicity": 2.5,
+    "unison": 3.5,
+    "aftersound": 0.8,
+    "modes": 48,
+    "release": 0.2
+  },
+  "piano": {
+    "width": 0.4
+  },
+  "output": {
+    "volume": -7
+  },
+  "fx": {
+    "reverb": {
+      "mix": 0.15,
+      "decay": 0.5,
+      "damping": 5000,
+      "predelay": 0.01
+    }
+  }
+}

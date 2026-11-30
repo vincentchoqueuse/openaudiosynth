@@ -7,6 +7,7 @@
 #include "drone.h"
 #include "modal.h"
 #include "mono.h"
+#include "piano.h"
 #include "sampler.h"
 #include "va.h"
 
@@ -20,6 +21,7 @@ const engine_ops_t *const engine_registry[SYNTH_ENGINE_COUNT] = {
     [SYNTH_ENGINE_SAMPLER] = &sampler_engine,
     [SYNTH_ENGINE_DRONE] = &drone_engine,
     [SYNTH_ENGINE_MICRO] = &micro_engine,
+    [SYNTH_ENGINE_PIANO] = &piano_engine,
 };
 
 static int same(const char *a, const char *b)

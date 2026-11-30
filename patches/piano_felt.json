@@ -1,0 +1,37 @@
+{
+  "version": 2,
+  "engine": "piano",
+  "name": "piano_felt",
+  "description": "A soft, intimate piano: worn, soft hammers struck a little further in, darker strings that ring long, the dampers slow to fall, close and dry.",
+  "tags": [
+    "piano",
+    "soft"
+  ],
+  "exciter": {
+    "hardness": 0.15,
+    "position": 0.14
+  },
+  "resonator": {
+    "decay": 12,
+    "damping": 1.8,
+    "inharmonicity": 1.0,
+    "unison": 0.6,
+    "aftersound": 0.7,
+    "modes": 48,
+    "release": 0.6
+  },
+  "piano": {
+    "width": 0.3
+  },
+  "output": {
+    "volume": -7
+  },
+  "fx": {
+    "reverb": {
+      "mix": 0.12,
+      "decay": 0.6,
+      "damping": 4500,
+      "predelay": 0.01
+    }
+  }
+}

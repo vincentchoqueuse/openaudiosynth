@@ -582,6 +582,11 @@ classic monophonic synthesizer modelled on the early-70s portable modular-derive
 - types: `mono_t`
 - data: `const param_desc_t mono_params[MONO_P_COUNT]`, `const engine_ops_t mono_engine`
 
+## `dsp/engines/piano.h`
+a modal piano: each note's strings are a bank of resonators (one per transverse mode, inharmonic, each with its own decay) struck by a nonlinear felt hammer that is solved against them sample by sample while it touches the string, so the tone follows the blow (harder: shorter contact, brighter, louder in a nonlinear way). The unison strings and the second polarization are a smaller secondary bank driven by the same hammer: detuned and losing less energy through the bridge than the in-phase motion, they give the beating and the double decay. References: B. Bank, S. Zambon & F. Fontana, "A modal-based real-time piano synthesizer" (IEEE TASLP 2010, the equation numbers below); B. Bank & J. Chabassier, "Model-based digital pianos: from physics to sound synthesis" (IEEE SPM 2019); A. Chaigne & A. Askenfelt, "Numerical simulations of piano strings" (JASA 1994, hammer and string values); G. Weinreich, "Coupled piano strings" (JASA 1977); H. Fletcher (JASA 1964) and H. A. Conklin (JASA 1996) for the stiffness along the keyboard.
+- types: `piano_voice_t`, `piano_t`
+- data: `const param_desc_t piano_params[PIANO_P_COUNT]`, `const engine_ops_t piano_engine`
+
 ## `dsp/engines/registry.h`
 storage able to hold the state of any engine (one per part). Included by synth.c only; everything else uses engine.h.
 - types: `engine_state_t`

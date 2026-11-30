@@ -1,0 +1,37 @@
+{
+  "version": 2,
+  "engine": "piano",
+  "name": "piano_grand",
+  "description": "A concert grand: stiff strings with their partials stretched up the keyboard, three strings a note beating gently, a prompt sound then a long aftersound, felt hammers whose tone follows the blow, dampers on key-up, a light hall.",
+  "tags": [
+    "piano",
+    "acoustic"
+  ],
+  "exciter": {
+    "hardness": 0.5,
+    "position": 0.12
+  },
+  "resonator": {
+    "decay": 9,
+    "damping": 1.0,
+    "inharmonicity": 1.0,
+    "unison": 0.8,
+    "aftersound": 0.5,
+    "modes": 64,
+    "release": 0.3
+  },
+  "piano": {
+    "width": 0.5
+  },
+  "output": {
+    "volume": -7
+  },
+  "fx": {
+    "reverb": {
+      "mix": 0.2,
+      "decay": 0.8,
+      "damping": 6000,
+      "predelay": 0.02
+    }
+  }
+}

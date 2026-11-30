@@ -1,11 +1,11 @@
 // engines.js — how the engines are presented: the order of the families and one color each, the same as on
 // the board's screen (target/h745/app/m4/app_m4.c), so an instrument looks the same everywhere.
-export const ENGINE_ORDER = ['va', 'mono', 'wt', 'fm6', 'modal', 'drums', 'sampler', 'drone', 'micro'];
+export const ENGINE_ORDER = ['va', 'mono', 'wt', 'fm6', 'modal', 'piano', 'drums', 'sampler', 'drone', 'micro'];
 
 const COLORS = {
   va: '#5ab4e0', mono: '#e5a33d', fm6: '#9b8cff', modal: '#4fd1c5',
   drums: '#e5534b', wt: '#56d39a', sampler: '#f08fb8', drone: '#8fc9e8',
-  micro: '#e8e2d0',
+  micro: '#e8e2d0', piano: '#d18f6b',
 };
 
 export const engineColor = (name) => COLORS[name] ?? '#9aa5b1';
@@ -40,5 +40,6 @@ export const DEFAULT_MACROS = {
   sampler: ['tune', 'resonance', 'release', 'pad1_decay', 'pad2_decay', 'pad3_decay'],
   drone: ['temperature', 'density', 'motion', 'depth', 'brightness', 'sparkle'],
   micro: ['freq', 'pitch_amount', 'pitch_time', 'amp_decay', 'drive', 'click_level'],
+  piano: ['hardness', 'decay', 'damping', 'unison', 'aftersound', 'damper'],
 };
 export const DEFAULT_MACRO_SENDS = ['delay_mix', 'reverb_mix'];

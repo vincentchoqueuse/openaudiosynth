@@ -1,0 +1,249 @@
+/* test_piano.c — the modal piano through the public API: in tune along the keyboard, stiff strings (partials sharpen
+ * as Fletcher's k sqrt(1 + B k^2)), the hammer's nonlinearity (a harder blow is louder and brighter, more than in
+ * proportion), the double decay, the dampers (and none on the top strings), bounded and deterministic under random
+ * settings, and the work saved as a note dies (modes left out). */
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "engines/piano.h"
+#include "synth.h"
+#include "test.h"
+
+#define SR 48000.0f
+
+static void midi3(uint8_t a, uint8_t b, uint8_t c)
+{
+    const uint8_t m[3] = {a, b, c};
+    synth_midi(synth_default(), m, 3, 0);
+}
+static void set_p(int id, float physical) { synth_set_param(synth_default(), id, param_to_norm(&piano_params[id], physical)); }
+static void render(float *L, float *R, int n)
+{
+    for (int i = 0; i < n; i += 256)
+        synth_render(synth_default(), L + i, R + i, n - i < 256 ? n - i : 256);
+}
+static void start(void)
+{
+    synth_init(synth_default(), SR);
+    synth_set_engine(synth_default(), SYNTH_ENGINE_PIANO);
+    set_p(PIANO_P_WIDTH, 0.0f);
+}
+
+/* the frequency of the strongest component of x between lo and hi (a DFT every 0.05 Hz) */
+static float peak_between(const float *x, int n, float lo, float hi)
+{
+    double best = -1.0;
+    float at = lo;
+    for (float f = lo; f <= hi; f += 0.05f) {
+        double a = 0.0, b = 0.0;
+        const double w = 6.283185307179586 * (double)f / (double)SR;
+        for (int i = 0; i < n; i++)
+            a += (double)x[i] * cos(w * (double)i), b += (double)x[i] * sin(w * (double)i);
+        if (a * a + b * b > best)
+            best = a * a + b * b, at = f;
+    }
+    return at;
+}
+static float centroid(const float *x, int n)
+{
+    double num = 0.0, den = 0.0;
+    for (int k = 1; k < 400; k++) {
+        const double f = 20.0 * k, w = 6.283185307179586 * f / (double)SR;
+        double a = 0.0, b = 0.0;
+        for (int i = 0; i < n; i++)
+            a += (double)x[i] * cos(w * (double)i), b += (double)x[i] * sin(w * (double)i);
+        num += f * sqrt(a * a + b * b), den += sqrt(a * a + b * b);
+    }
+    return (float)(num / den);
+}
+static float db(float a, float b) { return 20.0f * log10f(a / b); }
+
+/* the fundamental where it should be, from A0 to C8, at 0.1 % */
+static void in_tune(float *L, float *R)
+{
+    static const int notes[] = {21, 33, 48, 60, 72, 84, 96, 108};
+    for (unsigned i = 0; i < sizeof notes / sizeof notes[0]; i++) {
+        start();
+        midi3(0x90, (uint8_t)notes[i], 100);
+        render(L, R, 72000);
+        const float f0 = 440.0f * powf(2.0f, (float)(notes[i] - 69) / 12.0f);
+        const float f = peak_between(L + 4800, notes[i] < 40 ? 67200 : 14400, f0 * 0.99f, f0 * 1.01f);
+        CHECK(fabsf(f / f0 - 1.0f) < 1e-3f, "note %d: %.2f Hz, %.2f expected", notes[i], (double)f, (double)f0);
+        CHECK(all_finite_bounded(L, 72000, 1.0f), "note %d: NaN or > 0 dBFS", notes[i]);
+    }
+}
+
+/* C2's eighth partial sharpened as k sqrt((1 + B k^2) / (1 + B)) with B the grand's at C2, and harmonic at 0 */
+static void stiffness(float *L, float *R)
+{
+    float cents[2];
+    for (int k = 0; k < 2; k++) {
+        start();
+        set_p(PIANO_P_INHARMONICITY, k ? 4.0f : 0.0f);
+        set_p(PIANO_P_UNISON, 0.0f);
+        midi3(0x90, 36, 110);
+        render(L, R, 48000);
+        const float f0 = 65.406f, f8 = peak_between(L + 4800, 24000, 8.0f * f0 * 0.995f, 8.0f * f0 * 1.04f);
+        cents[k] = 1200.0f * log2f(f8 / (8.0f * f0));
+    }
+    const float B = 4.0f * 3.5e-4f * powf(10.0f, -0.468f + 0.01f * 12.0f);
+    const float want = 1200.0f * log2f(sqrtf((1.0f + 64.0f * B) / (1.0f + B)));
+    printf("  C2 eighth partial: %.1f cents (harmonic), %.1f cents (4 x a grand; %.1f expected)\n", (double)cents[0],
+           (double)cents[1], (double)want);
+    CHECK(fabsf(cents[0]) < 1.0f && fabsf(cents[1] - want) < 2.0f, "eighth partial: %.1f / %.1f cents (0 / %.1f expected)",
+          (double)cents[0], (double)cents[1], (double)want);
+}
+
+/* the felt: from pp to ff the note gets louder and brighter; loudness grows faster than the velocity (the felt
+ * stiffens), and the hammer's hardness brightens it too */
+static void hammer(float *L, float *R)
+{
+    float level[3], bright[3];
+    static const int vel[3] = {20, 64, 127};
+    for (int k = 0; k < 3; k++) {
+        start();
+        midi3(0x90, 60, (uint8_t)vel[k]);
+        render(L, R, 9600);
+        level[k] = rms(L, 9600);
+        bright[k] = centroid(L, 4800);
+    }
+    printf("  C4 pp / mf / ff: %.1f / %.1f / %.1f dBFS rms, centroid %.0f / %.0f / %.0f Hz\n", (double)(20.0f * log10f(level[0])),
+           (double)(20.0f * log10f(level[1])), (double)(20.0f * log10f(level[2])), (double)bright[0], (double)bright[1],
+           (double)bright[2]);
+    CHECK(level[0] < level[1] && level[1] < level[2] && db(level[2], level[0]) > 20.0f, "pp..ff: %.1f dB only",
+          (double)db(level[2], level[0]));
+    CHECK(bright[0] < bright[1] && bright[1] < bright[2] && bright[2] > 1.5f * bright[0], "pp..ff centroid %.0f .. %.0f Hz",
+          (double)bright[0], (double)bright[2]);
+    CHECK(20.0f * log10f(level[2]) < -6.0f && 20.0f * log10f(level[2]) > -30.0f, "ff C4 at %.1f dBFS rms (-18 aimed)",
+          (double)(20.0f * log10f(level[2])));
+    float soft, hard;
+    start();
+    set_p(PIANO_P_HARDNESS, 0.0f);
+    midi3(0x90, 60, 90);
+    render(L, R, 4800);
+    soft = centroid(L, 4800);
+    start();
+    set_p(PIANO_P_HARDNESS, 1.0f);
+    midi3(0x90, 60, 90);
+    render(L, R, 4800);
+    hard = centroid(L, 4800);
+    CHECK(hard > 1.2f * soft, "hardness: centroid %.0f (soft) vs %.0f Hz (hard)", (double)soft, (double)hard);
+}
+
+/* three strings: the early decay much steeper than the late one (in-phase motion, then the aftersound); with
+ * aftersound at 0, an even decay */
+static void double_decay(float *L, float *R)
+{
+    float contrast[2];
+    const int n = 48000 * 4;
+    for (int k = 0; k < 2; k++) {
+        start();
+        set_p(PIANO_P_AFTERSOUND, k ? 1.0f : 0.0f);
+        midi3(0x90, 60, 100);
+        render(L, R, n);
+        const float a = rms(L + 2400, 4800), b = rms(L + 28800, 4800), c = rms(L + 172800, 4800);
+        contrast[k] = (db(a, b) / 0.55f) / (db(b, c) / 3.0f);
+    }
+    printf("  C4 early / late decay rate: aftersound 0 %.2f, aftersound 1 %.2f\n", (double)contrast[0], (double)contrast[1]);
+    CHECK(contrast[1] > 2.0f * contrast[0], "aftersound: early/late %.2f vs %.2f", (double)contrast[1], (double)contrast[0]);
+}
+
+/* the dampers stop a released C4 within the damper's time; F6 and above have none and ring on */
+static void dampers(float *L, float *R)
+{
+    /* how much more a released note has fallen 0.2 .. 0.3 s later than the same note held */
+    float drop[2];
+    static const int note[2] = {60, 96};
+    for (int k = 0; k < 2; k++) {
+        float after[2];
+        for (int held = 0; held < 2; held++) {
+            start();
+            set_p(PIANO_P_DAMPER, 0.2f);
+            midi3(0x90, (uint8_t)note[k], 100);
+            render(L, R, 24000);
+            if (!held)
+                midi3(0x80, (uint8_t)note[k], 0);
+            render(L, R, 24000);
+            after[held] = rms(L + 9600, 4800);
+        }
+        drop[k] = db(after[1], after[0]);
+    }
+    printf("  0.25 s after release, below the held note: C4 %.0f dB, C7 (no damper) %.1f dB\n", (double)drop[0], (double)drop[1]);
+    CHECK(drop[0] > 40.0f, "C4 damper: only %.0f dB down", (double)drop[0]);
+    CHECK(fabsf(drop[1]) < 0.5f, "C7 without damper: %.1f dB down", (double)drop[1]);
+    /* the sustain pedal holds the dampers off */
+    start();
+    midi3(0xB0, 64, 127);
+    midi3(0x90, 60, 100);
+    render(L, R, 24000);
+    const float before = rms(L + 19200, 4800);
+    midi3(0x80, 60, 0);
+    render(L, R, 24000);
+    CHECK(db(before, rms(L + 9600, 4800)) < 10.0f, "pedal: the released note was damped");
+}
+
+/* random settings, chords, bends, restrikes: always finite and below 0 dBFS, and the same twice to the bit */
+static void bounded_and_deterministic(float *L, float *R)
+{
+    const int n = 48000;
+    float *L2 = malloc(sizeof(float) * (size_t)n), *R2 = malloc(sizeof(float) * (size_t)n);
+    srand(7);
+    for (int trial = 0; trial < 6; trial++) {
+        float set[PIANO_P_COUNT];
+        for (int i = 0; i < PIANO_P_COUNT; i++)
+            set[i] = (float)rand() / (float)RAND_MAX;
+        set[PIANO_P_VOLUME] = param_to_norm(&piano_params[PIANO_P_VOLUME], 0.0f);
+        for (int pass = 0; pass < 2; pass++) {
+            start();
+            for (int i = 0; i < PIANO_P_COUNT; i++)
+                synth_set_param(synth_default(), i, set[i]);
+            float *l = pass ? L2 : L, *r = pass ? R2 : R;
+            for (int k = 0; k < 6; k++)
+                midi3(0x90, (uint8_t)(24 + 13 * k), (uint8_t)(40 + 17 * k));
+            render(l, r, n / 2);
+            const uint8_t bend[3] = {0xE0, 0x00, 0x60};
+            synth_midi(synth_default(), bend, 3, 0);
+            midi3(0x90, 24, 127); /* restrike a sounding string */
+            render(l + n / 2, r + n / 2, n / 2);
+        }
+        CHECK(all_finite_bounded(L, n, 1.0f) && all_finite_bounded(R, n, 1.0f), "trial %d: NaN or > 0 dBFS", trial);
+        CHECK(!memcmp(L, L2, sizeof(float) * (size_t)n) && !memcmp(R, R2, sizeof(float) * (size_t)n), "trial %d: not deterministic",
+              trial);
+    }
+    free(L2), free(R2);
+}
+
+/* the work follows the sound: a long note leaves its high modes out as they die (the engine driven directly) */
+static piano_t engine;
+static void modes_left_out(void)
+{
+    float l[SYNTH_BLOCK], r[SYNTH_BLOCK];
+    piano_engine.init(&engine, SR);
+    vpoly_note_on(piano_engine.poly(&engine), 36, 0.8f);
+    int early = 0, late = 0;
+    for (int b = 0; b < 300; b++) /* 0.2 s */
+        piano_engine.render(&engine, l, r);
+    for (int v = 0; v < PIANO_VOICES; v++)
+        early += engine.v[v].nact;
+    for (int b = 0; b < 9000; b++) /* 6 s more */
+        piano_engine.render(&engine, l, r);
+    for (int v = 0; v < PIANO_VOICES; v++)
+        late += engine.v[v].nact;
+    printf("  C2 modes computed: %d after 0.2 s, %d after 6 s\n", early, late);
+    CHECK(early > 40 && late < early / 2, "modes: %d then %d", early, late);
+}
+
+void suite_piano(void)
+{
+    const int n = 48000 * 4;
+    float *L = malloc(sizeof(float) * (size_t)n), *R = malloc(sizeof(float) * (size_t)n);
+    in_tune(L, R);
+    stiffness(L, R);
+    hammer(L, R);
+    double_decay(L, R);
+    dampers(L, R);
+    bounded_and_deterministic(L, R);
+    modes_left_out();
+    free(L), free(R);
+}

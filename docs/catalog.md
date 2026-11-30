@@ -1402,3 +1402,22 @@ precision sines: per-sample envelopes, fixed or keyed pitch, pitch envelope, sec
 | `pulse4_depth` | 0 .. 1 | 1 | yes | `micro.pulse4.depth` | how far a closed step goes down: 1 to silence, less leaves some of the layer through |
 | `pulse4_open` | 0 .. 127 | 0 |  | `micro.pulse4.open` | what its open steps open, as bits: 1 main (sine, sub, click), 2 second sine, 4 noise, 8 low, 16 ortho (the main sine is its ortho noise when open, the sine when closed), 32 a hit of the low layer on each step that opens, 64 the noise's own envelope restarted on each step that opens (1 + 4 = 5: the tone and the noise) |
 | `pulse4_open_not` | 0 .. 127 | 0 |  | `micro.pulse4.open_not` | what its closed steps open (the pulse inverted, NOT), with the same bits as `open`: the tone on `open` and the noise on `open_not` interlock exactly |
+
+## Engine `piano` (16 voices)
+
+modal piano: per note up to 96 inharmonic string modes struck by a nonlinear felt hammer (the tone follows the blow), unison strings and two polarizations (beating, double decay), dampers (16 voices)
+
+| name | range / choices | default | live | role | what it does |
+|---|---|---|---|---|---|
+| `hardness` | 0 .. 1 | 0.5 |  | `exciter.hardness` | felt of the hammers: 0 = soft and worn (darker, rounder), 1 = hard and voiced bright; the blow always matters: a harder blow squeezes the felt, which stiffens |
+| `strike` | 0.06 .. 0.25 | 0.12 |  | `exciter.position` | where the hammer strikes the string, as a fraction of its length: about 1/8 on a piano; nearer the end is brighter and thinner, further in is rounder (the partials with a node there are not struck) |
+| `decay` | 1 .. 30 s | 7.5 |  | `resonator.decay` | how long the strings ring (T60 of C4's fundamental); lower notes ring longer, higher ones shorter |
+| `damping` | 0 .. 4 | 1 |  | `resonator.damping` | how much faster the high partials die than the low ones (the string's internal losses): 0 = all the same, metallic; 1 = a piano; 3 = an old, dull one |
+| `inharmonicity` | 0 .. 4 | 1 |  | `resonator.inharmonicity` | string stiffness relative to a concert grand's (its partials sharpen as k sqrt(1 + B k^2), more in the treble): 0 = harmonic, 1 = a grand, 2-4 = a small upright's short strings |
+| `unison` | 0 .. 6 cent | 1 |  | `resonator.unison` | mistuning of the strings of a note (beating in the aftersound): 0.5-1 a tuned grand, 3-6 honky-tonk |
+| `aftersound` | 0 .. 1 | 0.5 |  | `resonator.aftersound` | the double decay: the strings moving together lose energy fast through the bridge (the prompt sound), those out of phase ring on quietly (the aftersound); 0 = one even decay, 1 = a marked attack, a long tail |
+| `partials` | 8 .. 96 | 64 |  | `resonator.modes` | string modes computed per note at most (the treble needs far fewer, up to 14 kHz): fewer = less CPU, a duller bass |
+| `damper` | 0.03 .. 3 s | 0.3 |  | `resonator.release` | how fast the felt dampers stop a released note (T60); the top notes have no dampers and ring on |
+| `volume` | -60 .. 24 dB | 0 | yes | `output.volume` | engine volume in dB |
+| `width` | 0 .. 1 | 0.5 |  | `piano.width` | stereo along the keyboard, as heard from the pianist's seat: the bass on the left, the treble on the right |
+| `bend_range` | 0 .. 24 st | 2 |  | `voice.bend_range` | pitch-bend range in semitones |

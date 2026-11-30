@@ -5,6 +5,7 @@
 
 #include "engines/va.h"
 #include "engines/micro.h"
+#include "engines/piano.h"
 #include "engines/modal.h"
 #include "engines/drums.h"
 #include "engines/wt.h"
@@ -57,6 +58,10 @@ static void bench_engine_os(const char *name, synth_engine_t eng, int voices, in
             {MICRO_P_CLICK_MODE, 2.0f}};
         for (unsigned k = 0; k < sizeof set / sizeof set[0]; k++)
             synth_set_param(synth_default(), set[k].id, param_to_norm(&micro_params[set[k].id], set[k].v));
+    } else if (eng == SYNTH_ENGINE_PIANO) { /* worst case: every note held, the longest strings, `supersaw` = partials */
+        synth_set_param(synth_default(), PIANO_P_DECAY, 1.0f);
+        if (supersaw)
+            synth_set_param(synth_default(), PIANO_P_PARTIALS, param_to_norm(&piano_params[PIANO_P_PARTIALS], (float)supersaw));
     } else { /* parameter 2 at its top, as the bench has always done for the other engines */
         synth_set_param(synth_default(), 2, 1.0f);
     }
@@ -81,7 +86,7 @@ static void bench_engine_os(const char *name, synth_engine_t eng, int voices, in
     }
     for (int k = 0; k < voices; k++) {
         /* drums: one hit of every instrument, long decays so they all ring through the bench */
-        const int note = eng == SYNTH_ENGINE_DRUMS ? drums_instrument_notes[k] : 48 + 3 * k;
+        const int note = eng == SYNTH_ENGINE_DRUMS ? drums_instrument_notes[k] : eng == SYNTH_ENGINE_PIANO ? 28 + 4 * k : 48 + 3 * k;
         if (eng == SYNTH_ENGINE_DRUMS)
             synth_set_param(synth_default(), DRUMS_P(k, DRUMS_DECAY), 1.0f);
         const uint8_t m[3] = {0x90, (uint8_t)note, 100};
@@ -118,6 +123,9 @@ void run_bench(void)
     bench_engine("wt-u8", SYNTH_ENGINE_WT, 8, 1, 0);
     bench_engine("drone", SYNTH_ENGINE_DRONE, 8, 0, 0);
     bench_engine("micro", SYNTH_ENGINE_MICRO, 8, 0, 0);
+    bench_engine("piano", SYNTH_ENGINE_PIANO, PIANO_VOICES, 0, 0);
+    bench_engine("pno-96", SYNTH_ENGINE_PIANO, PIANO_VOICES, 96, 0);
+    bench_engine("pno-32", SYNTH_ENGINE_PIANO, PIANO_VOICES, 32, 0);
     /* the oversample setting of the nonlinear filters */
     bench_engine_os("mono-1x", SYNTH_ENGINE_MONO, 1, 0, 0, 0);
     bench_engine_os("mono-4x", SYNTH_ENGINE_MONO, 1, 0, 0, 2);

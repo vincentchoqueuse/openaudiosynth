@@ -18,7 +18,8 @@ class Sequence {
   bpm = $state(96);
   length = $state(8); // beats: the clip, and its loop
   loop = $state(true);
-  grid = $state(0.25); // snap of the piano roll, in beats
+  grid = $state(0.25); // snap of the piano roll, in beats (with free: the step of the arrows and of a drawn note)
+  free = $state(false); // grid off: notes placed anywhere (Shift snaps to the grid)
   root = $state(4);
   scale = $state('minor');
   octave = $state(3); // where the piano roll opens and random notes are drawn
@@ -53,11 +54,11 @@ class Sequence {
   #ready = false;
 
   snap() {
-    const { name, tempo: bpm, length, loop, grid, root, scale } = this;
-    return { name, bpm, length, loop, grid, root, scale, notes: this.notes.map(({ id, ...n }) => n) };
+    const { name, tempo: bpm, length, loop, grid, free, root, scale } = this;
+    return { name, bpm, length, loop, grid, free, root, scale, notes: this.notes.map(({ id, ...n }) => n) };
   }
   take(s) {
-    this.bpm = s.bpm; this.length = s.length; this.loop = s.loop; this.grid = s.grid; this.root = s.root;
+    this.bpm = s.bpm; this.length = s.length; this.loop = s.loop; this.grid = s.grid; this.free = !!s.free; this.root = s.root;
     this.scale = s.scale; this.notes = withIds(s.notes);
   }
 

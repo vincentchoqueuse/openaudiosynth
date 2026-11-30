@@ -28,7 +28,7 @@
     },
     "grid": {
       "type": "string",
-      "description": "the piano roll's snap"
+      "description": "the piano roll's snap (1/32 .. 1 bar), or off: notes placed anywhere"
     },
     "key": {
       "type": "string",

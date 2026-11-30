@@ -17,7 +17,7 @@
       apply: async (t) => { const r = await s.applyFromEditor(t); return r.ok ? '' : r.text; },
       hint: 'The sound as its patch file (docs/patch_format.md): parameters in physical units or labels, macros with their targets, kit, clip. Apply reloads the sound from this text.' },
     clip: { text: () => q.docText(), apply: async (t) => q.applyText(t),
-      hint: `A MIDI clip: notes {pitch (MIDI, 60 = C4), start and length in beats, velocity 1..127}; length is the clip in beats, and its loop when loop is true. grid: the piano roll's snap (${GRIDS.map((g) => g[0]).join(', ')}); key: the scale it shows (${Object.keys(SCALES).join(', ')}).` },
+      hint: `A MIDI clip: notes {pitch (MIDI, 60 = C4), start and length in beats, velocity 1..127}; length is the clip in beats, and its loop when loop is true. grid: the piano roll's snap (${GRIDS.map((g) => g[0]).join(', ')}, or off: none); key: the scale it shows (${Object.keys(SCALES).join(', ')}).` },
   };
   const d = $derived(DOCS[doc]);
 

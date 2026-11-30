@@ -20,7 +20,9 @@
 <div class="toolbar">
   <Switch label="Loop" on={q.loop} onchange={(v) => (q.loop = v)} title={q.loop ? `the clip repeats every ${q.length} beats` : 'the clip plays once'} />
   <span class="pos mono" title="bar . beat . sixteenth">{q.position}</span>
-  <label>Grid <Select bind:value={q.grid} label="Grid" options={GRIDS.map(([l, v]) => ({ value: v, label: l }))} /></label>
+  <label title="The piano roll's snap; Off: notes anywhere (Shift while dragging snaps to 1/16)">Grid
+    <Select value={q.free ? -1 : q.grid} onchange={(v) => (v === -1 ? (q.free = true) : ((q.free = false), (q.grid = v)))} label="Grid"
+            options={[{ value: -1, label: 'Off' }, ...GRIDS.map(([l, v]) => ({ value: v, label: l }))]} /></label>
   <label title="The clip's length, which is also its loop; shorter, the notes past its end are kept (shaded), only not played">Length
     <Select value={q.length} onchange={(v) => (q.length = v)} label="Length" options={lengths} /></label>
   <span class="spacer"></span>

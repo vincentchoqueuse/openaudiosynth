@@ -14,7 +14,8 @@
      (quantize), Esc; with a selection, the arrows move it (a grid step; up / down a semitone, Shift an octave),
      Shift + left / right shortens / lengthens it by a grid step, Alt + left / right nudges it finer than the grid
      (without a selection the arrows stay the computer keyboard's octave). Everything snaps to the grid (Shift
-     while dragging: finer). A drawn or moved note sounds. Zoom as in a DAW: Cmd + wheel (or a trackpad's pinch) zooms
+     while dragging: finer); with the grid off, nothing snaps (Shift snaps to the grid's step) and the arrows move
+     by a sixteenth of it. A drawn or moved note sounds. Zoom as in a DAW: Cmd + wheel (or a trackpad's pinch) zooms
      time about the pointer, Alt + wheel the rows' height; a sideways scroll (or Shift + wheel) moves in time; the
      toolbar's Time and Notes − / +, and Fit (or a double-click on the ruler) for the whole clip. -->
 <script>
@@ -155,7 +156,12 @@
   let area;
   let drag = null; // {mode: 'move' | 'size' | 'box', beat0, pitch0, y0, orig: Map(id -> note), box}
   let box = $state(null); // the selection rectangle {x, y, w, h} in px
-  const snapTo = (b, fine) => { const g = fine ? q.grid / 4 : q.grid; return Math.round(b / g) * g; };
+  /* the grid off: free, Shift snaps to its step; on: its step, Shift a quarter of it */
+  const snapTo = (b, fine) => {
+    if (q.free && !fine) return b;
+    const g = fine && !q.free ? q.grid / 4 : q.grid;
+    return Math.round(b / g) * g;
+  };
   function at(e) {
     const r = area.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top, beat: Math.max(0, B(e.clientX - r.left)), pitch: top - Math.floor((e.clientY - r.top) / ROW) };
@@ -203,7 +209,7 @@
     }
     sel = new Set();
     if (pos.pitch < 0 || pos.pitch > 127 || pos.beat >= q.length) return;
-    const start = Math.max(0, Math.min(Math.floor(pos.beat / q.grid) * q.grid, q.length - q.grid));
+    const start = Math.max(0, Math.min(q.free ? pos.beat : Math.floor(pos.beat / q.grid) * q.grid, q.length - q.grid));
     const id = q.add(pos.pitch, start, q.grid);
     sound(pos.pitch);
     sel = new Set([id]);
@@ -211,7 +217,7 @@
   }
   function move(e) {
     if (!drag) return;
-    const pos = at(e), fine = e.shiftKey, g = fine ? q.grid / 4 : q.grid;
+    const pos = at(e), fine = e.shiftKey, g = q.free ? q.grid / 16 : fine ? q.grid / 4 : q.grid; /* the shortest */
     if (drag.mode === 'box') {
       const x = Math.min(drag.x0, pos.x), y = Math.min(drag.ys, pos.y);
       box = { x, y, w: Math.abs(pos.x - drag.x0), h: Math.abs(pos.y - drag.ys) };
@@ -397,9 +403,10 @@
       };
     } else if (!mod && (k === 'ArrowLeft' || k === 'ArrowRight')) {
       const dir = k === 'ArrowRight' ? 1 : -1;
-      if (e.shiftKey) act = () => q.edit(sel, (n) => ({ length: Math.max(q.grid, n.length + dir * q.grid) })); // length
+      const step = q.free ? q.grid / 16 : q.grid; // the grid off: fine steps
+      if (e.shiftKey) act = () => q.edit(sel, (n) => ({ length: Math.max(step, n.length + dir * step) })); // length
       else {
-        const d = dir * (e.altKey ? q.grid / 4 : q.grid); // Alt: finer than the grid
+        const d = dir * (q.free ? step : e.altKey ? q.grid / 4 : q.grid); // Alt: finer than the grid
         act = () => { if (selected.every((n) => n.start + d >= 0 && n.start + d < q.length)) q.edit(sel, (n) => ({ start: n.start + d })); };
       }
     }

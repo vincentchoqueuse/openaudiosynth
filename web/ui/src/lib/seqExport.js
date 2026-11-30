@@ -29,7 +29,7 @@ const r6 = (x) => Math.round(x * 1e6) / 1e6;
 export function toDoc(s) {
   return {
     name: s.name || 'untitled', bpm: s.bpm, length: s.length, loop: s.loop,
-    grid: (GRIDS.find((g) => g[1] === s.grid) ?? GRIDS[1])[0], key: `${NAMES[s.root]} ${s.scale}`,
+    grid: s.free ? 'off' : (GRIDS.find((g) => g[1] === s.grid) ?? GRIDS[1])[0], key: `${NAMES[s.root]} ${s.scale}`,
     notes: [...s.notes].sort((a, b) => a.start - b.start || b.pitch - a.pitch)
       .map((n) => ({ pitch: n.pitch, start: r6(n.start), length: r6(n.length), velocity: n.velocity })),
   };
@@ -49,14 +49,15 @@ export function fromDoc(d) {
     if (typeof v !== 'number' || !(v >= lo && v <= hi)) throw new Error(`"${k}": a number from ${lo} to ${hi}`);
     return v;
   };
-  const grid = GRIDS.find((g) => g[0] === (d.grid ?? '1/16'));
-  if (!grid) throw new Error(`"grid": one of ${GRIDS.map((g) => g[0]).join(', ')}`);
+  const free = d.grid === 'off'; /* no snap: the piano roll keeps 1/16 as its step */
+  const grid = free ? GRIDS.find((g) => g[0] === '1/16') : GRIDS.find((g) => g[0] === (d.grid ?? '1/16'));
+  if (!grid) throw new Error(`"grid": one of ${GRIDS.map((g) => g[0]).join(', ')}, or off`);
   const key = /^([A-G]#?) (.+)$/.exec(String(d.key ?? 'E minor'));
   if (!key || !SCALES[key[2]]) throw new Error(`"key": a root and a scale, e.g. "E minor" (scales: ${Object.keys(SCALES).join(', ')})`);
   if (d.loop !== undefined && typeof d.loop !== 'boolean') throw new Error('"loop": true or false');
   const s = {
     name: typeof d.name === 'string' && d.name !== 'untitled' ? d.name : '', bpm: num('bpm', 20, 300, 96),
-    length: num('length', 0.25, 256, 8), loop: d.loop ?? true, grid: grid[1], root: NAMES.indexOf(key[1]), scale: key[2],
+    length: num('length', 0.25, 256, 8), loop: d.loop ?? true, grid: grid[1], free, root: NAMES.indexOf(key[1]), scale: key[2],
     notes: [],
   };
   const notes = d.notes ?? [];

@@ -25,6 +25,7 @@ typedef struct {
     int w;
     float xs[3][2];             /* the crossover: a shared first section, then the low and the high second sections */
     float xg, xa1;              /* its coefficients (800 Hz, Q 0.707) */
+    float ap[2][2];             /* the dry signal's all-pass, per channel: the crossover's phase */
     float ph[2], f[2];          /* each rotor's angle (cycles) and speed (Hz) */
     float d_prev[2][2][2], g_prev[2][2][2]; /* [rotor][microphone][direct, reflected]: delay (samples) and gain */
     float lp[2], k_prev[2];     /* the horn's brightness per microphone: one-pole low-pass state and coefficient */

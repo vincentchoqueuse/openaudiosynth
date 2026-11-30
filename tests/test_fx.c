@@ -825,6 +825,25 @@ static void test_rotary(void)
     /* (after the first block, where the mix rises from the dry stereo) */
     CHECK(memcmp(L + SYNTH_BLOCK, R + SYNTH_BLOCK, sizeof L - SYNTH_BLOCK * sizeof(float)) == 0, "rotary at spread 0: not mono");
 
+    /* a partial mix does not dip: on 800 Hz (the crossover, where the cabinet's phase turns most), the level at mix
+     * 0.5 within 1.5 dB of mix 0's and mix 1's */
+    float lev[3];
+    for (int k = 0; k < 3; k++) {
+        rotary_init(&r, 48000.0f);
+        rotary_set(&r, 0.5f * (float)k, ROTARY_SLOW, 1.0f, 0.0f, 0.0f, 0.8f);
+        double e = 0.0;
+        for (int i = 0; i < N; i++)
+            L[i] = R[i] = 0.25f * sinf(0.10471976f * (float)i);
+        for (int i = 0; i < N; i += SYNTH_BLOCK)
+            rotary_process(&r, L + i, R + i, SYNTH_BLOCK);
+        for (int i = 48000; i < N; i++)
+            e += (double)L[i] * (double)L[i] + (double)R[i] * (double)R[i];
+        lev[k] = 10.0f * log10f((float)(e / (double)(N - 48000)));
+    }
+    printf("  rotary at 800 Hz: level %.1f / %.1f / %.1f dB at mix 0 / 0.5 / 1\n", (double)lev[0], (double)lev[1], (double)lev[2]);
+    CHECK(lev[1] > fminf(lev[0], lev[2]) - 1.5f, "rotary: mix 0.5 dips (%.1f dB against %.1f and %.1f)", (double)lev[1],
+          (double)lev[0], (double)lev[2]);
+
     /* the inertia: slow, then fast for a second */
     rotary_init(&r, 48000.0f);
     rotary_set(&r, 1.0f, ROTARY_SLOW, 1.0f, 0.0f, 0.0f, 0.8f);

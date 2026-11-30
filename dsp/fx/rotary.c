@@ -44,6 +44,7 @@ void rotary_reset(rotary_t *r)
             r->line[c][i] = 0.0f;
     for (int s = 0; s < 3; s++)
         r->xs[s][0] = r->xs[s][1] = 0.0f;
+    r->ap[0][0] = r->ap[0][1] = r->ap[1][0] = r->ap[1][1] = 0.0f;
     r->w = 0;
     for (int k = 0; k < 2; k++) {
         r->ph[k] = 0.0f;
@@ -75,6 +76,18 @@ static inline void xover(float *s, float g, float a1, float x, float *lo, float 
     const float l = g * b + s[1];
     s[1] = g * b + l;
     *lo = l, *hi = h;
+}
+
+/* the same section as an all-pass (low + high - band / Q: the sum of the crossover, LP4 + HP4): the dry signal gets
+ * the cabinet's phase, so a partial mix does not cancel around the crossover */
+static inline float allpass(float *s, float g, float a1, float x)
+{
+    const float h = (x - (g + 1.41421356f) * s[0] - s[1]) * a1;
+    const float b = g * h + s[0];
+    s[0] = g * h + b;
+    const float l = g * b + s[1];
+    s[1] = g * b + l;
+    return l + h - 1.41421356f * b;
 }
 
 static inline float tap(const float *line, int w, float d)
@@ -148,7 +161,11 @@ DSP_FAST_CODE void rotary_process(rotary_t *r, float *L, float *R, int n)
                 gs[k][m][t] = (g1[k][m][t] - r->g_prev[k][m][t]) * inv;
             }
     const float ks0 = (k1[0] - r->k_prev[0]) * inv, ks1 = (k1[1] - r->k_prev[1]) * inv;
-    const float ms = (m1 - m0) * inv;
+    /* the mix at constant power (the cabinet's sound and the dry one are little correlated: a linear blend would dip in
+     * the middle), the gains at the block's ends ramped across it; mix 1 is exactly the cabinet */
+    const float wet0 = fm_sin(0.25f * m0), wet1 = fm_sin(0.25f * m1);
+    const float dry0 = m0 >= 1.0f ? 0.0f : fm_cos(0.25f * m0), dry1 = m1 >= 1.0f ? 0.0f : fm_cos(0.25f * m1);
+    const float wets = (wet1 - wet0) * inv, drys = (dry1 - dry0) * inv;
     float *const lo_line = r->line[0], *const hi_line = r->line[1];
     float lp0 = r->lp[0], lp1 = r->lp[1];
     int w = r->w;
@@ -174,10 +191,10 @@ DSP_FAST_CODE void rotary_process(rotary_t *r, float *L, float *R, int n)
                 lp1 += (r->k_prev[1] + ks1 * t) * (horn - lp1), horn = lp1;
             out[m] = drum + horn;
         }
-        /* the mix glides from the dry stereo to the cabinet's two microphones */
-        const float dry = 1.0f - (m0 + ms * t); /* 0 at mix 1: exactly the cabinet */
-        L[i] = out[0] + (L[i] - out[0]) * dry;
-        R[i] = out[1] + (R[i] - out[1]) * dry;
+        const float wet = wet0 + wets * t, dry = dry0 + drys * t;
+        const float dl = allpass(r->ap[0], r->xg, r->xa1, L[i]), drr = allpass(r->ap[1], r->xg, r->xa1, R[i]);
+        L[i] = out[0] * wet + dl * dry;
+        R[i] = out[1] * wet + drr * dry;
     }
     r->w = w;
     r->lp[0] = lp0, r->lp[1] = lp1;

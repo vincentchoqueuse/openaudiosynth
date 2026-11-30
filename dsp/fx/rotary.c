@@ -33,7 +33,8 @@ void rotary_init(rotary_t *r, float sr)
     dist_init(&r->drive, sr);
     r->mix = r->drive_amt = r->balance = 0.0f, r->accel = 1.0f, r->spread = 0.8f;
     r->speed = ROTARY_SLOW;
-    r->mix_prev = r->drive_prev = 0.0f;
+    r->mix_prev = 0.0f;
+    r->glide_k = fm_onepole((float)SYNTH_BLOCK / (0.005f * sr));
     rotary_reset(r);
 }
 
@@ -56,6 +57,7 @@ void rotary_reset(rotary_t *r)
     }
     r->primed = 0;
     dist_reset(&r->drive);
+    r->drive_x = r->drive_amt > 0.0f ? 1.0f : 0.0f; /* from idle: at its place at once (the mix fades in) */
 }
 
 void rotary_set(rotary_t *r, float mix, int speed, float accel, float drive, float balance, float spread)
@@ -144,10 +146,24 @@ DSP_FAST_CODE void rotary_process(rotary_t *r, float *L, float *R, int n)
     float x[SYNTH_BLOCK];
     for (int i = 0; i < n; i++)
         x[i] = 0.5f * (L[i] + R[i]);
-    const float dr0 = r->drive_prev, dr1 = r->drive_amt;
-    r->drive_prev = dr1;
-    if (dr0 > 0.0f || dr1 > 0.0f)
-        dist_process(&r->drive, x, x, n);
+    /* switched on or off, it fades in or out over about 5 ms from the signal itself (no jump: the shaper delays what
+     * goes through it) */
+    const float want = r->drive_amt > 0.0f ? 1.0f : 0.0f, dx0 = r->drive_x;
+    float dx1 = dx0 + (want - dx0) * r->glide_k;
+    if (dsp_absf(want - dx1) < 1e-4f)
+        dx1 = want;
+    r->drive_x = dx1;
+    if (dx0 > 0.0f || dx1 > 0.0f) {
+        if (dx0 <= 0.0f) /* starting from idle: no stale history */
+            dist_reset(&r->drive);
+        float y[SYNTH_BLOCK];
+        dist_process(&r->drive, x, y, n);
+        const float inv_n = 1.0f / (float)n;
+        for (int i = 0; i < n; i++) {
+            const float m = dx0 + (dx1 - dx0) * (float)(i + 1) * inv_n;
+            x[i] = m >= 1.0f ? y[i] : x[i] + (y[i] - x[i]) * m;
+        }
+    }
 
     /* per sample: the ramps advance by a step (no multiply per sample); the drum turns a baffle in front of a woofer
      * whose Doppler on the lows is too small to hear: its two paths are one gain per microphone on a fixed delay

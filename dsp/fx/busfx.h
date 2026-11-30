@@ -13,8 +13,10 @@
 typedef struct {
     svf_t f[2];
     float sr, glide;    /* per-block glide of the cutoff (5 ms) */
-    int mode, run_mode; /* 0 off, 1 lp, 2 hp, 3 bp; the mode the filters were last set to (a change resets them) */
+    int mode, run_mode; /* 0 off, 1 lp, 2 hp, 3 bp; the mode the filters run in */
     float cutoff, q, oct; /* Hz, Q, the cutoff as it glides (log2 Hz) */
+    float mix;          /* 0 dry .. 1 filtered: switched on, off or to another mode, it fades over 8 blocks */
+    int fresh;          /* nothing rendered since init or reset: a setting takes effect at once */
 } busfx_filter_t;
 
 typedef struct {

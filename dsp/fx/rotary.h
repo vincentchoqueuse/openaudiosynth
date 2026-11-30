@@ -33,7 +33,8 @@ typedef struct {
     float ph[2], f[2];          /* each rotor's angle (cycles) and speed (Hz) */
     float d_prev[2][2][2], g_prev[2][2][2]; /* [rotor][microphone][direct, reflected]: delay (samples) and gain */
     float lp[2], k_prev[2];     /* the horn's brightness per microphone: one-pole low-pass state and coefficient */
-    float mix_prev, drive_prev;
+    float mix_prev;
+    float drive_x, glide_k;     /* the amplifier's fade, 0 bypassed .. 1 in, and its glide per block (5 ms) */
     int dry_live;               /* the dry signal's all-pass and line hold something */
     int primed;                 /* the per-block values above are valid (after the first block) */
     dist_t drive;

@@ -106,6 +106,36 @@ void suite_voicemod(void)
     CHECK(all_finite_bounded(X, N, 4.0f), "comb: unbounded with full feedback and a moving tuning (max %g)",
           (double)max_abs(X, N));
 
+    /* the tuning gliding down through the octave fold (~95 Hz at 48 kHz: the delay halves), over 2 s: no chirp, the
+     * largest second difference at the fold stays within a few times the steady comb's (the two delays crossfaded over
+     * a block: 2.8 times; a glide over the block swept the read head across half the line: 18 times) */
+    {
+        enum { M = 96000 };
+        comb_init(&c, SR);
+        float worst = 0.0f, steady = 0.0f, after = 0.0f, p1 = 0.0f, p2 = 0.0f;
+        for (int i = 0; i < M; i += 32) {
+            float blk[32], y[32];
+            for (int j = 0; j < 32; j++)
+                blk[j] = 0.2f * sinf(6.2831853f * 330.0f * (float)(i + j) / SR);
+            comb_set(&c, 110.0f - 30.0f * (float)i / (float)M, 0.6f, 0.3f); /* 110 -> 80 Hz: the fold at 94.5 Hz */
+            comb_process(&c, blk, y, 32);
+            for (int j = 0; j < 32; j++) {
+                const float d2 = fabsf(y[j] - 2.0f * p1 + p2);
+                p2 = p1, p1 = y[j];
+                if (i > 4800 && i < 40000)
+                    steady = fmaxf(steady, d2);
+                else if (i >= 49000 && i < 50500) /* the fold: block 1552 */
+                    worst = fmaxf(worst, d2);
+                else if (i >= 60000)
+                    after = fmaxf(after, d2);
+            }
+        }
+        printf("  comb through its octave fold: largest second difference %.4f (before %.4f, after %.4f)\n",
+               (double)worst, (double)steady, (double)after);
+        CHECK(worst < 4.0f * fmaxf(steady, after), "comb: crossing the octave fold chirps (%.4f against %.4f, %.4f)",
+              (double)worst, (double)steady, (double)after);
+    }
+
     /* just intonation from C: E4 is exactly 5/4 of C4 */
     sine_sustain();
     setg(SYNTH_PARAM_TUNING, 1.0f); /* just */

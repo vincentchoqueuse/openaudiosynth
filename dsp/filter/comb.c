@@ -33,21 +33,34 @@ void comb_set(comb_t *c, float freq_hz, float feedback, float damping)
     }
 }
 
+/* the line read d samples back from w, between samples (Hermite) */
+static inline float comb_read(const comb_t *c, int w, float d)
+{
+    const int mask = COMB_SIZE - 1;
+    const float pos = (float)(w + COMB_SIZE) - d; /* > 0: d < COMB_SIZE - 4 */
+    const int i0 = (int)pos;
+    return dsp_hermite4(c->buf[(i0 - 1) & mask], c->buf[i0 & mask], c->buf[(i0 + 1) & mask], c->buf[(i0 + 2) & mask],
+                        pos - (float)i0);
+}
+
 DSP_FAST_CODE void comb_process(comb_t *c, const float *in, float *out, int n)
 {
     const float inv_n = 1.0f / (float)n;
+    /* a long delay folds an octave up (comb_set): crossing that fold, gliding the delay over one block would sweep
+     * the read head across half the line (a chirp); the two delays are crossfaded instead */
+    const int fold = c->td > 1.5f * c->d || c->d > 1.5f * c->td;
+    const float d_from = c->d;
+    if (fold)
+        c->d = c->td;
     const float dd = (c->td - c->d) * inv_n, dg = (c->tg - c->g) * inv_n, da = (c->ta - c->a) * inv_n;
     float d = c->d, g = c->g, a = c->a, lp = c->lp;
     int w = c->w;
     const int mask = COMB_SIZE - 1;
     for (int i = 0; i < n; i++) {
         d += dd, g += dg, a += da;
-        /* read y[n - d] with 4-point Hermite interpolation around the fractional position */
-        const float pos = (float)(w + COMB_SIZE) - d; /* > 0: d < COMB_SIZE - 4 */
-        const int i0 = (int)pos;
-        const float t = pos - (float)i0;
-        const float delayed = dsp_hermite4(c->buf[(i0 - 1) & mask], c->buf[i0 & mask], c->buf[(i0 + 1) & mask],
-                                           c->buf[(i0 + 2) & mask], t);
+        float delayed = comb_read(c, w, d);
+        if (fold)
+            delayed = dsp_lerp(comb_read(c, w, d_from), delayed, (float)(i + 1) * inv_n);
         lp += (1.0f - a) * (delayed - lp); /* damping in the loop */
         const float y = in[i] + g * lp;
         c->buf[w] = y;

@@ -21,6 +21,7 @@
 #include "fx/eq.h"
 #include "fx/spatial.h"
 #include "fx/rotary.h"
+#include "fx/busfx.h"
 #include "fx/flanger.h"
 #include "fx/rack.h"
 #include "fx/phaser.h"
@@ -849,6 +850,33 @@ static void test_rotary(void)
     CHECK(lev[1] > fminf(lev[0], lev[2]) - 1.5f, "rotary: mix 0.5 dips (%.1f dB against %.1f and %.1f)", (double)lev[1],
           (double)lev[0], (double)lev[2]);
 
+    /* the amplifier switched on mid-note: no click (it fades in from the signal itself, while what goes through it
+     * comes 23 samples late): the largest second difference around the switch stays near the steady driven one's */
+    {
+        rotary_init(&r, 48000.0f);
+        rotary_set(&r, 1.0f, ROTARY_STOP, 1.0f, 0.0f, 0.0f, 0.8f);
+        float at = 0.0f, after = 0.0f, p1 = 0.0f, p2 = 0.0f;
+        for (int b = 0; b < 1000; b++) {
+            float l[SYNTH_BLOCK], rr[SYNTH_BLOCK];
+            for (int i = 0; i < SYNTH_BLOCK; i++)
+                l[i] = rr[i] = 0.3f * sinf(0.02617994f * (float)(b * SYNTH_BLOCK + i)); /* 200 Hz */
+            if (b == 600)
+                rotary_set(&r, 1.0f, ROTARY_STOP, 1.0f, 0.5f, 0.0f, 0.8f);
+            rotary_process(&r, l, rr, SYNTH_BLOCK);
+            for (int i = 0; i < SYNTH_BLOCK; i++) {
+                const float d2 = fabsf(l[i] - 2.0f * p1 + p2);
+                p2 = p1, p1 = l[i];
+                if (b >= 600 && b < 620)
+                    at = fmaxf(at, d2);
+                else if (b >= 700 && b < 800)
+                    after = fmaxf(after, d2);
+            }
+        }
+        printf("  rotary drive switched on: largest second difference %.4f (driven, steady: %.4f)\n", (double)at,
+               (double)after);
+        CHECK(at < 1.5f * after, "rotary: switching the drive on clicks (%.4f against %.4f)", (double)at, (double)after);
+    }
+
     /* the inertia: slow, then fast for a second */
     rotary_init(&r, 48000.0f);
     rotary_set(&r, 1.0f, ROTARY_SLOW, 1.0f, 0.0f, 0.0f, 0.8f);
@@ -860,6 +888,45 @@ static void test_rotary(void)
     printf("  rotary slow -> fast after 1 s: horn %.2f Hz, drum %.2f Hz\n", (double)r.f[1], (double)r.f[0]);
     CHECK(r.f[1] > 6.3f && r.f[0] > 2.0f && r.f[0] < 4.5f,
           "rotary: after 1 s the horn at %.2f Hz (> 6.3), the drum at %.2f Hz (2..4.5)", (double)r.f[1], (double)r.f[0]);
+}
+
+/* the output filter: set before anything is rendered it is on at once; switched on, to another mode or off while a
+ * sine plays, it fades (no click: the largest second difference stays within a few times the sine's own, where a
+ * hard switch gave 400 times it) */
+static void test_outfilter(void)
+{
+    static busfx_filter_t f;
+    busfx_filter_init(&f, 48000.0f);
+    busfx_filter_set(&f, 1, 300.0f, 0.707f);
+    float l[SYNTH_BLOCK], r[SYNTH_BLOCK];
+    for (int b = 0; b < 200; b++) { /* DC through a low-pass: 1 */
+        for (int i = 0; i < SYNTH_BLOCK; i++)
+            l[i] = r[i] = 1.0f;
+        busfx_filter_process(&f, l, r, SYNTH_BLOCK);
+    }
+    CHECK(f.mix == 1.0f && fabsf(l[SYNTH_BLOCK - 1] - 1.0f) < 1e-3f, "output filter set at init: not on at once");
+
+    busfx_filter_init(&f, 48000.0f);
+    float worst = 0.0f, steady = 0.0f, p1 = 0.0f, p2 = 0.0f;
+    static const int modes[4] = {1, 2, 3, 0};
+    for (int b = 0; b < 1500; b++) {
+        for (int i = 0; i < SYNTH_BLOCK; i++)
+            l[i] = r[i] = 0.3f * sinf(0.05235988f * (float)(b * SYNTH_BLOCK + i)); /* 400 Hz */
+        if (b % 300 == 299)
+            busfx_filter_set(&f, modes[b / 300], 400.0f, 0.707f);
+        busfx_filter_process(&f, l, r, SYNTH_BLOCK);
+        for (int i = 0; i < SYNTH_BLOCK; i++) {
+            const float d2 = fabsf(l[i] - 2.0f * p1 + p2);
+            p2 = p1, p1 = l[i];
+            if (b > 2 && b < 299)
+                steady = fmaxf(steady, d2);
+            else if (b > 2)
+                worst = fmaxf(worst, d2);
+        }
+    }
+    printf("  output filter switched lp, hp, bp, off on a sine: largest second difference %.4f (the sine: %.4f)\n",
+           (double)worst, (double)steady);
+    CHECK(worst < 5.0f * steady, "output filter: switching clicks (%.4f against %.4f)", (double)worst, (double)steady);
 }
 
 static void test_shimmer(void)
@@ -1147,6 +1214,7 @@ void suite_fx(void)
     test_eq();
     test_spatial();
     test_rotary();
+    test_outfilter();
     test_modfx();
     test_dist();
     test_delay();

@@ -11,6 +11,8 @@ void busfx_filter_reset(busfx_filter_t *f)
     for (int c = 0; c < 2; c++)
         svf_reset(&f->f[c]);
     f->run_mode = 0;
+    f->mix = 0.0f;
+    f->fresh = 1;
 }
 
 void busfx_filter_init(busfx_filter_t *f, float sr)
@@ -33,27 +35,67 @@ void busfx_filter_set(busfx_filter_t *f, int mode, float cutoff_hz, float q)
     f->q = q;
 }
 
+/* fading over 8 blocks, the output filter's and the limiter's */
+#define FADE_STEP 0.125f
+
+static inline float fade_step(float m0, float target)
+{
+    return target > m0 ? dsp_minf(m0 + FADE_STEP, target) : dsp_maxf(m0 - FADE_STEP, target);
+}
+
+/* the processed signal y (times post) mixed into L and R by a fade ramping from m0 to m1 over the block */
+static inline void fade_into(float *L, float *R, const float *yl, const float *yr, float post, float m0, float m1, int n)
+{
+    const float dm = (m1 - m0) / (float)n;
+    for (int i = 0; i < n; i++) {
+        const float m = m0 + dm * (float)(i + 1);
+        L[i] += (yl[i] * post - L[i]) * m;
+        R[i] += (yr[i] * post - R[i]) * m;
+    }
+}
+
+static void filter_start(busfx_filter_t *f) /* from an empty filter, in its mode, the cutoff where it is set */
+{
+    static const svf_mode_t mode[4] = {SVF_LP, SVF_LP, SVF_HP, SVF_BP};
+    for (int c = 0; c < 2; c++) {
+        svf_reset(&f->f[c]);
+        svf_set_mode(&f->f[c], mode[f->mode]);
+    }
+    f->run_mode = f->mode;
+    f->oct = fm_log2(f->cutoff);
+}
+
+/* switched on, off or to another mode, it fades out (to the dry signal), changes, then fades in: no click */
 DSP_FAST_CODE void busfx_filter_process(busfx_filter_t *f, float *L, float *R, int n)
 {
-    if (f->mode <= 0) {
-        f->run_mode = 0;
-        return;
+    if (f->fresh) { /* the first block since init: as it is set, at once */
+        f->fresh = 0;
+        if (f->mode > 0)
+            filter_start(f), f->mix = 1.0f;
     }
-    if (f->run_mode != f->mode) { /* switched on, or another mode: from an empty filter, the cutoff where it is set */
-        static const svf_mode_t mode[4] = {SVF_LP, SVF_LP, SVF_HP, SVF_BP};
-        for (int c = 0; c < 2; c++) {
-            svf_reset(&f->f[c]);
-            svf_set_mode(&f->f[c], mode[f->mode]);
-        }
-        f->run_mode = f->mode;
-        f->oct = fm_log2(f->cutoff);
+    if (f->run_mode != f->mode && f->mix <= 0.0f) { /* faded out: change */
+        if (f->mode > 0)
+            filter_start(f);
+        else
+            f->run_mode = 0;
     }
+    const float m0 = f->mix, m1 = fade_step(m0, f->run_mode == f->mode && f->mode > 0 ? 1.0f : 0.0f);
+    f->mix = m1;
+    if (m0 <= 0.0f && m1 <= 0.0f)
+        return; /* off: untouched */
     f->oct += (fm_log2(f->cutoff) - f->oct) * f->glide;
     const float fc = dsp_minf(fm_exp2(f->oct), 0.45f * f->sr);
     for (int c = 0; c < 2; c++)
         svf_set(&f->f[c], fc, f->q);
-    svf_process(&f->f[0], L, L, n);
-    svf_process(&f->f[1], R, R, n);
+    if (m0 >= 1.0f && m1 >= 1.0f) { /* on: in place */
+        svf_process(&f->f[0], L, L, n);
+        svf_process(&f->f[1], R, R, n);
+        return;
+    }
+    float yl[SYNTH_BLOCK], yr[SYNTH_BLOCK];
+    svf_process(&f->f[0], L, yl, n);
+    svf_process(&f->f[1], R, yr, n);
+    fade_into(L, R, yl, yr, 1.0f, m0, m1, n);
 }
 
 /* ---------------- crush ---------------- */
@@ -101,25 +143,7 @@ DSP_FAST_CODE void busfx_crush_process(busfx_crush_t *c, float *L, float *R, int
     }
 }
 
-/* ---------------- limiter: faded in and out over 8 blocks ---------------- */
-
-#define FADE_STEP 0.125f
-
-static inline float fade_step(float m0, float target)
-{
-    return target > m0 ? dsp_minf(m0 + FADE_STEP, target) : dsp_maxf(m0 - FADE_STEP, target);
-}
-
-/* the processed signal y (times post) mixed into L and R by a fade ramping from m0 to m1 over the block */
-static inline void fade_into(float *L, float *R, const float *yl, const float *yr, float post, float m0, float m1, int n)
-{
-    const float dm = (m1 - m0) / (float)n;
-    for (int i = 0; i < n; i++) {
-        const float m = m0 + dm * (float)(i + 1);
-        L[i] += (yl[i] * post - L[i]) * m;
-        R[i] += (yr[i] * post - R[i]) * m;
-    }
-}
+/* ---------------- limiter: faded in and out over 8 blocks (fade_step, fade_into) ---------------- */
 
 void busfx_lim_reset(busfx_lim_t *l)
 {

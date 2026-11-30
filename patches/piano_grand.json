@@ -2,7 +2,7 @@
   "version": 2,
   "engine": "piano",
   "name": "piano_grand",
-  "description": "A concert grand: stiff strings with their partials stretched up the keyboard, three strings a note beating gently, a prompt sound then a long aftersound, felt hammers whose tone follows the blow, the metallic phantom partials of loud bass notes, dampers on key-up, a light hall.",
+  "description": "A concert grand: stiff strings with their partials stretched up the keyboard, three strings a note beating gently, a prompt sound then a long aftersound, felt hammers whose tone follows the blow, the metallic phantom partials of loud bass notes, dampers on key-up, the soundboard's knock and colour, a light hall.",
   "tags": [
     "piano",
     "acoustic"
@@ -25,7 +25,7 @@
     "phantom": 0.3
   },
   "output": {
-    "volume": -7
+    "volume": -5.5
   },
   "fx": {
     "reverb": {

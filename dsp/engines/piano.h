@@ -6,6 +6,10 @@
  * Loud notes stretch the string: the tension follows the squared transverse motion, and the products of pairs of
  * transverse modes drive the first longitudinal modes; both push on the bridge (the phantom partials at the sums and
  * differences of the partials, the metallic bass of a piano).
+ * Every note's bridge force goes through one soundboard shared by the engine: a set of damped resonances per channel on a
+ * logarithmic frequency scale (Bank 2010, Sec. VII-B: fixed-pole parallel second-order filters), long below 300 Hz,
+ * short and dense above, with gains of random sign that make the two channels differ (the wood's knock, its colour,
+ * the width).
  * References: B. Bank, S. Zambon & F. Fontana, "A modal-based real-time piano synthesizer" (IEEE TASLP 2010, the
  * equation numbers below); B. Bank & J. Chabassier, "Model-based digital pianos: from physics to sound synthesis"
  * (IEEE SPM 2019); A. Chaigne & A. Askenfelt, "Numerical simulations of piano strings" (JASA 1994, hammer and string
@@ -32,6 +36,9 @@
 #define PIANO_EXC 40    /* transverse modes whose products drive the longitudinal motion (below fs/4 and 8 kHz) */
 #endif
 #define PIANO_LONG 8    /* longitudinal modes at most (below 0.4 fs) */
+#ifndef PIANO_BOARD
+#define PIANO_BOARD 48  /* soundboard resonances per channel */
+#endif
 
 enum {
     PIANO_P_HARDNESS = 0, PIANO_P_STRIKE, PIANO_P_DECAY, PIANO_P_DAMPING, PIANO_P_INHARMONICITY,
@@ -39,6 +46,8 @@ enum {
     PIANO_P_BEND_RANGE,
     /* appended: the longitudinal motion, its push on the bridge (phantom partials) */
     PIANO_P_PHANTOM,
+    /* appended: the soundboard, how much of the sound comes through it and its size */
+    PIANO_P_SOUNDBOARD, PIANO_P_BOARD_SIZE,
     PIANO_P_COUNT
 };
 extern const param_desc_t piano_params[PIANO_P_COUNT];
@@ -65,6 +74,7 @@ typedef struct {
     float e_ref;
     float f0, vm_pitch;
     int released, damped;
+    uint32_t version, built_at;      /* the settings it was built with, and when */
     float pan_l, pan_r, energy;
 } piano_voice_t;
 
@@ -72,7 +82,12 @@ typedef struct {
     float sr;
     float p[PIANO_P_COUNT];
     float bend, vol_prev, hp_r;
-    uint32_t version;
+    reso_t board[2][PIANO_BOARD];   /* the soundboard: left and right resonances */
+    float board_g[2][PIANO_BOARD];   /* their gains (random signs, the board's tilt, normalized) */
+    float board_prev, board_size;    /* amount of the last block, size the resonances were built for */
+    uint32_t board_built;            /* when */
+    int board_on;                    /* 0 once it has fallen silent with no note (no longer computed) */
+    uint32_t version, blocks;        /* settings changed / blocks rendered */
     vpoly_t poly;
     piano_voice_t v[PIANO_VOICES];
 } piano_t;

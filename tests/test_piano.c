@@ -7,10 +7,13 @@
 #include <string.h>
 
 #include "engines/piano.h"
+#include "mod/partmod.h"
 #include "synth.h"
 #include "test.h"
 
 #define SR 48000.0f
+
+static piano_t engine; /* for the tests that drive the engine directly */
 
 static void midi3(uint8_t a, uint8_t b, uint8_t c)
 {
@@ -28,6 +31,7 @@ static void start(void)
     synth_init(synth_default(), SR);
     synth_set_engine(synth_default(), SYNTH_ENGINE_PIANO);
     set_p(PIANO_P_WIDTH, 0.0f);
+    set_p(PIANO_P_SOUNDBOARD, 0.0f); /* the strings' own sound; the board has its own test */
 }
 
 /* the frequency of the strongest component of x between lo and hi (a DFT every 0.05 Hz) */
@@ -210,6 +214,111 @@ static void phantom(float *L, float *R)
     free(off);
 }
 
+/* the soundboard: about the strings' level and brightness, two channels that differ for a centred note, a short body
+ * ring after the dampers have stopped the strings, and no longer computed once silent */
+static float correlation(const float *a, const float *b, int n)
+{
+    double ab = 0.0, aa = 0.0, bb = 0.0;
+    for (int i = 0; i < n; i++)
+        ab += (double)a[i] * (double)b[i], aa += (double)a[i] * (double)a[i], bb += (double)b[i] * (double)b[i];
+    return (float)(ab / sqrt(aa * bb + 1e-30));
+}
+static void soundboard(float *L, float *R)
+{
+    const int n = 48000;
+    float *dry = malloc(sizeof(float) * (size_t)n);
+    float lvl[2], cen[2], tail[2], corr = 1.0f;
+    for (int on = 0; on < 2; on++) {
+        start();
+        set_p(PIANO_P_SOUNDBOARD, on ? 1.0f : 0.0f);
+        set_p(PIANO_P_DAMPER, 0.03f);
+        midi3(0x90, 60, 100);
+        render(L, R, 24000);
+        midi3(0x80, 60, 0);
+        render(L + 24000, R + 24000, 24000);
+        lvl[on] = rms(L + 2400, 19200);
+        cen[on] = centroid(L + 2400, 4800);
+        tail[on] = rms(L + 24000 + 2400, 2400); /* 50 .. 100 ms after the release */
+        if (on)
+            corr = correlation(L + 2400, R + 2400, 19200);
+        else
+            memcpy(dry, L, sizeof(float) * (size_t)n);
+        CHECK(all_finite_bounded(L, n, 1.0f) && all_finite_bounded(R, n, 1.0f), "board %d: NaN or > 0 dBFS", on);
+    }
+    printf("  C4 through the board: level %+.1f dB, centroid %.0f -> %.0f Hz, L/R correlation %.2f, ring after the "
+           "dampers %+.1f dB\n", (double)db(lvl[1], lvl[0]), (double)cen[0], (double)cen[1], (double)corr,
+           (double)db(tail[1], tail[0]));
+    CHECK(fabsf(db(lvl[1], lvl[0])) < 4.0f, "board level %+.1f dB re the strings", (double)db(lvl[1], lvl[0]));
+    CHECK(cen[1] > 0.6f * cen[0] && cen[1] < 1.6f * cen[0], "board centroid %.0f vs %.0f Hz", (double)cen[1], (double)cen[0]);
+    CHECK(corr < 0.9f && corr > 0.0f, "board L/R correlation %.2f", (double)corr);
+    CHECK(db(tail[1], tail[0]) > 6.0f, "board ring after the dampers: %+.1f dB", (double)db(tail[1], tail[0]));
+    free(dry);
+}
+
+/* the bass's double decay: with the bridge loss no longer in proportion to the string's own (tiny) losses, a C2's
+ * early decay is clearly steeper than its late one */
+static void bass_double_decay(float *L, float *R)
+{
+    start();
+    set_p(PIANO_P_AFTERSOUND, 0.6f);
+    midi3(0x90, 36, 100);
+    render(L, R, 48000 * 4);
+    const float a = rms(L + 2400, 4800), b = rms(L + 48000, 4800), c = rms(L + 172800, 4800);
+    const float contrast = (db(a, b) / 0.9f) / (db(b, c) / 2.6f);
+    printf("  C2 early / late decay rate: %.2f (%.1f dB/s, then %.1f dB/s)\n", (double)contrast, (double)db(a, b) / 0.9,
+           (double)db(b, c) / 2.6);
+    CHECK(contrast > 1.5f, "C2 double decay: early/late %.2f", (double)contrast);
+}
+
+/* the board falls silent with no note and is no longer computed */
+static void board_rests(void)
+{
+    float l[SYNTH_BLOCK], r[SYNTH_BLOCK];
+    piano_engine.init(&engine, SR);
+    piano_engine.set_param(&engine, PIANO_P_DAMPER, param_to_norm(&piano_params[PIANO_P_DAMPER], 0.03f));
+    vpoly_note_on(piano_engine.poly(&engine), 60, 0.8f);
+    for (int b = 0; b < 300; b++)
+        piano_engine.render(&engine, l, r);
+    const int on = engine.board_on;
+    vpoly_note_off(piano_engine.poly(&engine), 60);
+    for (int b = 0; b < 3000; b++) /* 2 s */
+        piano_engine.render(&engine, l, r);
+    CHECK(on && !engine.board_on && vpoly_active_count(piano_engine.poly(&engine)) == 0, "board still computed (%d %d)", on,
+          engine.board_on);
+}
+
+/* a macro reaches the piano: mapped to the decay, it changes how long a held note rings, while it sounds; the
+ * settings a player turns (the hammer, the strings, the board) can all be moved by macros and modulation */
+static void mset(int index, float physical)
+{
+    synth_set_param(synth_default(), SYNTH_MOD_PARAM + index, param_to_norm(&partmod_params[index], physical));
+}
+static void macros(float *L, float *R)
+{
+    static const int movable[] = {PIANO_P_HARDNESS, PIANO_P_STRIKE, PIANO_P_DECAY, PIANO_P_DAMPING, PIANO_P_INHARMONICITY,
+                                  PIANO_P_UNISON, PIANO_P_AFTERSOUND, PIANO_P_DAMPER, PIANO_P_WIDTH, PIANO_P_PHANTOM,
+                                  PIANO_P_SOUNDBOARD, PIANO_P_BOARD_SIZE, PIANO_P_VOLUME};
+    for (unsigned i = 0; i < sizeof movable / sizeof movable[0]; i++)
+        CHECK(piano_params[movable[i]].realtime, "%s cannot be moved by a macro", piano_params[movable[i]].name);
+    float rate[2];
+    for (int k = 0; k < 2; k++) {
+        start();
+        mset(PM_MAP(0, PM_M_MACRO), 1.0f); /* macro1 -> decay, 1 s .. 30 s */
+        mset(PM_MAP(0, PM_M_DST), (float)(PIANO_P_DECAY + 1));
+        mset(PM_MAP(0, PM_M_FROM), param_to_norm(&piano_params[PIANO_P_DECAY], 1.0f));
+        mset(PM_MAP(0, PM_M_TO), param_to_norm(&piano_params[PIANO_P_DECAY], 30.0f));
+        mset(PM_MACRO(0), 1.0f);
+        render(L, R, 4800);
+        midi3(0x90, 48, 100);
+        render(L, R, 24000);
+        mset(PM_MACRO(0), (float)k); /* while the note rings: stays long, or turned down to 1 s */
+        render(L, R, 48000);
+        rate[k] = db(rms(L + 9600, 4800), rms(L + 38400, 4800)) / 0.6f;
+    }
+    printf("  macro on the decay of a held C3: %.1f dB/s at 1 s, %.1f dB/s at 30 s\n", (double)rate[0], (double)rate[1]);
+    CHECK(rate[0] > 3.0f * rate[1] && rate[0] > 20.0f, "macro on the decay: %.1f vs %.1f dB/s", (double)rate[0], (double)rate[1]);
+}
+
 /* random settings, chords, bends, restrikes: always finite and below 0 dBFS, and the same twice to the bit */
 static void bounded_and_deterministic(float *L, float *R)
 {
@@ -242,7 +351,6 @@ static void bounded_and_deterministic(float *L, float *R)
 }
 
 /* the work follows the sound: a long note leaves its high modes out as they die (the engine driven directly) */
-static piano_t engine;
 static void modes_left_out(void)
 {
     float l[SYNTH_BLOCK], r[SYNTH_BLOCK];
@@ -271,6 +379,10 @@ void suite_piano(void)
     double_decay(L, R);
     dampers(L, R);
     phantom(L, R);
+    soundboard(L, R);
+    bass_double_decay(L, R);
+    board_rests();
+    macros(L, R);
     bounded_and_deterministic(L, R);
     modes_left_out();
     free(L), free(R);

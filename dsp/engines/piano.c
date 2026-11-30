@@ -16,39 +16,45 @@
 #define PIANO_CONTACT_MAX 0.025f   /* the hammer leaves for good after 25 ms at most */
 
 const param_desc_t piano_params[PIANO_P_COUNT] = {
-    PARAM(PIANO_P_HARDNESS, "hardness", "exciter.hardness", 0.0f, 1.0f, 0.5f, PARAM_LIN, "", 0, NULL,
+    PARAM(PIANO_P_HARDNESS, "hardness", "exciter.hardness", 0.0f, 1.0f, 0.5f, PARAM_LIN, "", 1, NULL,
           "felt of the hammers: 0 = soft and worn (darker, rounder), 1 = hard and voiced bright; the blow always "
           "matters: a harder blow squeezes the felt, which stiffens"),
-    PARAM(PIANO_P_STRIKE, "strike", "exciter.position", 0.06f, 0.25f, 0.12f, PARAM_LIN, "", 0, NULL,
+    PARAM(PIANO_P_STRIKE, "strike", "exciter.position", 0.06f, 0.25f, 0.12f, PARAM_LIN, "", 1, NULL,
           "where the hammer strikes the string, as a fraction of its length: about 1/8 on a piano; nearer the end "
           "is brighter and thinner, further in is rounder (the partials with a node there are not struck)"),
-    PARAM(PIANO_P_DECAY, "decay", "resonator.decay", 1.0f, 30.0f, 7.5f, PARAM_EXP, "s", 0, NULL,
+    PARAM(PIANO_P_DECAY, "decay", "resonator.decay", 1.0f, 30.0f, 7.5f, PARAM_EXP, "s", 1, NULL,
           "how long the strings ring (T60 of C4's fundamental); lower notes ring longer, higher ones shorter"),
-    PARAM(PIANO_P_DAMPING, "damping", "resonator.damping", 0.0f, 4.0f, 1.0f, PARAM_LIN, "", 0, NULL,
+    PARAM(PIANO_P_DAMPING, "damping", "resonator.damping", 0.0f, 4.0f, 1.0f, PARAM_LIN, "", 1, NULL,
           "how much faster the high partials die than the low ones (the string's internal losses): 0 = all the "
           "same, metallic; 1 = a piano; 3 = an old, dull one"),
-    PARAM(PIANO_P_INHARMONICITY, "inharmonicity", "resonator.inharmonicity", 0.0f, 4.0f, 1.0f, PARAM_LIN, "", 0, NULL,
+    PARAM(PIANO_P_INHARMONICITY, "inharmonicity", "resonator.inharmonicity", 0.0f, 4.0f, 1.0f, PARAM_LIN, "", 1, NULL,
           "string stiffness relative to a concert grand's (its partials sharpen as k sqrt(1 + B k^2), more in the "
           "treble): 0 = harmonic, 1 = a grand, 2-4 = a small upright's short strings"),
-    PARAM(PIANO_P_UNISON, "unison", "resonator.unison", 0.0f, 6.0f, 1.0f, PARAM_LIN, "cent", 0, NULL,
+    PARAM(PIANO_P_UNISON, "unison", "resonator.unison", 0.0f, 6.0f, 1.0f, PARAM_LIN, "cent", 1, NULL,
           "mistuning of the strings of a note (beating in the aftersound): 0.5-1 a tuned grand, 3-6 honky-tonk"),
-    PARAM(PIANO_P_AFTERSOUND, "aftersound", "resonator.aftersound", 0.0f, 1.0f, 0.5f, PARAM_LIN, "", 0, NULL,
+    PARAM(PIANO_P_AFTERSOUND, "aftersound", "resonator.aftersound", 0.0f, 1.0f, 0.5f, PARAM_LIN, "", 1, NULL,
           "the double decay: the strings moving together lose energy fast through the bridge (the prompt sound), "
           "those out of phase ring on quietly (the aftersound); 0 = one even decay, 1 = a marked attack, a long tail"),
     PARAM(PIANO_P_PARTIALS, "partials", "resonator.modes", 8.0f, 96.0f, 64.0f, PARAM_INT, "", 0, NULL,
           "string modes computed per note at most (the treble needs far fewer, up to 14 kHz): fewer = less CPU, a "
           "duller bass"),
-    PARAM(PIANO_P_DAMPER, "damper", "resonator.release", 0.03f, 3.0f, 0.3f, PARAM_EXP, "s", 0, NULL,
+    PARAM(PIANO_P_DAMPER, "damper", "resonator.release", 0.03f, 3.0f, 0.3f, PARAM_EXP, "s", 1, NULL,
           "how fast the felt dampers stop a released note (T60); the top notes have no dampers and ring on"),
     PARAM(PIANO_P_VOLUME, "volume", "output.volume", -60.0f, 24.0f, 0.0f, PARAM_DB, "dB", 1, NULL, "engine volume in dB"),
-    PARAM(PIANO_P_WIDTH, "width", "piano.width", 0.0f, 1.0f, 0.5f, PARAM_LIN, "", 0, NULL,
+    PARAM(PIANO_P_WIDTH, "width", "piano.width", 0.0f, 1.0f, 0.5f, PARAM_LIN, "", 1, NULL,
           "stereo along the keyboard, as heard from the pianist's seat: the bass on the left, the treble on the right"),
     PARAM(PIANO_P_BEND_RANGE, "bend_range", "voice.bend_range", 0.0f, 24.0f, 2.0f, PARAM_INT, "st", 0, NULL,
           "pitch-bend range in semitones"),
-    PARAM(PIANO_P_PHANTOM, "phantom", "piano.phantom", 0.0f, 1.0f, 0.3f, PARAM_LIN, "", 0, NULL,
+    PARAM(PIANO_P_PHANTOM, "phantom", "piano.phantom", 0.0f, 1.0f, 0.3f, PARAM_LIN, "", 1, NULL,
           "the longitudinal motion of loud strings reaching the soundboard: the phantom partials at the sums of the "
           "partials, the metallic, growling bass of a piano played hard (it grows with the square of the blow); "
           "0 = none, saves CPU"),
+    PARAM(PIANO_P_SOUNDBOARD, "soundboard", "resonator.soundboard", 0.0f, 1.0f, 0.8f, PARAM_LIN, "", 1, NULL,
+          "how much of the sound comes through the soundboard: the wood's knock at the attack, the body's colour and "
+          "ring, the width between the two channels; 0 = the strings' bare force on the bridge (thin, plucked)"),
+    PARAM(PIANO_P_BOARD_SIZE, "board_size", "piano.board_size", 0.5f, 2.0f, 1.0f, PARAM_EXP, "", 1, NULL,
+          "size of the soundboard and case: larger = lower, deeper body resonances (a concert grand), smaller = a "
+          "boxier upright or a toy"),
 };
 
 /* ---------------- a piano's strings and hammers along the keyboard ---------------- */
@@ -99,7 +105,7 @@ static float radius_of(float sigma, float sr) { return fm_exp2(-FM_LOG2E * sigma
 /* the modes of a note struck at velocity vel (eqs. 4-7, 14-16): frequencies f_k = k f0 sqrt(1 + B k^2), losses
  * 1/tau_k = b1 + b2 f_k^2, the hammer's force reaching mode k as sin(k pi x_h) (eq. 14) and the mode reaching
  * the bridge as k pi T0 / L (eq. 16); the state of each mode is kept in bridge-force units */
-static void build(piano_t *e, piano_voice_t *v, int note)
+static void build(piano_t *e, piano_voice_t *v, int note, int keep)
 {
     const float *p = e->p, sr = e->sr, inv_sr = 1.0f / sr, n = (float)note;
     const float f0 = v->f0;
@@ -111,10 +117,12 @@ static void build(piano_t *e, piano_voice_t *v, int note)
     const float b1 = 6.9077553f / t60, b2 = p[PIANO_P_DAMPING] * 6e-7f;
     const int nstr = piano_strings(note);
     const float as = p[PIANO_P_AFTERSOUND];
-    const float extra = nstr > 1 ? 3.0f * as * b1 : 0.0f; /* the in-phase motion loses more through the bridge */
+    /* the in-phase motion loses more through the bridge, and not only in proportion to the string's own losses (which
+     * are tiny in the bass): the prompt sound of a bass note dies within a few seconds too */
+    const float extra = nstr > 1 ? as * (2.0f + b1) : 0.0f;
     const float fmax = dsp_minf(PIANO_FMAX, 0.45f * sr);
     const float xh = p[PIANO_P_STRIKE];
-    const int nmax = dsp_clampi((int)p[PIANO_P_PARTIALS], 1, PIANO_MODES);
+    const int nmax = keep > 0 ? keep : dsp_clampi((int)p[PIANO_P_PARTIALS], 1, PIANO_MODES); /* a live rebuild keeps them */
     const float norm = 1.0f / (1.0f + B);
     int k = 0;
     for (; k < nmax; k++) {
@@ -211,9 +219,92 @@ static void damp(piano_t *e, piano_voice_t *v)
     v->damped = 1;
 }
 
+/* the note's place between the speakers, along the keyboard */
+static void place(const piano_t *e, piano_voice_t *v, int note)
+{
+    const float pos = e->p[PIANO_P_WIDTH] * dsp_clampf(((float)note - 64.0f) * (1.0f / 40.0f), -1.0f, 1.0f);
+    voice_pan(pos, &v->pan_l, &v->pan_r);
+}
+
 static float note_f0(const piano_t *e, int note, float vm_pitch)
 {
     return fm_mtof((float)note + e->bend * e->p[PIANO_P_BEND_RANGE] + vm_pitch);
+}
+
+/* ---------------- the soundboard ---------------- */
+
+/* the board's resonances: PIANO_BOARD per channel on a log scale from 45 Hz to 11 kHz (times the size's inverse), each
+ * moved at random within its step; their bandwidth f / Q with Q 9 in the middle, up to x2.5 below 300 Hz (the first
+ * modes ring longer); peaks of random sign and size (0.4 .. 1.4) on a tilt (little radiated below ~120 Hz, falling
+ * above 6 kHz): a resonance peaks at g / (1 - r), so g is set from the peak wanted, which keeps the board flat on
+ * average instead of falling as 1/f^2; normalized so that white noise keeps its power. The random draws are fixed (the same board every
+ * time); a new size rebuilds the frequencies and keeps the states. */
+static void board_build(piano_t *e)
+{
+    const float sr = e->sr, inv_sr = 1.0f / sr, size = e->p[PIANO_P_BOARD_SIZE];
+    const float lo = 45.0f / size, hi = dsp_minf(11000.0f / size, 0.42f * sr);
+    const float step = fm_log2(hi / lo) / (float)(PIANO_BOARD - 1);
+    for (int ch = 0; ch < 2; ch++) {
+        uint32_t rng = dsp_seed(0xB0A2Du + 7919u * (uint32_t)ch);
+        float power = 0.0f;
+        for (int k = 0; k < PIANO_BOARD; k++) {
+            const float f = lo * fm_exp2(step * ((float)k + 0.45f * dsp_rand_bipolar(&rng)));
+            const float q = 9.0f * dsp_clampf(fm_exp2(0.4f * fm_log2(300.0f / f)), 0.7f, 2.5f);
+            const float r = radius_of(3.14159265f * f / q, sr);
+            mode_set(&e->board[ch][k], dsp_minf(f, 0.45f * sr), r, inv_sr);
+            const float x = f / 120.0f, y = f / 6000.0f;
+            const float tilt = (x / (1.0f + x)) * fm_exp2(-0.5f * fm_log2(1.0f + y * y));
+            const float sign = dsp_rand_unipolar(&rng) < 0.5f ? -1.0f : 1.0f;
+            const float g = sign * (0.4f + dsp_rand_unipolar(&rng)) * tilt * (1.0f - r); /* its peak */
+            e->board_g[ch][k] = g;
+            power += g * g / (2.0f * (1.0f - r * r)); /* the resonance's power gain on white noise */
+        }
+        const float norm = fm_exp2(-0.5f * fm_log2(power));
+        for (int k = 0; k < PIANO_BOARD; k++)
+            e->board_g[ch][k] *= norm;
+    }
+    e->board_size = size;
+    e->board_built = e->blocks;
+}
+
+/* the voices' sum through the board, the dry part kept as 1 - amount; skipped once silent with no note */
+static DSP_FAST_CODE void board_render(piano_t *e, float *L, float *R)
+{
+    const int n = SYNTH_BLOCK;
+    const float a0 = e->board_prev, a1 = e->p[PIANO_P_SOUNDBOARD];
+    e->board_prev = a1;
+    if (a0 <= 0.0f && a1 <= 0.0f)
+        return;
+    if (e->board_size != e->p[PIANO_P_BOARD_SIZE] && e->blocks - e->board_built >= 8u)
+        board_build(e); /* a new size: at most every 8 blocks while it moves */
+    const int playing = vpoly_active_count(&e->poly) > 0;
+    if (!playing && !e->board_on)
+        return;
+    float out[2][SYNTH_BLOCK] = {{0.0f}};
+    float *in[2] = {L, R};
+    float energy = 0.0f;
+    for (int ch = 0; ch < 2; ch++) {
+        reso_t *b = e->board[ch];
+        const float *g = e->board_g[ch];
+        int k = 0;
+        for (; k + 1 < PIANO_BOARD; k += 2)
+            reso_pair(&b[k], &b[k + 1], in[ch], g[k], g[k + 1], NULL, 0.0f, 0.0f, out[ch], n);
+        if (k < PIANO_BOARD)
+            reso_drive(&b[k], in[ch], g[k], out[ch], n);
+        for (k = 0; k < PIANO_BOARD; k++)
+            energy += reso_energy(&b[k]);
+    }
+    e->board_on = playing || energy > PIANO_SILENT;
+    /* the two boards partly shared (each channel hears some of the other's), as two microphones over one board: a
+     * width, not two unrelated instruments */
+    const float m = 0.35f, k = 0.94346635f; /* 1 / sqrt(1 + m^2) */
+    const float d = (a1 - a0) / (float)n;
+    for (int i = 0; i < n; i++) {
+        const float a = a0 + d * (float)(i + 1);
+        const float bl = k * (out[0][i] + m * out[1][i]), br = k * (out[1][i] + m * out[0][i]);
+        L[i] += a * (bl - L[i]);
+        R[i] += a * (br - R[i]);
+    }
 }
 
 /* ---------------- vpoly callbacks ---------------- */
@@ -233,11 +324,12 @@ static void voice_start(void *eng, int vi, int note, float vel, int hard)
         v->hp_x = v->hp_y = 0.0f;
         v->vm_pitch = 0.0f;
     }
-    const float pos = e->p[PIANO_P_WIDTH] * dsp_clampf((n - 64.0f) * (1.0f / 40.0f), -1.0f, 1.0f);
-    voice_pan(pos, &v->pan_l, &v->pan_r);
+    place(e, v, note);
     v->f0 = note_f0(e, note, v->vm_pitch);
     v->released = 0;
-    build(e, v, note);
+    build(e, v, note, 0);
+    v->version = e->version;
+    v->built_at = e->blocks;
     v->nact = v->nmodes;
     v->nsec_act = v->nsec;
     /* the hammer: its mass and felt; it arrives at 0.1 .. 5 m/s (pp .. ff) on the string where it is now (a restrike
@@ -423,6 +515,17 @@ static DSP_FAST_CODE void voice_render(piano_t *e, int vi, float vol0, float vol
         v->f0 = f0;
         retune(e, v);
     }
+    /* a setting moved (a macro, a modulation, a knob): the sounding strings take it, their state kept, at most every 8
+     * blocks while it moves (5 ms at 48 kHz: smooth enough for decays and tunings, a fraction of the cost) */
+    if (v->version != e->version && e->blocks - v->built_at >= 8u) {
+        const int na = v->nact, ns = v->nsec_act;
+        build(e, v, note, v->nmodes);
+        v->nact = na < v->nmodes ? na : v->nmodes;
+        v->nsec_act = ns < v->nsec ? ns : v->nsec;
+        place(e, v, note);
+        v->version = e->version;
+        v->built_at = e->blocks;
+    }
     if (v->released && !v->damped && note < PIANO_NO_DAMPER)
         damp(e, v);
 
@@ -478,8 +581,15 @@ static void piano_init(void *st, float sample_rate)
         e->p[i] = piano_params[i].def;
     e->bend = 0.0f;
     e->version = 1;
+    e->blocks = 0;
     e->vol_prev = fm_db2lin(e->p[PIANO_P_VOLUME]);
     e->hp_r = 1.0f - FM_TWO_PI * 4.0f / sample_rate; /* the longitudinal force's DC blocker: 4 Hz */
+    for (int ch = 0; ch < 2; ch++)
+        for (int k = 0; k < PIANO_BOARD; k++)
+            reso_clear(&e->board[ch][k]);
+    board_build(e);
+    e->board_prev = e->p[PIANO_P_SOUNDBOARD];
+    e->board_on = 0;
     vpoly_init(&e->poly, PIANO_VOICES, sample_rate, &piano_poly_ops, e);
     for (int i = 0; i < PIANO_VOICES; i++) {
         piano_voice_t *v = &e->v[i];
@@ -498,8 +608,13 @@ static void piano_set_param(void *st, int id, float norm)
     piano_t *e = st;
     if (id < 0 || id >= PIANO_P_COUNT)
         return;
+    const float before = e->p[id];
     e->p[id] = param_from_norm(&piano_params[id], norm);
-    e->version++;
+    /* the settings the sounding strings take (the others act at the next blow, or are read every block) */
+    const int live = id == PIANO_P_DECAY || id == PIANO_P_DAMPING || id == PIANO_P_INHARMONICITY || id == PIANO_P_UNISON ||
+                     id == PIANO_P_AFTERSOUND || id == PIANO_P_DAMPER || id == PIANO_P_WIDTH;
+    if (live && e->p[id] != before)
+        e->version++;
     if (vpoly_active_count(&e->poly) == 0)
         e->vol_prev = fm_db2lin(e->p[PIANO_P_VOLUME]);
 }
@@ -511,22 +626,28 @@ static DSP_FAST_CODE void piano_render(void *st, float *L, float *R)
     piano_t *e = st;
     const float vol0 = e->vol_prev, vol1 = fm_db2lin(e->p[PIANO_P_VOLUME]);
     e->vol_prev = vol1;
+    e->blocks++;
+    float l[SYNTH_BLOCK] = {0.0f}, r[SYNTH_BLOCK] = {0.0f}; /* the strings alone, then through the board */
     for (int vi = 0; vi < PIANO_VOICES; vi++)
         if (vpoly_active(&e->poly, vi))
-            voice_render(e, vi, vol0, vol1, L, R);
+            voice_render(e, vi, vol0, vol1, l, r);
+    board_render(e, l, r);
+    for (int i = 0; i < SYNTH_BLOCK; i++)
+        L[i] += l[i], R[i] += r[i];
 }
 
 static const engine_stage_t piano_stages[] = {
     {"hammer", "Hammer", "source", "hardness strike", "", NULL, NULL, 0.0f, 0.0f},
     {"strings", "Strings", "filter", "decay damping inharmonicity unison aftersound partials phantom", "hammer", NULL, NULL, 0.0f, 0.0f},
-    {"amp", "Amp", "amp", "damper volume width", "strings", NULL, NULL, 0.0f, 0.0f},
+    {"board", "Soundboard", "filter", "soundboard board_size", "strings", NULL, NULL, 0.0f, 0.0f},
+    {"amp", "Amp", "amp", "damper volume width", "board", NULL, NULL, 0.0f, 0.0f},
     {"voice", "Voice", "voice", "bend_range", "", NULL, NULL, 0.0f, 0.0f},
 };
 
 const engine_ops_t piano_engine = {
     .name = "piano",
     .description = "modal piano: per note up to 96 inharmonic string modes struck by a nonlinear felt hammer (the tone "
-                   "follows the blow), unison strings and two polarizations (beating, double decay), phantom partials from the longitudinal motion, dampers (16 voices)",
+                   "follows the blow), unison strings and two polarizations (beating, double decay), phantom partials from the longitudinal motion, dampers, a shared stereo soundboard (16 voices)",
     .params = piano_params,
     .param_count = PIANO_P_COUNT,
     .voices = PIANO_VOICES,

@@ -2,10 +2,22 @@
   "version": 2,
   "engine": "piano",
   "name": "piano_tines_triphop",
-  "description": "Tines for slow, smoky trip-hop: struck closer to the pickups so they growl when pushed, a darker amplifier, tone bars that beat, then a worn tape, a tremolo in eighths and a dark room. Its demo: a slow descending minor cadence (i - VII - VI - V) at 76 bpm, voiced and played my own way.",
-  "tags": ["electric-piano", "keys", "dark", "trip-hop", "lo-fi", "tines"],
-  "exciter": {"hardness": 0.45, "position": 0.14},
-  "resonator": {"decay": 6, "release": 0.18},
+  "description": "Tines for slow, smoky trip-hop: struck closer to the pickups so they growl when pushed, a darker amplifier, tone bars that beat, then a stereo pan and an amplitude tremolo in eighths (an LFO on a gain) and a dark room. Its demo: an i - VII - VI - V cadence in A minor, played slow and languid.",
+  "tags": [
+    "electric-piano",
+    "keys",
+    "dark",
+    "trip-hop",
+    "tines"
+  ],
+  "exciter": {
+    "hardness": 0.45,
+    "position": 0.14
+  },
+  "resonator": {
+    "decay": 6,
+    "release": 0.18
+  },
   "piano": {
     "model": "tines",
     "width": 0.25,
@@ -18,12 +30,38 @@
     "tone": 2800,
     "velocity_curve": 1.3
   },
-  "output": {"volume": 2},
-  "fx": {
-    "rack": {"slot1": "autopan", "slot2": "tape", "slot3": "reverb"},
-    "autopan": {"depth": 0.35, "sync": "1/8"},
-    "tape": {"mode": "on", "wow": 0.35, "flutter": 0.15, "drive": 0.4, "hiss": 0.2, "tone": 6000},
-    "reverb": {"type": "room", "mix": 0.2, "decay": 0.55, "damping": 3500, "predelay": 0.02}
+  "output": {
+    "volume": 5.5
   },
-  "tempo": {"bpm": 76}
+  "fx": {
+    "rack": {
+      "slot1": "autopan",
+      "slot2": "gain",
+      "slot3": "reverb"
+    },
+    "autopan": {
+      "depth": 0.35,
+      "sync": "1/8"
+    },
+    "reverb": {
+      "type": "room",
+      "mix": 0.2,
+      "decay": 0.55,
+      "damping": 3500,
+      "predelay": 0.02
+    }
+  },
+  "tempo": {
+    "bpm": 68
+  },
+  "mlfo1": {
+    "sync": "1/8",
+    "waveform": "sine"
+  },
+  "route1": {
+    "source": "mlfo1",
+    "destination": "fx.gain.level",
+    "from": 0,
+    "to": -8
+  }
 }

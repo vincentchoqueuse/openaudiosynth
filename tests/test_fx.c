@@ -21,6 +21,8 @@
 #include "fx/eq.h"
 #include "fx/spatial.h"
 #include "fx/rotary.h"
+#include "engines/micro.h"
+#include "global_params.h"
 #include "fx/busfx.h"
 #include "fx/flanger.h"
 #include "fx/rack.h"
@@ -992,6 +994,33 @@ static float gain_rms(float db, float *L, float *R, int n)
     return rms(L + n / 2, n / 2);
 }
 
+/* at 96 kHz the delay keeps its full time: an echo set to 1.5 s comes 1.5 s after the note (the effect memory was
+ * sized for 48 kHz: at 96 kHz the delay stopped at 0.57 s) */
+static void test_delay_96k(void)
+{
+    enum { N96 = 96000 * 2 };
+    static float l[N96], r[N96];
+    synth_t *s = synth_default();
+    synth_init(s, 96000.0f);
+    synth_set_engine(s, SYNTH_ENGINE_MICRO);
+    synth_set_param(s, MICRO_P_DECAY, param_to_norm(&micro_params[MICRO_P_DECAY], 0.02f));
+    const param_desc_t *t = synth_global_param(SYNTH_PARAM_DELAY_TIME - SYNTH_PARAM_GLOBAL);
+    synth_set_param(s, SYNTH_PARAM_DELAY_TIME, param_to_norm(t, 1.5f));
+    synth_set_param(s, SYNTH_PARAM_DELAY_FEEDBACK, 0.0f);
+    synth_set_param(s, SYNTH_PARAM_DELAY_MIX, 1.0f);
+    const uint8_t on[3] = {0x90, 69, 127}, off[3] = {0x80, 69, 0};
+    synth_midi(s, on, 3, 0);
+    for (int i = 0; i < N96; i += 64) {
+        if (i == 9600)
+            synth_midi(s, off, 3, 0);
+        synth_render(s, l + i, r + i, 64);
+    }
+    const float note = max_abs(l, 9600), echo = max_abs(l + 96000 * 3 / 2 - 2000, 20000), between = max_abs(l + 48000, 48000);
+    printf("  delay 1.5 s at 96 kHz: note %.4f, between %.5f, echo %.4f\n", (double)note, (double)between, (double)echo);
+    CHECK(echo > 0.2f * note && between < 0.05f * note, "delay at 96 kHz: no echo at 1.5 s (%.4f, note %.4f, between %.5f)",
+          (double)echo, (double)note, (double)between);
+}
+
 static void test_gain(void)
 {
     const int n = 24000;
@@ -1209,6 +1238,7 @@ void suite_fx(void)
     test_tape_mix();
     test_rack();
     test_gain();
+    test_delay_96k();
     test_tape();
     test_shimmer();
     test_eq();

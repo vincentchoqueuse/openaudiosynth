@@ -42,7 +42,8 @@ _Static_assert((SYNTH_EVQ_SIZE & (SYNTH_EVQ_SIZE - 1)) == 0 && SYNTH_EVQ_SIZE >=
 #define SYNTH_FX_REVERB_SIZE 2.0f /* the hall's; the plate uses 1.5 of it */
 #endif
 #ifndef SYNTH_FX_MEM_FLOATS
-#define SYNTH_FX_MEM_FLOATS 320000 /* ~1.3 MB: 2 s stereo delay + size-1.5 plate at 48 kHz, the shimmer and tape lines */
+#define SYNTH_FX_MEM_FLOATS 640000 /* ~2.5 MB: the 2 s stereo delay, the hall and the shimmer and tape lines, in full up
+                                     * to 96 kHz (above, the delay shrinks); a board sets less (its own 48 kHz) */
 #endif
 /* Engine arena: read-only data of the engines that declare shared_floats (wavetables: ~11.8 MB with the
  * 9 factory tables of 32 frames). A board lowers it (fewer tables are built) and places it in SDRAM. */

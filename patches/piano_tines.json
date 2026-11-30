@@ -15,23 +15,24 @@
     "position": 0.12
   },
   "resonator": {
-    "decay": 7.5,
+    "decay": 30,
     "release": 0.12
   },
   "piano": {
     "model": "tines",
     "width": 0.3,
-    "bell": 0.7,
+    "bell": 2,
     "bell_decay": 0.1,
     "tonebar": 0.5,
     "beat": 1.2,
     "voicing": 0.5,
-    "bark": 1.0,
+    "bark": 2.0,
     "tone": 5500,
-    "velocity_curve": 1.4
+    "velocity_curve": 1.4,
+    "decay_track": 1.728
   },
   "output": {
-    "volume": -2.5
+    "volume": -3.9
   },
   "fx": {
     "rack": {

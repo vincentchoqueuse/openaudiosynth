@@ -115,6 +115,10 @@ const param_desc_t modal_params[MODAL_P_COUNT] = {
     PARAM(MODAL_P_SOUNDBOARD, "soundboard", "resonator.soundboard", 0.0f, 1.0f, 0.0f, PARAM_LIN, "", 1, NULL,
           "the body under the strings: a set of damped resonances (90 Hz-2.8 kHz) every note drives, the wood and "
           "the case of a piano, a little width; 0 = the strings alone, 0.3-0.5 a piano"),
+    PARAM_SEED(MODAL_P_SEED, "modal.seed", "its body's resonances, its notes' small mistunings"),
+    PARAM_DEVIATION(MODAL_P_DEVIATION, "modal.deviation",
+                    "every partial of every key moves off its place (up to 60 cents) and gets its own level (up to "
+                    "6 dB), the stretch and the damping follow other laws"),
 };
 
 /* ---------------- coefficients ---------------- */
@@ -142,18 +146,27 @@ static void build_coeffs(modal_t *e, modal_voice_t *v, int note)
     float sum2 = 0.0f;
     int slot = 0;
     v->last_ratio = v->cut_ratio = 0.0f;
+    /* the deviation: this instrument's own laws and partials, from its seed (none at 0) */
+    const float dev = p[MODAL_P_DEVIATION];
+    const uint32_t seed = (uint32_t)p[MODAL_P_SEED];
+    const float ex_s = dev > 0.0f ? 0.15f * dev * dsp_deviate(seed, 1u) : 0.0f;
+    const float ex_d = dev > 0.0f ? fm_exp2(dev * dsp_deviate(seed, 2u)) : 1.0f;
 
     for (int j = 0; slot < nm; j++) {
         const float ratio0 = model_ratio(model, j, B);
         if (ratio0 <= 0.0f)
             break; /* the model has no more partials */
-        const float ratio_p = fm_exp2((1.0f + stretch) * fm_log2(ratio0));
+        float ratio_p = fm_exp2((1.0f + stretch + ex_s) * fm_log2(ratio0));
+        if (dev > 0.0f && j > 0) /* each partial of each key up to 60 cents off */
+            ratio_p *= fm_exp2(dev * (60.0f / 1200.0f) * dsp_deviate(seed, 64u + (uint32_t)j + 128u * (uint32_t)note));
         if (f0 * ratio_p >= fmax) {
             v->cut_ratio = ratio_p;
             break; /* partials are increasing: all the next ones are above Nyquist too */
         }
         v->last_ratio = ratio_p;
         float g = fm_exp2(-tilt * fm_log2(ratio_p));
+        if (dev > 0.0f) /* its own level, up to 6 dB either way */
+            g *= fm_exp2(dev * dsp_deviate(seed, 32u + (uint32_t)j));
         if (pos > 0.0f)
             g *= dsp_absf(fm_sin(0.5f * pos * (float)(j + 1))); /* sin(pi * (j+1) * pos) */
         const int strings = (j < pairs && slot + nstr - 1 < nm) ? nstr : 1;
@@ -164,7 +177,7 @@ static void build_coeffs(modal_t *e, modal_voice_t *v, int note)
             const float ratio = ratio_p * v->jitter[slot] * fm_exp2(cents * (1.0f / 1200.0f));
             const float f = dsp_minf(f0 * ratio, fmax);
             /* decay: high modes die faster with damping; the hum of a bell (ratio < 1) lasts longer */
-            float t60 = t_base / dsp_maxf(0.2f, 1.0f + p[MODAL_P_DAMPING] * (ratio - 1.0f) * 0.25f);
+            float t60 = t_base / dsp_maxf(0.2f, 1.0f + p[MODAL_P_DAMPING] * ex_d * (ratio - 1.0f) * 0.25f);
             /* double decay: aftersound 0 -> strings x0.45 / x1.6, equal levels; 1 -> x0.3 / x2.0, levels
              * 0.8 / 0.6 (the fast string carries the attack, the slow one the long aftersound) */
             const float as = p[MODAL_P_AFTERSOUND];
@@ -257,7 +270,7 @@ static void voice_start(void *eng, int vi, int note, float vel, int hard)
         voice_pan(pos, &v->pan_l, &v->pan_r);
         v->bow_env = 0.0f;
         v->lp = 0.0f;
-        v->rng = dsp_seed((uint32_t)note * 7919u + (uint32_t)vi);
+        v->rng = dsp_seed((uint32_t)note * 7919u + (uint32_t)vi + dsp_seed_offset(e->p[MODAL_P_SEED]));
     }
     v->released = 0;
     /* strike: raised-cosine pulse of unit area, 5 ms (felt) .. 0.15 ms (metal); a piano's hammer (hammer > 0): the
@@ -325,8 +338,13 @@ static void modal_set_param(void *st, int id, float norm)
     modal_t *e = st;
     if (id < 0 || id >= MODAL_P_COUNT)
         return;
+    const float before = e->p[id];
     e->p[id] = param_from_norm(&modal_params[id], norm);
     e->version++;
+    if (id == MODAL_P_SEED && e->p[id] != before) { /* another instrument: its own draws, its own body */
+        e->rng = dsp_seed(0x30DA1u + dsp_seed_offset(e->p[id]));
+        body_init(e);
+    }
     if (vpoly_active_count(&e->poly) == 0)
         e->vol_prev = fm_db2lin(e->p[MODAL_P_VOLUME]); /* silent: the next note starts at the new volume (no ramp) */
 }
@@ -488,7 +506,9 @@ static void body_init(modal_t *e)
     static const float spread[MODAL_BODY_MODES] = {0.0f, 0.37f, -0.21f, 0.18f, -0.33f, 0.29f, -0.12f, 0.41f,
                                                    -0.27f, 0.09f, -0.38f, 0.23f, -0.06f, 0.34f, -0.19f, 0.14f};
     for (int k = 0; k < MODAL_BODY_MODES; k++) {
-        const float x = ((float)k + 0.5f * spread[k]) / (float)(MODAL_BODY_MODES - 1);
+        const uint32_t seed = (uint32_t)e->p[MODAL_P_SEED];
+        const float sp = seed > 1u ? 0.8f * dsp_deviate(seed, 200u + (uint32_t)k) : spread[k]; /* another body */
+        const float x = ((float)k + 0.5f * sp) / (float)(MODAL_BODY_MODES - 1);
         const float f = 90.0f * fm_exp2(x * 4.96f); /* 90 Hz .. 2.8 kHz */
         const float t60 = 0.13f - 0.09f * x;
         reso_clear(&e->body[k]);
@@ -527,6 +547,7 @@ static DSP_FAST_CODE void modal_render(void *st, float *L, float *R)
 
 /* the signal chain for interfaces (engine_stage_t): sources, then filter and amp, modulators below */
 static const engine_stage_t modal_stages[] = {
+    {"character", "Character", "source", "seed deviation", "", NULL, NULL, 0.0f, 0.0f},
     {"exciter", "Exciter", "source", "hardness hammer position noise bow bow_attack vel_brightness", "", NULL, NULL, 0.0f, 0.0f},
     {"resonator", "Resonator", "filter", "model modes stretch inharmonicity inharmonicity_keytrack decay damping brightness decay_keytrack tension unison strings aftersound soundboard",
      "exciter", NULL, NULL, 0.0f, 0.0f},

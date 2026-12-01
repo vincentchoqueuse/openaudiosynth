@@ -60,7 +60,11 @@ const param_desc_t drums_params[DRUMS_P_COUNT] = {
     INST(DR_BASS, "bass", "bass drum transposition (it plays at its note's pitch, notes 0..34)",
          "bass drum length: 1 = about 2 s, up to 5x", "drive: 0 = a clean sine, 1 = a growling, saturated boom"),
     PARAM(DRUMS_P_GLIDE, "glide", "drum.bass.glide", 0.0f, 0.5f, 0.08f, PARAM_LIN, "s", 1, NULL,
-          "bass drum slide: a note played while the previous one is held slides from its pitch over this time")
+          "bass drum slide: a note played while the previous one is held slides from its pitch over this time"),
+    PARAM_SEED(DRUMS_P_SEED, "drum.seed", "its metal oscillators' phases, its noise"),
+    PARAM_DEVIATION(DRUMS_P_DEVIATION, "drum.deviation",
+                    "each instrument is tuned, damped and voiced its own way (up to 3 semitones, an octave of decay), "
+                    "the metal's six oscillators move apart (up to 2 semitones each)"),
 };
 
 int drums_instrument_for_note(int note)
@@ -104,7 +108,11 @@ static void metal_init(drums_t *e, drum_voice_t *v, const float *freqs, int n, f
         osc_init(&v->metal[k], e->sr);
         osc_set_wave(&v->metal[k], OSC_PULSE);
         osc_reset(&v->metal[k], dsp_rand_unipolar(&e->rng));
-        osc_set(&v->metal[k], freqs[k] * mult, 0.5f);
+        const float dev = e->p[DRUMS_P_DEVIATION]; /* the metal's oscillators apart, up to 2 semitones each */
+        const float dk = dev > 0.0f ? fm_exp2(dev * (2.0f / 12.0f) *
+                                              dsp_deviate((uint32_t)e->p[DRUMS_P_SEED], 64u + 8u * (uint32_t)v->inst + (uint32_t)k))
+                                    : 1.0f;
+        osc_set(&v->metal[k], freqs[k] * mult * dk, 0.5f);
     }
 }
 
@@ -597,6 +605,13 @@ static void voice_start(void *eng, int vi, int note, float vel, int hard)
         c.m *= fm_exp2(e->poly.vm[vi].tune * (1.0f / 12.0f));
     c.D = p[DRUMS_P(inst, DRUMS_DECAY)] * (1.0f + 0.25f * acc * (vel - 0.6f));
     c.tn = dsp_clampf(p[DRUMS_P(inst, DRUMS_TONE)] + 0.2f * acc * (vel - 0.6f), 0.0f, 1.0f);
+    if (p[DRUMS_P_DEVIATION] > 0.0f) { /* this kit's own tuning, decay and tone for the instrument */
+        const float dev = p[DRUMS_P_DEVIATION];
+        const uint32_t seed = (uint32_t)p[DRUMS_P_SEED], w = 4u * (uint32_t)inst;
+        c.m *= fm_exp2(dev * (3.0f / 12.0f) * dsp_deviate(seed, w));
+        c.D *= fm_exp2(dev * dsp_deviate(seed, w + 1u));
+        c.tn = dsp_clampf(c.tn + 0.3f * dev * dsp_deviate(seed, w + 2u), 0.0f, 1.0f);
+    }
     v->gain = inst_gain[inst] * fm_db2lin(p[DRUMS_P(inst, DRUMS_LEVEL)] + p[DRUMS_P_VOLUME]) * (1.0f - acc * (1.0f - vel));
     const float pan = inst_pan[inst] * p[DRUMS_P_STEREO];
     voice_pan(pan, &v->pan_l, &v->pan_r);
@@ -809,8 +824,12 @@ static vpoly_t *drums_poly(void *st) { return &((drums_t *)st)->poly; }
 static void drums_set_param(void *st, int id, float norm)
 {
     drums_t *e = st;
-    if (id >= 0 && id < DRUMS_P_COUNT)
-        e->p[id] = param_from_norm(&drums_params[id], norm);
+    if (id < 0 || id >= DRUMS_P_COUNT)
+        return;
+    const float before = e->p[id];
+    e->p[id] = param_from_norm(&drums_params[id], norm);
+    if (id == DRUMS_P_SEED && e->p[id] != before) /* another kit: its own draws */
+        e->rng = dsp_seed(0xD5u + dsp_seed_offset(e->p[id]));
 }
 
 static void drums_pitch_bend(void *st, float bend) { (void)st, (void)bend; }

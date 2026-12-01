@@ -21,6 +21,7 @@ enum {
     DRN_P_PARTIALS_LEVEL, DRN_P_BODY_LEVEL, DRN_P_AIR_LEVEL, DRN_P_SPARKLE_LEVEL,
     DRN_P_ATTACK, DRN_P_RELEASE, DRN_P_VOLUME, DRN_P_BEND_RANGE,
     DRN_P_AIR_TONE, DRN_P_AIR_RESO, /* the air's bands: moved in octaves, their sharpness */
+    DRN_P_SEED, DRN_P_DEVIATION,    /* the instrument's serial number, how far it departs from its model */
     DRN_P_COUNT
 };
 extern const param_desc_t drone_params[DRN_P_COUNT];
@@ -51,6 +52,9 @@ typedef struct {
     float sr;
     float p[DRN_P_COUNT];
     float bend;
+    /* the deviation drawn from the seed: each partial's offset (cents) and level (octaves of gain), the stretch's
+     * and the air bands' (multipliers); 0 and 1 at deviation 0 */
+    float dev_cents[DRN_SINES], dev_amp[DRN_SINES], dev_stretch, dev_air[2];
     vpoly_t poly;
     drone_voice_t v[DRN_VOICES];
 } drone_t;

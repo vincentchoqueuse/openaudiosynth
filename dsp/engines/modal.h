@@ -39,6 +39,8 @@ enum {
     /* the hammer of a piano (its contact shorter when played harder and higher up), and the soundboard: the body's
      * own resonances under every note (appended) */
     MODAL_P_HAMMER, MODAL_P_SOUNDBOARD,
+    /* appended: the instrument's serial number and how far it departs from its model */
+    MODAL_P_SEED, MODAL_P_DEVIATION,
     MODAL_P_COUNT
 };
 #define MODAL_BODY_MODES 16

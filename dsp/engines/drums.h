@@ -32,7 +32,9 @@ enum { DRUMS_P_KIT = 0, DRUMS_P_ACCENT, DRUMS_P_DRIVE, DRUMS_P_STEREO, DRUMS_P_V
 enum { DRUMS_LEVEL = 0, DRUMS_TUNE, DRUMS_DECAY, DRUMS_TONE, DRUMS_PER_INST };
 #define DRUMS_P(inst, k) (DRUMS_P_INST_BASE + DRUMS_PER_INST * (inst) + (k))
 #define DRUMS_P_GLIDE DRUMS_P(DR_COUNT, 0) /* bass drum slide time, after the instruments */
-#define DRUMS_P_COUNT (DRUMS_P_GLIDE + 1)
+#define DRUMS_P_SEED (DRUMS_P_GLIDE + 1)      /* the kit's serial number */
+#define DRUMS_P_DEVIATION (DRUMS_P_GLIDE + 2) /* how far it departs from its model */
+#define DRUMS_P_COUNT (DRUMS_P_GLIDE + 3)
 
 extern const param_desc_t drums_params[DRUMS_P_COUNT];
 extern const engine_ops_t drums_engine;

@@ -46,6 +46,10 @@ const param_desc_t drone_params[DRN_P_COUNT] = {
           "height of the air's bands: lower = a muffled rumble of wind and waves, higher = a hiss"),
     PARAM(DRN_P_AIR_RESO, "air_reso", "drone.air_reso", 0.0f, 1.0f, 1.0f, PARAM_LIN, "", 1, NULL,
           "resonance of the air's bands: 1 = as the temperature sets it (whistling when cold), 0 = wide and soft"),
+    PARAM_SEED(DRN_P_SEED, "drone.seed", "its partials' phases, detunes and wanderings"),
+    PARAM_DEVIATION(DRN_P_DEVIATION, "drone.deviation",
+                    "its partials move off the harmonic series (up to a semitone) and get their own levels (up to "
+                    "6 dB), the stretch and the air's bands move"),
 };
 
 
@@ -103,6 +107,8 @@ static const vpoly_ops_t drone_poly_ops = {voice_start, voice_release, voice_lev
 
 /* ---------------- engine_ops ---------------- */
 
+static void drone_character(drone_t *e);
+
 static void drone_init(void *st, float sr)
 {
     drone_t *e = st;
@@ -140,15 +146,40 @@ static void drone_init(void *st, float sr)
         v->fresh = 1;
     }
     vpoly_init(&e->poly, DRN_VOICES, sr, &drone_poly_ops, e);
+    drone_character(e);
 }
 
 static vpoly_t *drone_poly(void *st) { return &((drone_t *)st)->poly; }
 
+/* the instrument its seed and deviation make: the voices' own draws, the departures from the model */
+static void drone_character(drone_t *e)
+{
+    const float dev = e->p[DRN_P_DEVIATION];
+    const uint32_t seed = (uint32_t)e->p[DRN_P_SEED];
+    for (int k = 0; k < DRN_SINES; k++) {
+        const int kp = k < DRN_PARTIALS ? k : k - DRN_PARTIALS; /* a twin moves with its partial */
+        e->dev_cents[k] = kp > 0 && dev > 0.0f ? 100.0f * dev * dsp_deviate(seed, 1u + (uint32_t)kp) : 0.0f;
+        e->dev_amp[k] = dev > 0.0f ? dev * dsp_deviate(seed, 32u + (uint32_t)kp) : 0.0f;
+    }
+    e->dev_stretch = dev > 0.0f ? 0.003f * dev * dsp_deviate(seed, 64u) : 0.0f;
+    for (int b = 0; b < 2; b++)
+        e->dev_air[b] = dev > 0.0f ? fm_exp2(0.5f * dev * dsp_deviate(seed, 65u + (uint32_t)b)) : 1.0f;
+    const uint32_t off = dsp_seed_offset(e->p[DRN_P_SEED]);
+    for (int i = 0; i < DRN_VOICES; i++) {
+        e->v[i].noise = dsp_seed(0xD500u + (uint32_t)i + off);
+        e->v[i].rng = dsp_seed(0xD400u + (uint32_t)i + off);
+    }
+}
+
 static void drone_set_param(void *st, int id, float norm)
 {
     drone_t *e = st;
-    if (id >= 0 && id < DRN_P_COUNT)
-        e->p[id] = param_from_norm(&drone_params[id], norm);
+    if (id < 0 || id >= DRN_P_COUNT)
+        return;
+    const float before = e->p[id];
+    e->p[id] = param_from_norm(&drone_params[id], norm);
+    if ((id == DRN_P_SEED || id == DRN_P_DEVIATION) && e->p[id] != before)
+        drone_character(e);
 }
 
 static void drone_pitch_bend(void *st, float bend) { ((drone_t *)st)->bend = dsp_clampf(bend, -1.0f, 1.0f); }
@@ -188,7 +219,7 @@ static DSP_FAST_CODE void voice_render(drone_t *e, int vi, float *L, float *R)
 
     /* partials: harmonic h (stretched when cold), tilt, density fade-in, wandering level, pitch, place */
     const float tilt = dsp_clampf(dsp_lerp(0.3f, 1.2f, t) + 1.2f * (0.5f - bright) - 0.25f * vm[VM_BRIGHT], 0.0f, 3.0f);
-    const float stretch = 0.0004f * (1.0f - t);
+    const float stretch = 0.0004f * (1.0f - t) + e->dev_stretch;
     const float n_on = 1.0f + dens * (float)(DRN_PARTIALS - 1);
     const float beat_hz = 0.08f + 0.5f * p[DRN_P_MOTION];
     const float g_part = fm_db2lin(p[DRN_P_PARTIALS_LEVEL]);
@@ -199,12 +230,12 @@ static DSP_FAST_CODE void voice_render(drone_t *e, int vi, float *L, float *R)
         const float wa = walk_step(&v->w_amp[k], &v->rng, a, kick);
         const float wp = walk_step(&v->w_pitch[k], &v->rng, a, kick);
         const float wn = walk_step(&v->w_pan[k], &v->rng, a, kick);
-        const float cents = v->detune[k] + depth * 8.0f * wp;
+        const float cents = v->detune[k] + depth * 8.0f * wp + e->dev_cents[k];
         float f = f0 * h * fm_exp2(0.5f * fm_log2(1.0f + stretch * h * h) + cents * (1.0f / 1200.0f));
         if (k >= DRN_PARTIALS)
             f += beat_hz * (k == DRN_PARTIALS ? 1.0f : -1.3f);
         const float on = dsp_clampf(n_on - (float)kp, 0.0f, 1.0f);
-        float amp = on * g_part * fm_exp2(-tilt * fm_log2(h) + depth * 1.5f * wa);
+        float amp = on * g_part * fm_exp2(-tilt * fm_log2(h) + depth * 1.5f * wa + e->dev_amp[k]);
         if (k >= DRN_PARTIALS)
             amp *= 0.6f;
         if (f >= fmax)
@@ -299,7 +330,7 @@ static DSP_FAST_CODE void voice_render(drone_t *e, int vi, float *L, float *R)
         for (int i = 0; i < n; i++)
             tmp[i] = dsp_rand_bipolar(&v->noise);
         for (int b = 0; b < 2; b++) {
-            svf_set(&v->air_bp[b], dsp_clampf(f0 * h_air[b] * air_shift, 40.0f, fmax), q);
+            svf_set(&v->air_bp[b], dsp_clampf(f0 * h_air[b] * air_shift * e->dev_air[b], 40.0f, fmax), q);
             svf_process(&v->air_bp[b], tmp, tmp2, n);
             const float gl = gq * (b ? 0.45f : 0.75f), gr = gq * (b ? 0.75f : 0.45f);
             for (int i = 0; i < n; i++)
@@ -373,7 +404,7 @@ static const engine_stage_t drone_stages[] = {
     {"air", "Air", "source", "air_level air_tone air_reso", "", NULL, "air_level", -60.0f, -6.0f},
     {"sparkles", "Sparkles", "source", "sparkle sparkle_level", "", NULL, "sparkle", 0.0f, 0.15f},
     {"amp", "Amp", "amp", "amp_attack amp_release volume width", "partials body air sparkles", NULL, NULL, 0.0f, 0.0f},
-    {"character", "Character", "filter", "temperature density brightness", "partials body air sparkles", NULL, NULL, 0.0f, 0.0f},
+    {"character", "Character", "filter", "temperature density brightness seed deviation", "partials body air sparkles", NULL, NULL, 0.0f, 0.0f},
     {"motion", "Motion", "mod", "motion depth", "", "partials body air", NULL, 0.0f, 0.0f},
     {"voice", "Voice", "voice", "bend_range", "", NULL, NULL, 0.0f, 0.0f},
 };

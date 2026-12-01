@@ -123,14 +123,10 @@ const param_desc_t piano_params[PIANO_P_COUNT] = {
           "tines: how unevenly the keys are voiced, as on a real instrument: each key's pickup a little off, its tine "
           "a little closer or further, its tone bar tuned a little apart, its decay its own (fixed per key); 0 = "
           "every key alike, 1 = as measured on a recorded instrument"),
-    PARAM(PIANO_P_SEED, "seed", "piano.seed", 1.0f, 9999.0f, 1.0f, PARAM_INT, "", 0, NULL,
-          "the instrument's serial number: the same model made again, with its own soundboard, its own keys and "
-          "tuning (and, with deviation, its own departures from the model); the same seed always gives the same one"),
-    PARAM(PIANO_P_DEVIATION, "deviation", "piano.deviation", 0.0f, 1.0f, 0.0f, PARAM_LIN, "", 1, NULL,
-          "how far this instrument departs from the physical model, drawn from its seed: the strings' stiffness and "
-          "losses follow other laws, the partials move off their places, the hammer's felt, the soundboard, the "
-          "tines' bell and the pickup change; 0 = the model as measured, 0.3 = plausible but unknown, 1 = no such "
-          "instrument"),
+    PARAM_SEED(PIANO_P_SEED, "piano.seed", "its soundboard, its keys and their tuning"),
+    PARAM_DEVIATION(PIANO_P_DEVIATION, "piano.deviation",
+                    "the strings' stiffness and losses follow other laws, the partials move off their places, the "
+                    "hammer's felt, the soundboard, the tines' bell, tone bar and pickup change"),
 };
 
 /* ---------------- a piano's strings and hammers along the keyboard ---------------- */

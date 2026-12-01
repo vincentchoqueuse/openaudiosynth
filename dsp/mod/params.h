@@ -41,6 +41,17 @@ typedef struct {
 #define PARAM(id_, name_, role_, min_, max_, def_, curve_, unit_, rt_, labels_, help_) \
     { (id_), (name_), (min_), (max_), (def_), (curve_), (unit_), (rt_), (labels_), (role_), PARAM_HELP(help_) }
 
+/* The two settings of a physical engine's character (dsp_deviate in dsp/core/dsp.h): its serial number, and how far
+ * it departs from its model; what_ says what moves, in this engine's words. */
+#define PARAM_SEED(id_, role_, what_)                                                                               \
+    PARAM(id_, "seed", role_, 1.0f, 9999.0f, 1.0f, PARAM_INT, "", 0, NULL,                                         \
+          "the instrument's serial number: the same model made again, with its own small differences (" what_ ");" \
+          " the same seed always gives the same one, 1 = the instrument as designed")
+#define PARAM_DEVIATION(id_, role_, what_)                                                                        \
+    PARAM(id_, "deviation", role_, 0.0f, 1.0f, 0.0f, PARAM_LIN, "", 1, NULL,                                      \
+          "how far this instrument departs from its model, drawn from its seed: " what_ "; 0 = the model, 0.3 = " \
+          "plausible but unknown, 1 = no such instrument")
+
 /* Normalized value (clamped to 0..1) -> physical value. */
 float param_from_norm(const param_desc_t *d, float norm);
 /* Physical value -> normalized value 0..1. */

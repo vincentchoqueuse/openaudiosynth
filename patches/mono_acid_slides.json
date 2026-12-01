@@ -7,7 +7,7 @@
   "osc1": {"octave": "8", "waveform": "saw", "level": 0.8},
   "osc2": {"level": 0},
   "osc3": {"level": 0},
-  "filter": {"drive": 0.85, "cutoff": 2674, "resonance": 0.75, "envelope_amount": 4.5, "keytrack": 0},
+  "filter": {"drive": 0.85, "cutoff": 18000, "resonance": 0.75, "envelope_amount": 4.5, "keytrack": 0},
   "filter_env": {"attack": 0.002, "decay": 0.43, "sustain": 0},
   "amp": {"attack": 0.002, "decay": 2.0, "sustain": 0.7, "velocity": 0.4},
   "voice": {"glide": 0.06, "mode": "legato", "drift": 1, "glide_mode": "legato"},

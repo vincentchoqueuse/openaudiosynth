@@ -5,16 +5,79 @@
   "description": "Original FM electric piano: three operator pairs (algorithm 5). A 1:1 pair for the body, a 1:14 pair for the bright tine attack that dies fast, a slightly detuned third pair for chorus; harder playing brightens.",
   "tags": ["keys", "piano", "dark"],
   "fm": {
-    "op1": {"rate1": 96, "rate2": 28, "rate3": 22, "rate4": 40, "level2": 88, "level3": 0, "rate_scaling": 2, "right_depth": 20},
-    "op2": {"rate1": 95, "rate2": 42, "rate3": 30, "rate4": 40, "level2": 70, "level3": 0, "output": 82, "velocity": 6, "rate_scaling": 2},
-    "op3": {"rate1": 96, "rate2": 30, "rate3": 24, "rate4": 40, "level2": 85, "level3": 0, "output": 92, "detune": 9, "rate_scaling": 2},
-    "op4": {"rate1": 98, "rate2": 75, "rate3": 60, "rate4": 50, "level2": 0, "level3": 0, "output": 68, "coarse": 14, "velocity": 6, "rate_scaling": 3},
-    "op5": {"rate1": 96, "rate2": 32, "rate3": 26, "rate4": 40, "level2": 84, "level3": 0, "output": 88, "detune": 4, "rate_scaling": 2},
-    "op6": {"rate1": 95, "rate2": 50, "rate3": 35, "rate4": 40, "level2": 60, "level3": 0, "output": 72, "velocity": 4},
+    "op1": {
+      "rate1": 96,
+      "rate2": 28,
+      "rate3": 22,
+      "rate4": 40,
+      "level2": 88,
+      "level3": 0,
+      "rate_scaling": 2,
+      "right_depth": 20
+    },
+    "op2": {
+      "rate1": 95,
+      "rate2": 42,
+      "rate3": 30,
+      "rate4": 40,
+      "level2": 70,
+      "level3": 0,
+      "output": 82,
+      "velocity": 6,
+      "rate_scaling": 2
+    },
+    "op3": {
+      "rate1": 96,
+      "rate2": 30,
+      "rate3": 24,
+      "rate4": 40,
+      "level2": 85,
+      "level3": 0,
+      "output": 92,
+      "detune": 9,
+      "rate_scaling": 2
+    },
+    "op4": {
+      "rate1": 98,
+      "rate2": 75,
+      "rate3": 60,
+      "rate4": 50,
+      "level2": 0,
+      "level3": 0,
+      "output": 68,
+      "coarse": 14,
+      "velocity": 6,
+      "rate_scaling": 3
+    },
+    "op5": {
+      "rate1": 96,
+      "rate2": 32,
+      "rate3": 26,
+      "rate4": 40,
+      "level2": 84,
+      "level3": 0,
+      "output": 88,
+      "detune": 4,
+      "rate_scaling": 2
+    },
+    "op6": {
+      "rate1": 95,
+      "rate2": 50,
+      "rate3": 35,
+      "rate4": 40,
+      "level2": 60,
+      "level3": 0,
+      "output": 72,
+      "velocity": 4
+    },
     "algorithm": 5
   },
   "output": {"volume": 9.3},
-  "fx": {"chorus": {"mode": "I", "mix": 0.35}, "reverb": {"mix": 0.2, "decay": 0.61875, "size": 0.086}},
+  "fx": {
+    "chorus": {"mode": "I", "mix": 0.35},
+    "reverb": {"mix": 0.2, "decay": 0.61875, "size": 0.086},
+    "delay": {"sync": "1/16"}
+  },
   "tempo": {"bpm": 90},
   "part": {"transpose": 12},
   "macros": [

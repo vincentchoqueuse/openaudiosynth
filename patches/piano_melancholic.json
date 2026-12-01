@@ -3,49 +3,33 @@
   "engine": "piano",
   "name": "piano_melancholic",
   "description": "A grand played softly in a quiet room: rounder hammers, long-ringing strings that the dampers stop gently, the soundboard's warm body, a little hall. Its demo is the opening of an 1890 piano piece by Erik Satie (public domain), transcribed from the score.",
-  "tags": [
-    "piano",
-    "soft",
-    "acoustic",
-    "melancholic"
-  ],
-  "exciter": {
-    "hardness": 0.35,
-    "position": 0.25
-  },
-  "resonator": {
-    "decay": 22,
-    "damping": 0.18,
-    "inharmonicity": 3.0,
-    "unison": 0.8,
-    "aftersound": 0.85,
-    "modes": 64,
-    "release": 0.45
-  },
-  "piano": {
-    "width": 0.5,
-    "phantom": 0.2,
-    "board_tone": -1.5,
-    "decay_track": 0.6
-  },
-  "output": {
-    "volume": -5.9
-  },
+  "tags": ["piano", "soft", "acoustic", "melancholic"],
+  "exciter": {"hardness": 0.35, "position": 0.25},
+  "resonator": {"decay": 22, "damping": 0.18, "inharmonicity": 3, "unison": 0.8, "aftersound": 0.85, "release": 0.45},
+  "output": {"volume": -5.9},
+  "piano": {"phantom": 0.2, "decay_track": 0.6, "board_tone": -1.5},
   "fx": {
-    "reverb": {
-      "mix": 0.15,
-      "decay": 0.55,
-      "damping": 5000,
-      "predelay": 0.025
-    },
-    "rack": {
-      "slot1": "eq",
-      "slot2": "reverb"
-    },
+    "reverb": {"mix": 0.15, "decay": 0.55, "damping": 5000, "predelay": 0.025},
+    "rack": {"slot1": "eq", "slot2": "reverb"},
     "eq": {
       "mode": "on",
-      "low_freq": 120,
-      "low_gain": 4
+      "low_freq": 47.867,
+      "low_gain": -18,
+      "mid1_freq": 140.75,
+      "mid1_gain": 0.9,
+      "high_freq": 7794.1,
+      "high_gain": -0.3
     }
-  }
+  },
+  "tempo": {"bpm": 72},
+  "macros": [
+    {"name": "Hardness", "value": 0.36, "targets": [{"param": "exciter.hardness", "from": 0, "to": 0.7}]},
+    {"name": "Decay", "value": 0.635, "targets": [{"param": "resonator.decay", "from": 6.6901, "to": 30}]},
+    {"name": "Damping", "value": 0.332, "targets": [{"param": "resonator.damping", "from": 0, "to": 1.58}]},
+    {"name": "Unison", "value": 0.2759, "targets": [{"param": "resonator.unison", "from": 0, "to": 2.9}]},
+    {"name": "Aftersound", "value": 0.7, "targets": [{"param": "resonator.aftersound", "from": 0.5, "to": 1}]},
+    {"name": "Damper", "value": 0.5, "targets": [{"param": "resonator.release", "from": 0.089787, "to": 2.2553}]},
+    {"name": "Delay mix", "targets": [{"param": "fx.delay.mix", "from": 0, "to": 1}]},
+    {"name": "Reverb mix", "value": 0.15, "targets": [{"param": "fx.reverb.mix", "from": 0, "to": 1}]}
+  ]
 }

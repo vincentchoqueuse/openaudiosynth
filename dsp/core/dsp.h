@@ -71,6 +71,18 @@ static inline uint32_t dsp_seed(uint32_t x)
     return x ? x : 0x9E3779B9u;
 }
 
+/* ---- An instrument's own departures (seed, deviation): a draw in [-1, 1) fixed by an instrument's seed and what
+ * is drawn (a law, a key, a mode), the same each time: a seed is a serial number, the same model made again with
+ * its own small differences; physical engines scale it by their deviation setting. ---- */
+static inline float dsp_deviate(uint32_t seed, uint32_t what)
+{
+    uint32_t s = dsp_seed(seed * 0x9E3779B1u ^ (what + 1u) * 0x85EBCA77u);
+    return dsp_rand_bipolar(&s);
+}
+/* The offset a seed setting (1, 2, 3...) adds to a fixed draw's own seed: none at 1, so seed 1 is the instrument as
+ * it always was. */
+static inline uint32_t dsp_seed_offset(float seed) { return ((uint32_t)(seed + 0.5f) - 1u) * 0x9E3779B9u; }
+
 /* ---- Interpolation between samples (fractional delays, tables) ---- */
 /* a at t = 0, b at t = 1 */
 static inline float dsp_lerp(float a, float b, float t) { return a + (b - a) * t; }

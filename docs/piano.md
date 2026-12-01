@@ -133,12 +133,34 @@ model.
   stiffness by up to ±8 %, at the default. A repeated note is never a copy. A deterministic random generator keeps
   the renders identical from run to run.
 
-### 1.7 Dampers and pedal
+### 1.7 The instrument: seed and deviation
+
+- **`seed` (1 to 9999).** The instrument's serial number: the same model made again. A different seed draws another
+  soundboard (its colour and its conductance at the bridge), other keys (`key_scatter`) and another tuning of the
+  unison strings. The same seed always gives the same instrument, and seed 1 is the instrument as before. In the
+  web interface, both are in the Character module, and a die next to the seed draws a new one.
+- **`deviation` (0 to 1).** How far the instrument departs from the physical model, drawn from its seed by
+  `dsp_deviate(seed, what)` (`dsp/core/dsp.h`, shared by every physical engine). At 0 it is the calibrated model;
+  around 0.3 it is plausible but unknown; at 1 no such instrument exists. On the acoustic model it moves:
+  - the stiffness law, $B k^2 \to B k^{2 + e}$ with $e$ up to $\pm 0.8$;
+  - the loss law, $b_2 f^2 \to b_2 f^2 (f / 1\text{ kHz})^{e'}$ with $e'$ up to $\pm 0.8$;
+  - every partial of every key, up to 40 cents off (the fundamental stays in tune);
+  - the strike point, up to half an octave either way;
+  - the felt's exponent $p$, up to $\pm 0.6$;
+  - the soundboard's size (up to $\pm 0.6$ octave) and its tilt (up to $\pm 3$ dB per octave).
+
+  On the tines model it moves the bell's three modes (up to half an octave each, so more or less inharmonic), the
+  tone bar's tuning (up to $\pm 3$ cents) and the pickup's field, bent to one side ($u \to u + a\,x^2$).
+
+A new seed or deviation rebuilds the soundboard and the bridge at most every 8 blocks. The notes that follow are
+built on the new instrument.
+
+### 1.8 Dampers and pedal
 
 When a key is released, every mode dies within `damper` ($T_{60}$) at most. From F6 up (note 89), the strings have
 no dampers. The sustain pedal holds the dampers off.
 
-### 1.8 Cost
+### 1.9 Cost
 
 - **Memory:** 72 KB of state for the engine, including 4.3 KB per voice for 16 voices.
 - **CPU:** 16 held notes cost about 13 ns per voice and sample on the Mac, about 1 % of a core. Notes restruck
@@ -225,6 +247,8 @@ No code, data or values come from other piano engines; only published papers.
 - **The strike spread over a width.** It fills the comb notches left by a point strike, so the grands no longer
   sound plucked.
 - **`board_grain`, `unison_scatter`, `variation`.** Each key and each blow of the acoustic piano become their own.
+- **`seed` and `deviation`.** Instruments of the same model, each its own, and departures from the model, drawn
+  from the seed.
 - **`key_scatter` and blow variation on the tines.** Each key of the tine piano is voiced its own way.
 - **The measured model.** ESPRIT on jRhodes3d.
 

@@ -5,7 +5,7 @@
      moved since the sound was loaded; double-click on the
      label or the slider puts that value back. The descriptor's help text is the tooltip.
      A slider is exact to set (slider.js): Shift while dragging is ten times finer, the arrows step it, and a
-     double-click on the value types it (Enter sets it, Escape leaves it). A right-click opens what can be done with it
+     double-click on the value types it (Enter sets it, Escape leaves it). A seed has a die that draws another. A right-click opens what can be done with it
      (paramMenu.js: back to the sound's value or the default, copy and paste, a modulator or a macro to move it).
      A setting that can move live has a "mod" button at the end of its row: it picks a modulator, and the row turns
      from a slider into its lanes, one per modulator in its color (RangeBar: the range it moves the setting over,
@@ -51,6 +51,8 @@
   const used = $derived(steps ? Math.round(session.byName[d.name.replace(/pattern$/, 'steps')] ? session.getP(d.name.replace(/pattern$/, 'steps')) : 16) : 16);
   // a mask kept as a number: its bits by name, each a toggle
   const mask = $derived(Object.entries(MASKS).find(([re]) => new RegExp(re).test(d.name))?.[1] ?? null);
+  // a seed (an instrument's serial number): a die draws another
+  const dice = $derived(d.name === 'seed' || /_seed$/.test(d.name));
   let typing = $state(false); // the value is being typed
   function typed(e) {
     if (e.key === 'Escape') { e.stopPropagation(); typing = false; return; }
@@ -111,7 +113,9 @@
     {:else}
       <span class="val editable" role="button" tabindex="-1" title="double-click: type a value" ondblclick={() => (typing = true)}>{format(d, value)}</span>
     {/if}
-    {#if canMod}<button class="modbtn" title="Move it with an envelope, an LFO, a macro…" aria-label="Modulate {label}"
+    {#if dice}<button class="modbtn" title="Another instrument: a new seed, drawn at random" aria-label="Draw another {label}"
+                      onclick={() => onchange(d.min + Math.floor(Math.random() * (d.max - d.min + 1)))}>🎲</button>{/if}
+        {#if canMod}<button class="modbtn" title="Move it with an envelope, an LFO, a macro…" aria-label="Modulate {label}"
                         onclick={(e) => menu(e, label, modMenu(session, d))}>mod</button>{/if}
   {/if}
 </div>

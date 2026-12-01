@@ -77,6 +77,8 @@ enum {
     PIANO_P_BOARD_GRAIN, PIANO_P_UNISON_SCATTER, PIANO_P_VARIATION,
     /* appended: the tine model's keys, each voiced a little differently */
     PIANO_P_KEY_SCATTER,
+    /* appended: the instrument's serial number and how far it departs from the model */
+    PIANO_P_SEED, PIANO_P_DEVIATION,
     PIANO_P_COUNT
 };
 extern const param_desc_t piano_params[PIANO_P_COUNT];
@@ -129,6 +131,7 @@ typedef struct {
     float bm_f[PIANO_BRIDGE_MODES], bm_kx[PIANO_BRIDGE_MODES], bm_ph[PIANO_BRIDGE_MODES], bm_trend[PIANO_BM_OCT];
     int nbm;
     uint32_t rng;                    /* the blows' variation */
+    float inst_seed, inst_dev;       /* the seed and deviation the board and the bridge were built for */
     int board_on;                    /* 0 once it has fallen silent with no note (no longer computed) */
     float lp_l, lp_r;                /* the tine model's pickup coil and amplifier: a low-pass */
     uint32_t version, blocks;        /* settings changed / blocks rendered */

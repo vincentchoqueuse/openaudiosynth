@@ -36,6 +36,8 @@ definitions shared by the whole engine: block size, memory placement (DTCM/ITCM 
 - `float dsp_rand_bipolar(uint32_t *s)` — Value in [-1, 1).
 - `float dsp_rand_unipolar(uint32_t *s)` — Value in [0, 1).
 - `uint32_t dsp_seed(uint32_t x)` — Mixes an arbitrary seed into a valid (non-zero) xorshift state.
+- `float dsp_deviate(uint32_t seed, uint32_t what)` — ---- An instrument's own departures (seed, deviation): a draw in [-1, 1) fixed by an instrument's seed and what is drawn (a law, a key, a mode), the same each time: a seed is a serial number, the same model made again...
+- `uint32_t dsp_seed_offset(float seed)` — The offset a seed setting (1, 2, 3...) adds to a fixed draw's own seed: none at 1, so seed 1 is the instrument as it always was.
 - `float dsp_lerp(float a, float b, float t)` — a at t = 0, b at t = 1
 - `float dsp_hermite4(float ym1, float y0, float y1, float y2, float t)` — 4-point, 3rd-order Hermite (Catmull-Rom) between y0 (t = 0) and y1 (t = 1), ym1 before y0 and y2 after y1: flatter in the highs than the linear one, for delays read at moving positions
 - `void dsp_ramp_mul(float *restrict x, float g0, float g1, int n)` — x[i] *= g, g going from g0 (excluded) to g1 (reached on the last sample).

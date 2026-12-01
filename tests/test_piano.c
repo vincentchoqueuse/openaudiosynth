@@ -698,6 +698,40 @@ static void tines_keys(float *L, float *R)
           (double)spread[0]);
 }
 
+/* the instrument: another seed is another piano (its board, its keys), the same seed the same one, to the bit; with
+ * deviation it departs from the model but stays in tune (the fundamental keeps its place) and bounded */
+static void instrument(float *L, float *R)
+{
+    const int n = 24000;
+    float *a = malloc(sizeof(float) * (size_t)n), *b = malloc(sizeof(float) * (size_t)n);
+    float *dst[3] = {a, b, L};
+    static const float seed[3] = {1.0f, 2.0f, 2.0f};
+    for (int model = 0; model < 2; model++) {
+        for (int i = 0; i < 3; i++) {
+            start();
+            set_p(PIANO_P_MODEL, model ? (float)PIANO_MODEL_TINE : 0.0f);
+            set_p(PIANO_P_BOARD_GRAIN, 1.0f);
+            set_p(PIANO_P_KEY_SCATTER, 1.0f);
+            set_p(PIANO_P_SEED, seed[i]);
+            set_p(PIANO_P_DEVIATION, 0.6f);
+            render(dst[i], R, 4800); /* the settings in place, the instrument built */
+            midi3(0x90, 60, 90);
+            render(dst[i], R, n);
+        }
+        float d12 = 0.0f, d22 = 0.0f;
+        for (int i = 0; i < n; i++)
+            d12 = fmaxf(d12, fabsf(a[i] - b[i])), d22 = fmaxf(d22, fabsf(b[i] - L[i]));
+        printf("  %s: seed 1 vs 2 differ by %.2g, seed 2 twice by %.2g\n", model ? "tines" : "acoustic", (double)d12,
+               (double)d22);
+        CHECK(d12 > 1e-3f * max_abs(a, n), "%s: seeds 1 and 2 sound alike", model ? "tines" : "acoustic");
+        CHECK(d22 == 0.0f, "%s: the same seed twice differs", model ? "tines" : "acoustic");
+        CHECK(all_finite_bounded(b, n, 1.0f), "%s: deviation: NaN or > 0 dBFS", model ? "tines" : "acoustic");
+        const float f = peak_between(b + 4800, 14400, 261.63f * 0.99f, 261.63f * 1.01f);
+        CHECK(fabsf(f / 261.63f - 1.0f) < 2e-3f, "%s: deviation: C4 at %.2f Hz", model ? "tines" : "acoustic", (double)f);
+    }
+    free(a), free(b);
+}
+
 void suite_piano(void)
 {
     const int n = 48000 * 7; /* the longest test: the bass double decay */
@@ -712,6 +746,7 @@ void suite_piano(void)
     bass_double_decay(L, R);
     voicing(L, R);
     irregular(L, R);
+    instrument(L, R);
     tines_in_tune(L, R);
     tines_pickup(L, R);
     tines_bell(L, R);

@@ -18,6 +18,9 @@
 #define PIANO_BM_ETA 0.02f         /* the board's loss factor (Ege et al. 2013: 1-3 %) */
 #define PIANO_JIT_X 0.08f          /* at full variation, a blow's strike point varies by this fraction */
 #define PIANO_JIT_K 0.16f          /* and its felt's stiffness */
+/* what the deviation draws (dsp_deviate), one id each */
+enum { DEV_STIFF_LAW = 1, DEV_LOSS_LAW, DEV_FELT_P, DEV_STRIKE, DEV_BOARD_SIZE, DEV_BOARD_TONE, DEV_TINE_BELL,
+       DEV_TINE_BEAT = DEV_TINE_BELL + 3, DEV_TINE_PICKUP, DEV_PARTIAL = 64 };
 #define PIANO_PHANTOM_TRIM 0.5f    /* the longitudinal part's level: ff G1 at full coupling near the note's level */
 #define PIANO_SPREAD 0.04f         /* the strike point's spread (felt width, unison strings), fraction of length */
 
@@ -120,6 +123,14 @@ const param_desc_t piano_params[PIANO_P_COUNT] = {
           "tines: how unevenly the keys are voiced, as on a real instrument: each key's pickup a little off, its tine "
           "a little closer or further, its tone bar tuned a little apart, its decay its own (fixed per key); 0 = "
           "every key alike, 1 = as measured on a recorded instrument"),
+    PARAM(PIANO_P_SEED, "seed", "piano.seed", 1.0f, 9999.0f, 1.0f, PARAM_INT, "", 0, NULL,
+          "the instrument's serial number: the same model made again, with its own soundboard, its own keys and "
+          "tuning (and, with deviation, its own departures from the model); the same seed always gives the same one"),
+    PARAM(PIANO_P_DEVIATION, "deviation", "piano.deviation", 0.0f, 1.0f, 0.0f, PARAM_LIN, "", 1, NULL,
+          "how far this instrument departs from the physical model, drawn from its seed: the strings' stiffness and "
+          "losses follow other laws, the partials move off their places, the hammer's felt, the soundboard, the "
+          "tines' bell and the pickup change; 0 = the model as measured, 0.3 = plausible but unknown, 1 = no such "
+          "instrument"),
 };
 
 /* ---------------- a piano's strings and hammers along the keyboard ---------------- */
@@ -206,7 +217,7 @@ static float bridge_grain(const piano_t *e, float f, float x)
 
 static void bridge_build(piano_t *e)
 {
-    uint32_t rng = dsp_seed(0x5B0A7Du);
+    uint32_t rng = dsp_seed(0x5B0A7Du + dsp_seed_offset(e->p[PIANO_P_SEED]));
     int n = 0;
     for (float f = 40.0f; f < 16000.0f && n < PIANO_BRIDGE_MODES; n++) {
         e->bm_f[n] = f;
@@ -239,6 +250,11 @@ static void build(piano_t *e, piano_voice_t *v, int note, int keep)
     const float B = p[PIANO_P_INHARMONICITY] * piano_b(n);
     const float t60 = dsp_clampf(p[PIANO_P_DECAY] * fm_exp2(-(n - 60.0f) * (p[PIANO_P_DECAY_TRACK] / 12.0f)), 0.3f, 40.0f);
     const float b1 = 6.9077553f / t60, b2 = p[PIANO_P_DAMPING] * 6e-7f;
+    /* the deviation: this instrument's own laws (stiffness as k^(2 + e), losses as f^(2 + e')), its partials a little
+     * off their places, its strike point (all from its seed; none at deviation 0) */
+    const float dev = p[PIANO_P_DEVIATION];
+    const uint32_t seed = (uint32_t)p[PIANO_P_SEED];
+    const float ex_b = dev * 0.8f * dsp_deviate(seed, DEV_STIFF_LAW), ex_l = dev * 0.8f * dsp_deviate(seed, DEV_LOSS_LAW);
     const int nstr = piano_strings(note);
     const float as = p[PIANO_P_AFTERSOUND];
     /* the in-phase motion loses more through the bridge, and not only in proportion to the string's own losses (which
@@ -249,7 +265,9 @@ static void build(piano_t *e, piano_voice_t *v, int note, int keep)
     const float bridge = p[PIANO_P_BRIDGE] * fm_exp2(dsp_minf(0.0f, (n - 60.0f) * per_st));
     const float extra = nstr > 1 ? as * (bridge + b1) : 0.0f;
     const float fmax = dsp_minf(PIANO_FMAX, 0.45f * sr);
-    const float xh = p[PIANO_P_STRIKE] * (1.0f + PIANO_JIT_X * p[PIANO_P_VARIATION] * v->jit_x);
+    float xh = p[PIANO_P_STRIKE] * (1.0f + PIANO_JIT_X * p[PIANO_P_VARIATION] * v->jit_x);
+    if (dev > 0.0f)
+        xh = dsp_clampf(xh * fm_exp2(0.5f * dev * dsp_deviate(seed, DEV_STRIKE)), 0.04f, 0.35f);
     const float xb = dsp_clampf((n - 21.0f) * (1.0f / 87.0f), 0.0f, 1.0f), fb = p[PIANO_P_BOARD_SIZE];
     const float grain = p[PIANO_P_BOARD_GRAIN];
     float qk[PIANO_MODES]; /* each partial's share of the bridge loss */
@@ -258,7 +276,12 @@ static void build(piano_t *e, piano_voice_t *v, int note, int keep)
     int k = 0;
     for (; k < nmax; k++) {
         const float kk = (float)(k + 1);
-        const float ratio = kk * fm_exp2(0.5f * fm_log2((1.0f + B * kk * kk) * norm));
+        float ratio = kk * fm_exp2(0.5f * fm_log2((1.0f + B * kk * kk) * norm));
+        if (dev > 0.0f) {
+            ratio = kk * fm_exp2(0.5f * fm_log2((1.0f + B * kk * kk * fm_exp2(ex_b * fm_log2(kk))) * norm));
+            if (k > 0) /* up to 40 cents off, each partial of each key */
+                ratio *= fm_exp2(dev * (40.0f / 1200.0f) * dsp_deviate(seed, DEV_PARTIAL + 128u * (uint32_t)note + (uint32_t)k));
+        }
         const float f = f0 * ratio;
         if (f >= fmax)
             break;
@@ -286,14 +309,15 @@ static void build(piano_t *e, piano_voice_t *v, int note, int keep)
     for (int j = 0; j < k; j++) {
         const float f = f0 * v->ratio[j];
         qk[j] *= qn;
-        v->radius[j] = radius_of(b2 * f * f + (b1 + extra) * qk[j], sr);
+        const float law = dev > 0.0f ? fm_exp2(ex_l * fm_log2(f * (1.0f / 1000.0f))) : 1.0f;
+        v->radius[j] = radius_of(b2 * f * f * law + (b1 + extra) * qk[j], sr);
         mode_set(&v->mode[j], f, v->radius[j], inv_sr);
     }
     /* the secondary bank: the strings out of phase (several strings: mistuned, no extra bridge loss) or the second
      * polarization (one string: a hair apart, a little less lossy), driven quietly by the same hammer */
     const int ns = k < PIANO_SEC ? k : PIANO_SEC;
     const float cents = nstr > 1 ? p[PIANO_P_UNISON] : 0.4f * p[PIANO_P_UNISON];
-    uint32_t tune = dsp_seed(0x7E11u + 977u * (uint32_t)note); /* a key's tuning: the same each time it is played */
+    uint32_t tune = dsp_seed(0x7E11u + 977u * (uint32_t)note + dsp_seed_offset(p[PIANO_P_SEED])); /* a key's tuning: the same each time it is played */
     const float level = nstr > 1 ? 0.03f + 0.12f * as : 0.04f;
     const float loss = nstr > 1 ? 1.0f : 0.7f;
     for (int j = 0; j < ns; j++) {
@@ -391,12 +415,17 @@ static float note_f0(const piano_t *e, int note, float vm_pitch)
  * time); a new size rebuilds the frequencies and keeps the states. */
 static void board_build(piano_t *e)
 {
-    const float sr = e->sr, inv_sr = 1.0f / sr, size = e->p[PIANO_P_BOARD_SIZE];
-    const float damping = e->p[PIANO_P_BOARD_DAMPING], tone = e->p[PIANO_P_BOARD_TONE] * (1.0f / 6.0206f); /* dB to x2 */
+    const float dev = e->p[PIANO_P_DEVIATION];
+    const uint32_t seed = (uint32_t)e->p[PIANO_P_SEED];
+    const float size = e->p[PIANO_P_BOARD_SIZE] * (dev > 0.0f ? fm_exp2(0.6f * dev * dsp_deviate(seed, DEV_BOARD_SIZE)) : 1.0f);
+    const float sr = e->sr, inv_sr = 1.0f / sr;
+    const float tone = (e->p[PIANO_P_BOARD_TONE] + (dev > 0.0f ? 3.0f * dev * dsp_deviate(seed, DEV_BOARD_TONE) : 0.0f)) *
+                       (1.0f / 6.0206f); /* dB to x2 */
+    const float damping = e->p[PIANO_P_BOARD_DAMPING];
     const float lo = 45.0f / size, hi = dsp_minf(11000.0f / size, 0.42f * sr);
     const float step = fm_log2(hi / lo) / (float)(PIANO_BOARD - 1);
     for (int ch = 0; ch < 2; ch++) {
-        uint32_t rng = dsp_seed(0xB0A2Du + 7919u * (uint32_t)ch);
+        uint32_t rng = dsp_seed(0xB0A2Du + 7919u * (uint32_t)ch + dsp_seed_offset(e->p[PIANO_P_SEED]));
         float power = 0.0f;
         for (int k = 0; k < PIANO_BOARD; k++) {
             const float f = lo * fm_exp2(step * ((float)k + 0.45f * dsp_rand_bipolar(&rng)));
@@ -416,10 +445,19 @@ static void board_build(piano_t *e)
         for (int k = 0; k < PIANO_BOARD; k++)
             e->board_g[ch][k] *= norm;
     }
-    e->board_size = size;
+    e->board_size = e->p[PIANO_P_BOARD_SIZE];
     e->board_damping = damping;
     e->board_tone = e->p[PIANO_P_BOARD_TONE];
     e->board_built = e->blocks;
+}
+
+/* the instrument its seed and deviation make: its soundboard and its bridge */
+static void instrument_build(piano_t *e)
+{
+    board_build(e);
+    bridge_build(e);
+    e->inst_seed = e->p[PIANO_P_SEED];
+    e->inst_dev = e->p[PIANO_P_DEVIATION];
 }
 
 /* the voices' sum through the board, the dry part kept as 1 - amount; skipped once silent with no note */
@@ -504,12 +542,14 @@ typedef struct { float u0, bark, decay, beat; } tine_key_t;
 static tine_key_t tine_key(const piano_t *e, int note)
 {
     const float *p = e->p, s = p[PIANO_P_KEY_SCATTER];
-    uint32_t r = dsp_seed(0x71E5u + 131u * (uint32_t)note);
+    uint32_t r = dsp_seed(0x71E5u + 131u * (uint32_t)note + dsp_seed_offset(p[PIANO_P_SEED]));
     tine_key_t k;
     k.u0 = p[PIANO_P_VOICING] + s * TINE_SCATTER_U * dsp_rand_bipolar(&r);
     k.bark = p[PIANO_P_BARK] * fm_exp2(s * TINE_SCATTER_B * dsp_rand_bipolar(&r));
     k.decay = fm_exp2(s * TINE_SCATTER_D * dsp_rand_bipolar(&r));
     k.beat = p[PIANO_P_BEAT] * (1.0f + s * TINE_SCATTER_T * dsp_rand_bipolar(&r));
+    if (p[PIANO_P_DEVIATION] > 0.0f)
+        k.beat += 3.0f * p[PIANO_P_DEVIATION] * dsp_deviate((uint32_t)p[PIANO_P_SEED], DEV_TINE_BEAT);
     return k;
 }
 
@@ -531,7 +571,9 @@ static void tine_build(piano_t *e, piano_voice_t *v, int note)
     int k = 0;
     for (; k < PIANO_TINE_MODES; k++) {
         const int shape = k < 2 ? 0 : k - 1;
-        const float r = k == 1 ? fm_exp2(key.beat * (1.0f / 1200.0f)) : ratio[k];
+        float r = k == 1 ? fm_exp2(key.beat * (1.0f / 1200.0f)) : ratio[k];
+        if (k >= 2 && p[PIANO_P_DEVIATION] > 0.0f) /* the bell: up to half an octave off, more or less inharmonic */
+            r *= fm_exp2(0.5f * p[PIANO_P_DEVIATION] * dsp_deviate((uint32_t)p[PIANO_P_SEED], DEV_TINE_BELL + (uint32_t)k - 2u));
         const float f = f0 * r;
         if (f >= fmax)
             break;
@@ -686,6 +728,9 @@ static void voice_start(void *eng, int vi, int note, float vel, int hard)
         mh = along_keys(KEYS(HAMMER_M), n) * e->p[PIANO_P_HAMMER_MASS];
         v->felt_k = along_keys(KEYS(FELT_K), n) * hard_k * (1.0f + PIANO_JIT_K * e->p[PIANO_P_VARIATION] * v->jit_k);
         v->felt_p = along_keys(KEYS(FELT_P), n);
+        if (e->p[PIANO_P_DEVIATION] > 0.0f)
+            v->felt_p = dsp_maxf(1.5f, v->felt_p + 0.6f * e->p[PIANO_P_DEVIATION] *
+                                                 dsp_deviate((uint32_t)e->p[PIANO_P_SEED], DEV_FELT_P));
         speed = dsp_maxf(0.1f, 5.0f * blow);
     }
     v->kh = 1.0f / (mh * e->sr * e->sr);
@@ -983,6 +1028,17 @@ static DSP_FAST_CODE void tine_pickup(piano_t *e, piano_voice_t *v, const float 
     /* the voltage grows with the frequency; half of that is taken back (the bass's harmonics would be too loud) */
     const float k = TINE_GAIN * e->sr / (FM_TWO_PI * fm_exp2(0.5f * fm_log2(v->f0 * 261.63f)) * v->tine_bark);
     float prev = v->phi_prev;
+    const float dev = e->p[PIANO_P_DEVIATION];
+    if (dev > 0.0f) { /* the deviation: a pole that is not symmetric, the field bent to one side */
+        const float a = 0.5f * dev * dsp_deviate((uint32_t)e->p[PIANO_P_SEED], DEV_TINE_PICKUP);
+        for (int i = 0; i < n; i++) {
+            const float x = q[i] * c, u = x + u0 + a * x * x, ph = fm_exp2(-FM_LOG2E * u * u);
+            y[i] = k * (ph - prev);
+            prev = ph;
+        }
+        v->phi_prev = prev;
+        return;
+    }
     for (int i = 0; i < n; i++) {
         const float u = q[i] * c + u0, ph = fm_exp2(-FM_LOG2E * u * u);
         y[i] = k * (ph - prev);
@@ -1047,8 +1103,7 @@ static void piano_init(void *st, float sample_rate)
     for (int ch = 0; ch < 2; ch++)
         for (int k = 0; k < PIANO_BOARD; k++)
             reso_clear(&e->board[ch][k]);
-    board_build(e);
-    bridge_build(e);
+    instrument_build(e);
     e->rng = dsp_seed(0xB10Bu);
     e->board_prev = e->p[PIANO_P_SOUNDBOARD];
     e->board_on = 0;
@@ -1114,6 +1169,8 @@ static DSP_FAST_CODE void piano_render(void *st, float *L, float *R)
     board_render(e, l, r);
     for (int i = 0; i < SYNTH_BLOCK; i++)
         L[i] += l[i], R[i] += r[i];
+    if ((e->inst_seed != e->p[PIANO_P_SEED] || e->inst_dev != e->p[PIANO_P_DEVIATION]) && e->blocks - e->board_built >= 8u)
+        instrument_build(e); /* another instrument: its board and bridge (the next notes are built on them) */
     if (tines) {
         const float a = fm_onepole(FM_TWO_PI * e->p[PIANO_P_TONE] / e->sr);
         float yl = e->lp_l, yr = e->lp_r;
@@ -1128,6 +1185,7 @@ static DSP_FAST_CODE void piano_render(void *st, float *L, float *R)
 }
 
 static const engine_stage_t piano_stages[] = {
+    {"character", "Character", "source", "seed deviation", "", NULL, NULL, 0.0f, 0.0f},
     {"hammer", "Hammer", "source", "hardness strike hammer_mass velocity_curve variation", "", NULL, NULL, 0.0f, 0.0f},
     {"strings", "Strings", "filter", "decay damping inharmonicity unison unison_scatter aftersound partials phantom bridge bass_sustain decay_track", "hammer", NULL, NULL, 0.0f, 0.0f},
     {"board", "Soundboard", "filter", "soundboard board_size board_damping board_tone board_grain", "strings", NULL, NULL, 0.0f, 0.0f},

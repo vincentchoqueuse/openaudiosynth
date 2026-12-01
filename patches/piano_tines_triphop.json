@@ -22,7 +22,7 @@
   },
   "fx": {
     "chorus": {"mode": "I", "mix": 0.721},
-    "reverb": {"mix": 0.2, "decay": 0.55, "damping": 3500, "predelay": 0.02, "type": "room"},
+    "reverb": {"mix": 0.26, "decay": 0.55, "damping": 3500, "predelay": 0.02, "type": "room"},
     "rack": {
       "slot1": "drive",
       "slot2": "chorus",
@@ -41,14 +41,14 @@
       "slot15": "limiter"
     },
     "gain": {"level": 6},
-    "drive": {"amount": 8.1, "mix": 0.543},
+    "drive": {"amount": 7.2, "mix": 0.5},
     "eq": {"low_freq": 36.21, "low_gain": -14.6, "mid1_freq": 299.82, "mid1_gain": 1.5},
     "autopan": {"sync": "1/8"}
   },
   "tempo": {"bpm": 68},
   "event": {"dynamics": {"mode": "on", "curve": 0.362}},
   "mlfo1": {"rate": 2.5588},
-  "route1": {"source": "mlfo1", "destination": "fx.gain.level", "from": -2.448, "to": -12.144},
+  "route1": {"source": "mlfo1", "destination": "fx.gain.level", "from": -3.9, "to": -10.7},
   "macros": [
     {"name": "Hardness", "value": 0.836, "targets": [{"param": "exciter.hardness", "from": 0, "to": 1}]},
     {"name": "Decay", "value": 0.451, "targets": [{"param": "resonator.decay", "from": 1.8246, "to": 19.731}]},
@@ -57,6 +57,6 @@
     {"name": "Aftersound", "value": 0.5, "targets": [{"param": "resonator.aftersound", "from": 0.15, "to": 0.85}]},
     {"name": "Damper", "value": 0.193, "targets": [{"param": "resonator.release", "from": 0.035915, "to": 0.90214}]},
     {"name": "Delay mix", "targets": [{"param": "fx.delay.mix", "from": 0, "to": 1}]},
-    {"name": "Reverb mix", "value": 0.2, "targets": [{"param": "fx.reverb.mix", "from": 0, "to": 1}]}
+    {"name": "Reverb mix", "value": 0.26, "targets": [{"param": "fx.reverb.mix", "from": 0, "to": 1}]}
   ]
 }

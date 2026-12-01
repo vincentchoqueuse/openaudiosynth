@@ -79,9 +79,10 @@ const param_desc_t piano_params[PIANO_P_COUNT] = {
     PARAM(PIANO_P_HAMMER_MASS, "hammer_mass", "piano.hammer_mass", 0.25f, 4.0f, 1.0f, PARAM_EXP, "", 1, NULL,
           "weight of the hammers relative to a grand's: heavier ones stay longer on the string (rounder, darker, "
           "louder), lighter ones bounce off quickly (brighter, thinner)"),
-    PARAM(PIANO_P_VELOCITY_CURVE, "velocity_curve", "piano.velocity_curve", 0.5f, 3.0f, 1.5f, PARAM_EXP, "", 1, NULL,
+    PARAM(PIANO_P_VELOCITY_CURVE, "velocity_curve", "piano.velocity_curve", 0.5f, 3.0f, 1.1f, PARAM_EXP, "", 1, NULL,
           "how the velocity sets the hammer's speed (speed = velocity^curve): below 1 even a light touch is loud, "
-          "1.5 = a piano, 3 = a wide range, soft notes very soft"),
+          "1.1 = a recorded grand (its level within 1.3 dB from velocity 30 to 124), 3 = a wide range, soft notes "
+          "very soft"),
     PARAM(PIANO_P_BOARD_DAMPING, "board_damping", "piano.board_damping", 0.25f, 4.0f, 1.0f, PARAM_EXP, "", 1, NULL,
           "damping of the soundboard's resonances: low = a case that rings and booms, high = a dry, tight body"),
     PARAM(PIANO_P_BOARD_TONE, "board_tone", "piano.board_tone", -6.0f, 6.0f, 0.0f, PARAM_LIN, "dB", 1, NULL,

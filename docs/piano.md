@@ -59,6 +59,11 @@ the contact time, and with it the brightness, follows the blow. The hammer leave
   $1.5 \times 10^8$ to $2 \times 10^{11}$. $p$ rises from 2.2 to 3.0.
 - **Settings.** `hardness` multiplies $K$ by $2^{4(h - 0.5)}$; `hammer_mass` multiplies $m_h$.
 - **Speed.** The hammer arrives at 0.1 to 5 m/s, as $\text{velocity}^{\,\texttt{velocity\_curve}}$.
+  `velocity_curve` is 1.1 by default, fitted with `tools/piano_velocity.py` on a recorded grand, eight velocity
+  layers from 30 to 124: the attack's level stays within about 1.3 dB of the recording's, and so does how the timbre
+  brightens. A curve of 1.5 to 1.8 left the soft notes 6 to 8 dB too quiet and too dull, so a quiet piece lost its
+  nuances. A heavy hammer (`hammer_mass` 1.6) also brightened too much with the blow; a dark piano is better made
+  with the soundboard's tone than with the hammer.
 
 **Strike position.** The hammer meets mode $k$ in proportion to $\sin(k\pi x_h)$ (eq. 14). A point strike leaves the
 modes with a node at $x_h$ silent, a comb that sounded like a plucked string. Our 8th partial was 17 to 20 dB below a
@@ -228,6 +233,7 @@ velocity layers. `bark`, `bell` and `decay` stay active on top.
 | tool | what it compares |
 |---|---|
 | `tools/piano_partials.py` | the decay of partials 1, 2, 4, 8, early (0.1–0.6 s) and late (1.5–4 s), in dB/s |
+| `tools/piano_velocity.py` | the attack's level and brightness against the velocity, eight layers |
 | `tools/piano_irregularity.py` | the partials' fine structure after the trend: level spread, decay spread, beat depth |
 | `tools/tines_measure.py` | the ESPRIT analysis of a tine piano, its resynthesis error, the C table |
 

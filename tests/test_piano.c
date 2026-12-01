@@ -119,7 +119,8 @@ static void hammer(float *L, float *R)
     printf("  C4 pp / mf / ff: %.1f / %.1f / %.1f dBFS rms, centroid %.0f / %.0f / %.0f Hz\n", (double)(20.0f * log10f(level[0])),
            (double)(20.0f * log10f(level[1])), (double)(20.0f * log10f(level[2])), (double)bright[0], (double)bright[1],
            (double)bright[2]);
-    CHECK(level[0] < level[1] && level[1] < level[2] && db(level[2], level[0]) > 20.0f, "pp..ff: %.1f dB only",
+    /* a recorded grand (tools/piano_velocity.py, Salamander): about 14 dB from velocity 30 to 124 at C4 */
+    CHECK(level[0] < level[1] && level[1] < level[2] && db(level[2], level[0]) > 15.0f, "pp..ff: %.1f dB only",
           (double)db(level[2], level[0]));
     CHECK(bright[0] < bright[1] && bright[1] < bright[2] && bright[2] > 1.5f * bright[0], "pp..ff centroid %.0f .. %.0f Hz",
           (double)bright[0], (double)bright[2]);
@@ -571,6 +572,7 @@ static void measured(float *L, float *R)
     for (int k = 0; k < 2; k++) { /* soft, hard */
         start();
         set_p(PIANO_P_MODEL, (float)PIANO_MODEL_MEASURED);
+        set_p(PIANO_P_VELOCITY_CURVE, 1.5f); /* the layers and their brightness, on a clear range */
         tine_note(L, R, 50, k ? 120 : 30, 24000);
         const float f0 = 440.0f * powf(2.0f, (50.0f - 69.0f) / 12.0f);
         lev[k] = rms(L + 2400, 9600);
@@ -583,6 +585,7 @@ static void measured(float *L, float *R)
           "(%.1f / %.1f dB)", (double)lev[1], (double)lev[0], (double)h2[1], (double)h2[0]);
     start();
     set_p(PIANO_P_MODEL, (float)PIANO_MODEL_MEASURED);
+    set_p(PIANO_P_VELOCITY_CURVE, 1.5f);
     tine_note(L, R, 50, 120, 24000);
     CHECK(L[12000] == again[1], "measured: not deterministic");
     float with[2];

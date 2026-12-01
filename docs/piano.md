@@ -160,12 +160,33 @@ model.
 A new seed or deviation rebuilds the soundboard and the bridge at most every 8 blocks. The notes that follow are
 built on the new instrument.
 
-### 1.8 Dampers and pedal
+### 1.8 Sympathetic strings (the pedal's halo)
+
+The strings no hammer struck still sit on the bridge. When their dampers are off, they answer the partials of the
+struck notes that fall on theirs and keep ringing after them (Bank et al. 2010, Sec. VI; Zambon, Lehtonen & Bank,
+DAFx 2008). Their dampers are off under the sustain pedal, and always on the top keys, which have none.
+
+The model is a bank of 178 resonators:
+- each key's fundamental, the 2nd partials up to B4 and the 3rd up to B3;
+- tuned with the strings' own stretch, and ringing as long as a free string;
+- driven by the voices' bridge force: the force is low-passed and taken every 4th sample, so the bank runs at a
+  quarter of the sample rate (12 kHz), and its output is interpolated back.
+
+A resonator's input gain is $1 - r$ of its free radius, so its answer at resonance does not depend on how long it
+rings. A key that sounds by itself is damped in the bank, so it does not double its own voice. A damped resonator
+that has fallen silent is skipped.
+
+- **`sympathy`** sets the level (0.5 by default, 1 on `piano_mellow`). A C3 held 0.5 s under the pedal leaves its
+  free strings ringing about 31 dB below the held note, 1 to 2 s later. Without the pedal, they are about
+  117 dB below.
+- **Cost:** a few % of the piano's own; a 75 s pedalled piece renders in 0.74 s instead of 0.72 s on the Mac.
+
+### 1.9 Dampers and pedal
 
 When a key is released, every mode dies within `damper` ($T_{60}$) at most. From F6 up (note 89), the strings have
 no dampers. The sustain pedal holds the dampers off.
 
-### 1.9 Cost
+### 1.10 Cost
 
 - **Memory:** 72 KB of state for the engine, including 4.3 KB per voice for 16 voices.
 - **CPU:** 16 held notes cost about 13 ns per voice and sample on the Mac, about 1 % of a core. Notes restruck
@@ -253,6 +274,8 @@ No code, data or values come from other piano engines; only published papers.
 - **The strike spread over a width.** It fills the comb notches left by a point strike, so the grands no longer
   sound plucked.
 - **`board_grain`, `unison_scatter`, `variation`.** Each key and each blow of the acoustic piano become their own.
+- **The velocity response and the sympathetic strings.** Velocity fitted on eight layers of a recorded grand; the
+  pedal carried by the clips, and the free strings' halo.
 - **`seed` and `deviation`.** Instruments of the same model, each its own, and departures from the model, drawn
   from the seed.
 - **`key_scatter` and blow variation on the tines.** Each key of the tine piano is voiced its own way.
@@ -266,8 +289,7 @@ Ranked by expected gain against cost on the STM32:
    filling in at the attack (about 5 ms).
 2. **Bridge coupling as a matrix** between the strings and both polarizations (Weinreich 1977). Today the two banks
    are independent, and our beats are about 1 dB weaker than the recordings'.
-3. **Sympathetic resonance** of the undamped strings under the pedal, and the noises of release, pedal and
-   hammer impact.
+3. **The noises of release, pedal and hammer impact** (the sympathetic strings are done, section 1.8).
 4. **A felt with a stiff core,** fitted on several dynamics.
 
 ## References

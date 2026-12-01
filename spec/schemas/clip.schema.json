@@ -36,7 +36,7 @@
     },
     "notes": {
       "type": "array",
-      "maxItems": 256,
+      "maxItems": 1024,
       "items": {
         "type": "object",
         "required": [
@@ -62,6 +62,29 @@
             "type": "number",
             "minimum": 1,
             "maximum": 127
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "pedal": {
+      "type": "array",
+      "maxItems": 1024,
+      "description": "the sustain pedal (CC 64) held down from start for length, in beats; notes and pedal presses together: 1024 at most",
+      "items": {
+        "type": "object",
+        "required": [
+          "start",
+          "length"
+        ],
+        "properties": {
+          "start": {
+            "type": "number",
+            "minimum": 0
+          },
+          "length": {
+            "type": "number",
+            "exclusiveMinimum": 0
           }
         },
         "additionalProperties": false

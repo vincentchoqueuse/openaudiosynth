@@ -524,7 +524,7 @@ static int patch_read_clip(const json_t *c, patch_t *p, char *err, size_t errlen
     int i = 0;
     for (const json_t *n = notes->child; n; n = n->next, i++) {
         if (i >= PATCH_MAX_CLIP) {
-            snprintf(err, errlen, "a clip holds %d notes at most", PATCH_MAX_CLIP);
+            snprintf(err, errlen, "a clip holds %d notes and pedal presses at most", PATCH_MAX_CLIP);
             return -1;
         }
         const json_t *pi = json_get(n, "pitch"), *st = json_get(n, "start"), *ln = json_get(n, "length");
@@ -540,6 +540,31 @@ static int patch_read_clip(const json_t *c, patch_t *p, char *err, size_t errlen
         p->clip[i][1] = (float)st->num;
         p->clip[i][2] = (float)ln->num;
         p->clip[i][3] = ve ? (float)ve->num : 100.0f;
+    }
+    /* the sustain pedal: [{start, length}] in beats, held down over each */
+    const json_t *pedal = json_get(c, "pedal");
+    if (pedal) {
+        if (pedal->type != JSON_ARR) {
+            snprintf(err, errlen, "a clip's pedal is [{start, length}] (beats)");
+            return -1;
+        }
+        int k = 0;
+        for (const json_t *n = pedal->child; n; n = n->next, i++, k++) {
+            if (i >= PATCH_MAX_CLIP) {
+                snprintf(err, errlen, "a clip holds %d notes and pedal presses at most", PATCH_MAX_CLIP);
+                return -1;
+            }
+            const json_t *st = json_get(n, "start"), *ln = json_get(n, "length");
+            if (!st || st->type != JSON_NUM || !(st->num >= 0.0 && st->num <= 1024.0) || !ln || ln->type != JSON_NUM ||
+                !(ln->num > 0.0 && ln->num <= 1024.0)) {
+                snprintf(err, errlen, "pedal[%d]: start >= 0 and length > 0 (beats)", k);
+                return -1;
+            }
+            p->clip[i][0] = (float)PATCH_PEDAL;
+            p->clip[i][1] = (float)st->num;
+            p->clip[i][2] = (float)ln->num;
+            p->clip[i][3] = 127.0f;
+        }
     }
     p->clip_n = i;
     return 0;
@@ -735,17 +760,25 @@ int patch_parse_note(const char *t, int len)
     return n >= 0 && n <= 127 ? n : -1;
 }
 
+void patch_clip_event(seq_t *s, const float *n, float spb)
+{
+    if ((int)n[0] == PATCH_PEDAL) {
+        seq_midi(s, n[1] * spb, 0xB0, 64, 127);
+        seq_midi(s, (n[1] + n[2]) * spb, 0xB0, 64, 0);
+        return;
+    }
+    const int vel = (int)n[3];
+    const float dur = n[2] * spb - 0.002f;
+    seq_note(s, n[1] * spb, (int)n[0], vel < 1 ? 1 : vel > 127 ? 127 : vel, dur > 0.001f ? dur : 0.001f);
+}
+
 float patch_audition(const patch_t *p, const char *notes, seq_t *s, char *err, size_t errlen)
 {
     if (!notes && p->clip_n > 0) { /* the clip: its notes, each ending 2 ms early (a repeated pitch is never cut) */
         const float spb = 60.0f / p->bpm;
-        for (int i = 0; i < p->clip_n; i++) {
-            const float *n = p->clip[i];
-            if (n[1] >= p->clip_beats)
-                continue; /* past the end: not played */
-            const float dur = n[2] * spb - 0.002f;
-            seq_note(s, n[1] * spb, (int)n[0], (int)n[3], dur > 0.001f ? dur : 0.001f);
-        }
+        for (int i = 0; i < p->clip_n; i++)
+            if (p->clip[i][1] < p->clip_beats) /* past the end: not played */
+                patch_clip_event(s, p->clip[i], spb);
         return p->clip_beats * spb;
     }
     const char *src = notes ? notes : p->notes;

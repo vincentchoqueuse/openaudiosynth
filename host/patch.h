@@ -13,7 +13,8 @@
 #define PATCH_MAX_PARAMS 512
 #define PATCH_MACROS 8 /* the part's macros (dsp/mod/partmod.h) */
 #define PATCH_MACRO_NAME 32
-#define PATCH_MAX_CLIP 256 /* notes of a patch's clip */
+#define PATCH_MAX_CLIP 1024 /* notes (and pedal presses) of a patch's clip */
+#define PATCH_PEDAL 128     /* a clip entry of this pitch is the sustain pedal held from start for length (CC 64) */
 
 typedef struct {
     const engine_ops_t *engine;
@@ -37,7 +38,7 @@ typedef struct {
     /* the clip: MIDI notes in beats, played instead of the phrase */
     int clip_n;                      /* 0: no clip */
     float clip_beats;                /* its length (the loop of the web sequencer) */
-    float clip[PATCH_MAX_CLIP][4];   /* pitch, start (beats), length (beats), velocity */
+    float clip[PATCH_MAX_CLIP][4];   /* pitch (PATCH_PEDAL: the pedal), start (beats), length (beats), velocity */
 } patch_t;
 
 /* How the host finds the sample kit a patch names (host/kitfile.c's kitfile_find on the Mac): set by the tool
@@ -85,6 +86,10 @@ int patch_resolve_routes(patch_t *p, char *err, size_t errlen);
 const param_desc_t *patch_route_dest(const engine_ops_t *en, int dst_plus1);
 float patch_route_units(const param_desc_t *d, float norm);
 float patch_route_norm(const param_desc_t *d, float units);
+
+/* One entry of a clip (pitch, start and length in beats, velocity) into s at spb seconds a beat: a note ending 2 ms early
+ * (a note starting where another of its pitch ends is never cut), or the sustain pedal down then up (PATCH_PEDAL). */
+void patch_clip_event(seq_t *s, const float *n, float spb);
 
 /* Adds engine selection + parameter events at t = 0. */
 void patch_apply(const patch_t *p, seq_t *s);

@@ -78,8 +78,10 @@ it is, Demo puts the sound's demo in it, saving a sound into the library saves t
 ```
 
 Pitch MIDI (60 = C4), start and length in beats, velocity 1..127 (default 100), length the clip and its loop, at
-most 256 notes; grid and key are the piano roll's. Each note ends 2 ms early when played (a repeated pitch is
-never cut). Schema: `spec/schemas/clip.schema.json`.
+most 1024 notes and pedal presses; grid and key are the piano roll's. Each note ends 2 ms early when played (a
+repeated pitch is never cut). An optional `"pedal": [{ "start": 0, "length": 4 }, …]` holds the sustain pedal
+(CC 64) down over each press, in beats: a MIDI file imported in the browser keeps its pedal (and its tempo changes,
+moving the notes so that a played rubato survives). Schema: `spec/schemas/clip.schema.json`.
 
 Render: `./build-host/host/synth_render --patch patches/va_acid_bass.json --out build-host/renders/x.wav`
 plays the patch with its demo (`clips/<name>.json` beside `patches/`); `--clip FILE` plays another clip,

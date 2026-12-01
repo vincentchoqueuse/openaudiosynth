@@ -1,6 +1,7 @@
 // seqExport.js — the sequence as a MIDI clip, pure functions shared by the page and web/test_seq_export.mjs: notes
 // {pitch (MIDI 0..127), start and length in beats, velocity 1..127} over a length that is also the loop; the
-// JSON document of the JSON tab (toDoc / fromDoc, with messages that say what is wrong); the scale shown by the
+// JSON document of the JSON tab (toDoc / fromDoc, with messages that say what is wrong; the sustain pedal as a list of
+// presses {start, length}); the scale shown by the
 // piano roll; the old grid sequences turned into notes; and a self-contained song (songs/ format) for export.
 
 export const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -32,13 +33,16 @@ export function toDoc(s) {
     grid: s.free ? 'off' : (GRIDS.find((g) => g[1] === s.grid) ?? GRIDS[1])[0], key: `${NAMES[s.root]} ${s.scale}`,
     notes: [...s.notes].sort((a, b) => a.start - b.start || b.pitch - a.pitch)
       .map((n) => ({ pitch: n.pitch, start: r6(n.start), length: r6(n.length), velocity: n.velocity })),
+    ...(s.pedal?.length ? { pedal: [...s.pedal].sort((a, b) => a.start - b.start).map((q) => ({ start: r6(q.start), length: r6(q.length) })) } : {}),
   };
 }
 export function docText(s) {
-  const d = toDoc(s), { notes, ...head } = d;
+  const d = toDoc(s), { notes, pedal, ...head } = d;
   const top = JSON.stringify(head, null, 2).slice(0, -2); // without the closing brace
   const lines = notes.map((n) => `    { "pitch": ${n.pitch}, "start": ${n.start}, "length": ${n.length}, "velocity": ${n.velocity} }`);
-  return `${top},\n  "notes": [${lines.length ? '\n' + lines.join(',\n') + '\n  ' : ''}]\n}\n`;
+  const held = (pedal ?? []).map((q) => `    { "start": ${q.start}, "length": ${q.length} }`);
+  return `${top},\n  "notes": [${lines.length ? '\n' + lines.join(',\n') + '\n  ' : ''}]` +
+    (held.length ? `,\n  "pedal": [\n${held.join(',\n')}\n  ]` : '') + '\n}\n';
 }
 
 // a document back into a sequence; throws an Error whose message says what is wrong and where
@@ -72,6 +76,14 @@ export function fromDoc(d) {
     const v = n.velocity ?? 100;
     if (!Number.isInteger(v) || v < 1 || v > 127) throw new Error(`${at}.velocity: 1..127`);
     s.notes.push({ pitch: n.pitch, start: n.start, length: n.length, velocity: v });
+  });
+  // the sustain pedal, held down from start for length (beats)
+  const pedal = d.pedal ?? [];
+  if (!Array.isArray(pedal)) throw new Error('"pedal": a list [{start, length}] (the sustain pedal held down)');
+  s.pedal = pedal.map((q, i) => {
+    if (!q || typeof q.start !== 'number' || !(q.start >= 0) || q.start > 1024 || typeof q.length !== 'number' || !(q.length > 0) || q.length > 1024)
+      throw new Error(`pedal[${i}]: {start, length} in beats, start from 0, length above 0`);
+    return { start: q.start, length: q.length };
   });
   return s;
 }

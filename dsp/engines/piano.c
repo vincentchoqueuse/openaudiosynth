@@ -128,6 +128,10 @@ const param_desc_t piano_params[PIANO_P_COUNT] = {
     PARAM_DEVIATION(PIANO_P_DEVIATION, "piano.deviation",
                     "the strings' stiffness and losses follow other laws, the partials move off their places, the "
                     "hammer's felt, the soundboard, the tines' bell, tone bar and pickup change"),
+    PARAM(PIANO_P_SYMPATHY, "sympathy", "piano.sympathy", 0.0f, 1.0f, 0.5f, PARAM_LIN, "", 1, NULL,
+          "the undamped strings ringing with the ones struck: under the sustain pedal every string answers the "
+          "partials it shares (the halo of a pedalled piano), and the top strings, which have no dampers, always; "
+          "0 = none"),
 };
 
 /* ---------------- a piano's strings and hammers along the keyboard ---------------- */
@@ -447,6 +451,9 @@ static void board_build(piano_t *e)
     e->board_tone = e->p[PIANO_P_BOARD_TONE];
     e->board_built = e->blocks;
 }
+
+static void sym_build(piano_t *e);
+static void sym_clear(piano_t *e);
 
 /* the instrument its seed and deviation make: its soundboard and its bridge */
 static void instrument_build(piano_t *e)
@@ -1101,6 +1108,8 @@ static void piano_init(void *st, float sample_rate)
         for (int k = 0; k < PIANO_BOARD; k++)
             reso_clear(&e->board[ch][k]);
     instrument_build(e);
+    sym_build(e);
+    sym_clear(e);
     e->rng = dsp_seed(0xB10Bu);
     e->board_prev = e->p[PIANO_P_SOUNDBOARD];
     e->board_on = 0;
@@ -1142,6 +1151,111 @@ static void piano_set_param(void *st, int id, float norm)
 
 static void piano_pitch_bend(void *st, float bend) { ((piano_t *)st)->bend = dsp_clampf(bend, -1.0f, 1.0f); }
 
+/* ---------------- the sympathetic strings ----------------
+ * Every key has its strings, and those no hammer struck still sit on the bridge: when their dampers are off (the
+ * sustain pedal, or the top keys that have none) they answer the partials of the struck notes that fall on theirs,
+ * and ring on after them: the halo of a pedalled piano (Bank et al. 2010, Sec. VI; Zambon, Lehtonen & Bank, DAFx
+ * 2008). A bank of resonators, one per partial kept (each key's fundamental, the 2nd partial up to B4, the 3rd up to
+ * B3), driven by the voices' bridge force: at a quarter of the sample rate, the force low-passed then taken every 4th
+ * sample, the output interpolated back. A resonator's input gain is 1 - r of its free radius, so that its answer at
+ * resonance is the same whatever its decay; a damped one dies within the damper's time. */
+#define PIANO_SYM_GAIN 0.2f /* the halo at sympathy 1: about -16 dB under a held note after a few seconds, 0.5 about -22 */
+
+static void sym_build(piano_t *e)
+{
+    const float *p = e->p, sr4 = e->sr / (float)PIANO_SYM_DEC;
+    int k = 0;
+    for (int part = 1; part <= 3; part++)
+        for (int key = 21; key <= (part == 1 ? 108 : part == 2 ? 71 : 59) && k < PIANO_SYM; key++, k++) {
+            const float n = (float)key, B = p[PIANO_P_INHARMONICITY] * piano_b(n), kk = (float)part;
+            const float f = fm_mtof(n) * kk * fm_exp2(0.5f * fm_log2((1.0f + B * kk * kk) / (1.0f + B)));
+            const float t60 = dsp_clampf(p[PIANO_P_DECAY] * fm_exp2(-(n - 60.0f) * (p[PIANO_P_DECAY_TRACK] / 12.0f)), 0.3f, 40.0f);
+            const float r = radius_of(6.9077553f / t60 + p[PIANO_P_DAMPING] * 6e-7f * f * f, sr4);
+            e->sym_key[k] = (uint8_t)key;
+            e->sym_f[k] = dsp_minf(f, 0.45f * sr4);
+            e->sym_rf[k] = r;
+            e->sym_g[k] = 1.0f - r;
+            const float pos = p[PIANO_P_WIDTH] * dsp_clampf((n - 64.0f) * (1.0f / 40.0f), -1.0f, 1.0f);
+            voice_pan(pos, &e->sym_pl[k], &e->sym_pr[k]);
+            e->sym_free[k] = -1;
+        }
+    const float built[6] = {p[PIANO_P_INHARMONICITY], p[PIANO_P_DECAY], p[PIANO_P_DECAY_TRACK], p[PIANO_P_DAMPING],
+                            p[PIANO_P_WIDTH], p[PIANO_P_DAMPER]};
+    for (int i = 0; i < 6; i++)
+        e->sym_built[i] = built[i];
+}
+
+static void sym_clear(piano_t *e)
+{
+    for (int k = 0; k < PIANO_SYM; k++)
+        e->sym[k].zr = e->sym[k].zi = 0.0f;
+    e->sym_lp = e->sym_ol = e->sym_or = 0.0f;
+    e->sym_phase = 0;
+}
+
+/* the strings x (the voices' sum before the soundboard, l and r) drive the free strings; their answer is added */
+static DSP_FAST_CODE void sym_render(piano_t *e, float *l, float *r)
+{
+    const float *p = e->p, amount = p[PIANO_P_SYMPATHY] * PIANO_SYM_GAIN;
+    if (amount <= 0.0f || p[PIANO_P_MODEL] > 0.5f)
+        return;
+    const float built[6] = {p[PIANO_P_INHARMONICITY], p[PIANO_P_DECAY], p[PIANO_P_DECAY_TRACK], p[PIANO_P_DAMPING],
+                            p[PIANO_P_WIDTH], p[PIANO_P_DAMPER]};
+    for (int i = 0; i < 6; i++)
+        if (built[i] != e->sym_built[i]) {
+            sym_build(e);
+            break;
+        }
+    /* which strings are free: dampers off (the pedal, or none on the top keys), and not the struck key's own */
+    uint8_t sounding[128] = {0};
+    for (int vi = 0; vi < PIANO_VOICES; vi++)
+        if (vpoly_active(&e->poly, vi))
+            sounding[vpoly_note(&e->poly, vi) & 127] = 1;
+    const int pedal = e->poly.sustain;
+    const float sr4 = e->sr / (float)PIANO_SYM_DEC, inv_sr4 = 1.0f / sr4;
+    const float rd = radius_of(6.9077553f / p[PIANO_P_DAMPER], sr4);
+    /* the force, low-passed (one pole at 5 kHz) and taken every 4th sample */
+    enum { M = SYNTH_BLOCK / PIANO_SYM_DEC };
+    float u[M], ol[M] = {0.0f}, orr[M] = {0.0f}, tmp[M];
+    const float a = fm_onepole(FM_TWO_PI * 5000.0f / e->sr);
+    float lp = e->sym_lp;
+    for (int i = 0, j = 0; i < SYNTH_BLOCK; i++) {
+        lp += a * (l[i] + r[i] - lp);
+        if ((i & (PIANO_SYM_DEC - 1)) == PIANO_SYM_DEC - 1)
+            u[j++] = lp;
+    }
+    e->sym_lp = lp;
+    for (int k = 0; k < PIANO_SYM; k++) {
+        const int key = e->sym_key[k];
+        const int8_t want = (int8_t)((pedal || key >= PIANO_NO_DAMPER) && !sounding[key]);
+        reso_t *z = &e->sym[k];
+        if (want != e->sym_free[k]) {
+            mode_set(z, e->sym_f[k], want ? e->sym_rf[k] : rd, inv_sr4);
+            e->sym_free[k] = want;
+        }
+        if (!want && reso_energy(z) < PIANO_SILENT) { /* damped and silent: nothing to compute */
+            z->zr = z->zi = 0.0f;
+            continue;
+        }
+        for (int j = 0; j < M; j++)
+            tmp[j] = 0.0f;
+        reso_drive(z, u, want ? e->sym_g[k] : 0.0f, tmp, M);
+        for (int j = 0; j < M; j++)
+            ol[j] += tmp[j] * e->sym_pl[k], orr[j] += tmp[j] * e->sym_pr[k];
+    }
+    /* back to the sample rate: a line from each output to the next */
+    float pl = e->sym_ol, pr = e->sym_or;
+    for (int j = 0; j < M; j++) {
+        const float dl = (ol[j] - pl) * (1.0f / (float)PIANO_SYM_DEC), dr = (orr[j] - pr) * (1.0f / (float)PIANO_SYM_DEC);
+        for (int q = 0; q < PIANO_SYM_DEC; q++) {
+            pl += dl, pr += dr;
+            l[j * PIANO_SYM_DEC + q] += amount * pl;
+            r[j * PIANO_SYM_DEC + q] += amount * pr;
+        }
+    }
+    e->sym_ol = pl, e->sym_or = pr;
+}
+
 static DSP_FAST_CODE void piano_render(void *st, float *L, float *R)
 {
     piano_t *e = st;
@@ -1163,6 +1277,7 @@ static DSP_FAST_CODE void piano_render(void *st, float *L, float *R)
                 voice_render(e, vi, vol0, vol1, l, r);
             }
         }
+    sym_render(e, l, r);
     board_render(e, l, r);
     for (int i = 0; i < SYNTH_BLOCK; i++)
         L[i] += l[i], R[i] += r[i];
@@ -1185,7 +1300,7 @@ static const engine_stage_t piano_stages[] = {
     {"character", "Character", "source", "seed deviation", "", NULL, NULL, 0.0f, 0.0f},
     {"hammer", "Hammer", "source", "hardness strike hammer_mass velocity_curve variation", "", NULL, NULL, 0.0f, 0.0f},
     {"strings", "Strings", "filter", "decay damping inharmonicity unison unison_scatter aftersound partials phantom bridge bass_sustain decay_track", "hammer", NULL, NULL, 0.0f, 0.0f},
-    {"board", "Soundboard", "filter", "soundboard board_size board_damping board_tone board_grain", "strings", NULL, NULL, 0.0f, 0.0f},
+    {"board", "Soundboard", "filter", "soundboard board_size board_damping board_tone board_grain sympathy", "strings", NULL, NULL, 0.0f, 0.0f},
     {"tines", "Tines", "filter", "model bell bell_decay tonebar beat voicing bark key_scatter tone", "hammer", NULL, NULL, 0.0f, 0.0f},
     {"amp", "Amp", "amp", "damper volume width", "board", NULL, NULL, 0.0f, 0.0f},
     {"voice", "Voice", "voice", "bend_range", "", NULL, NULL, 0.0f, 0.0f},

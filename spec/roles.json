@@ -429,6 +429,7 @@
     "piano.unison_scatter": "how much the mistuning of a piano note's strings differs from partial to partial",
     "piano.variation": "how much each blow of a piano differs from the last (strike point, felt)",
     "piano.seed": "a piano's serial number: the same model made again, with its own differences",
+    "piano.sympathy": "how much a piano's undamped strings ring with the struck ones (the pedal's halo)",
     "piano.tone": "low-pass of an electric piano's pickup and amplifier (Hz)",
     "piano.tonebar": "how much a tine's tone bar rings with it",
     "piano.velocity_curve": "how velocity sets a piano hammer's speed",

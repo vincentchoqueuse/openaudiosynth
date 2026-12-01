@@ -14,7 +14,7 @@ const catalog = process.argv[3] ?? 'build-host/host/synth_catalog';
 const python = process.argv[4] ?? ['.venv/bin/python3', 'python3'].find((p) => { try { execFileSync(p, ['-c', '1']); return true; } catch { return false; } });
 const fail = (m) => { console.log('FAILED: ' + m); process.exit(1); };
 
-{ // MIDI files: a clip out and back in, the same notes; a file written by hand (format 1, a tempo track, running
+{ // MIDI files: a clip out and back in, the same notes (and pedal); a tempo change kept; a file written by hand (format 1, a tempo track, running
   // status, a note-on of velocity 0 as its end, two notes of one pitch overlapping) read as meant; a wrong file said
   const clip = { name: 'demo', bpm: 128, length: 8, notes: [
     { pitch: 48, start: 0, length: 0.5, velocity: 100 }, { pitch: 55, start: 0.5, length: 0.25, velocity: 90 },
@@ -32,6 +32,17 @@ const fail = (m) => { console.log('FAILED: ' + m); process.exit(1); };
   const m = fromMidi(file);
   const g = m.notes.map(key).join(' ');
   if (m.bpm !== 120 || g !== '60@0+0.5v80 64@0+0.5v70 60@0.5+0.5v100 60@0.75+0.5v90') fail(`MIDI read by hand: ${m.bpm} bpm, ${g}`);
+  // the sustain pedal out and back in; a tempo change (a played rubato) kept by moving what follows it
+  const ped = fromMidi(toMidi({ ...clip, pedal: [{ start: 0, length: 2 }, { start: 2, length: 1.5 }] })).pedal;
+  if (JSON.stringify(ped) !== '[{"start":0,"length":2},{"start":2,"length":1.5}]') fail(`MIDI pedal: ${JSON.stringify(ped)}`);
+  const slow = fromMidi(new Uint8Array([0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 0, 0, 1, 0, 96,
+    ...trk([0, 0xff, 0x51, 3, 0x07, 0xa1, 0x20, // 120 bpm
+            0, 0x90, 60, 80, 96, 60, 0, // a beat
+            0, 0xff, 0x51, 3, 0x0f, 0x42, 0x40, // then 60 bpm: a beat lasts twice as long
+            0, 0xb0, 64, 127, 0, 0x90, 62, 80, 96, 62, 0, 0, 0xb0, 64, 0, 0, 0xff, 0x2f, 0])]));
+  const n2 = slow.notes.find((n) => n.pitch === 62);
+  if (slow.bpm !== 120 || n2.start !== 1 || n2.length !== 2 || slow.pedal[0]?.length !== 2)
+    fail(`MIDI tempo change: ${slow.bpm} bpm, D at ${n2.start} for ${n2.length}, pedal ${JSON.stringify(slow.pedal)}`);
   let said = '';
   try { fromMidi(new Uint8Array([1, 2, 3, 4, 5])); } catch (e) { said = e.message; }
   if (!/not a MIDI file/.test(said)) fail(`a wrong file: "${said}"`);

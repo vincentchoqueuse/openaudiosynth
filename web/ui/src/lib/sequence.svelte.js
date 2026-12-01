@@ -24,6 +24,7 @@ class Sequence {
   scale = $state('minor');
   octave = $state(3); // where the piano roll opens and random notes are drawn
   notes = $state([]); // {id, pitch, start, length, velocity}
+  pedal = $state([]); // the sustain pedal held down: {start, length} in beats (from a MIDI file or the JSON tab)
   saved = $state({}); // name -> clip (document form), in this browser
   loops = $state(4); // times it plays in an exported song
   beat = $state(-1); // the playhead, in beats from the clip's start (-1: stopped)
@@ -55,11 +56,11 @@ class Sequence {
 
   snap() {
     const { name, tempo: bpm, length, loop, grid, free, root, scale } = this;
-    return { name, bpm, length, loop, grid, free, root, scale, notes: this.notes.map(({ id, ...n }) => n) };
+    return { name, bpm, length, loop, grid, free, root, scale, notes: this.notes.map(({ id, ...n }) => n), pedal: this.pedal };
   }
   take(s) {
     this.bpm = s.bpm; this.length = s.length; this.loop = s.loop; this.grid = s.grid; this.free = !!s.free; this.root = s.root;
-    this.scale = s.scale; this.notes = withIds(s.notes);
+    this.scale = s.scale; this.notes = withIds(s.notes); this.pedal = s.pedal ?? [];
   }
 
   // ---- persistence: the current clip autosaved, named ones on Save; stored data goes through fromDoc ----
@@ -97,7 +98,7 @@ class Sequence {
         if (this.#ready) try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { /* storage unavailable */ }
       });
       // any change of what is played is resent while playing
-      $effect(() => { this.tempo; this.length; this.loop; JSON.stringify(this.notes); untrack(() => this.changed()); });
+      $effect(() => { this.tempo; this.length; this.loop; JSON.stringify(this.notes); JSON.stringify(this.pedal); untrack(() => this.changed()); });
       // the clip's tempo is the synth's (LFO and delay sync), also after a new sound re-initialized it
       $effect(() => { session.patchGen; const t = this.tempo; untrack(() => session.setP('tempo', t)); });
     });
@@ -152,7 +153,7 @@ class Sequence {
   async send() {
     session.setP('tempo', this.tempo);
     this.#silent = !this.notes.length;
-    const r = await session.synth.notes(this.notes, this.tempo, this.length, this.loop);
+    const r = await session.synth.notes(this.notes, this.tempo, this.length, this.loop, this.pedal);
     if (r.length < 0) this.message = r.error;
   }
   changed() { // debounced resend while playing: the loop keeps its position
@@ -235,10 +236,10 @@ class Sequence {
     try {
       const m = fromMidi(await file.arrayBuffer());
       if (!m.notes.length) { this.message = `${file.name}: no note in it`; return false; }
-      this.take({ ...this.snap(), bpm: Math.round(m.bpm), length: m.length, loop: true, notes: m.notes });
+      this.take({ ...this.snap(), bpm: Math.round(m.bpm), length: m.length, loop: true, notes: m.notes, pedal: m.pedal });
       this.name = file.name.replace(/\.midi?$/i, '').replace(/\W+/g, '_');
       this.loads++;
-      this.message = `Imported ${file.name}: ${m.notes.length} notes, ${m.length / 4} bars at ${Math.round(m.bpm)} bpm`;
+      this.message = `Imported ${file.name}: ${m.notes.length} notes${m.pedal.length ? `, the pedal ${m.pedal.length} times` : ''}, ${m.length / 4} bars at ${Math.round(m.bpm)} bpm`;
       return true;
     } catch (e) { this.message = `${file.name}: ${e.message}`; return false; }
   };

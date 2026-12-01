@@ -336,6 +336,7 @@ static int cmp_ev(const void *a, const void *b)
 /* Releases the notes the player left sounding. */
 static void release_player_notes(void)
 {
+    w_midi(0xB0, 64, 0, 3); /* the pedal up: what it held stops too */
     for (int k = 0; k < 128; k++)
         if (g_on[k]) {
             w_midi(0x80, k, 0, 3);
@@ -463,7 +464,8 @@ EMSCRIPTEN_KEEPALIVE float w_source(int src) { return synth_probe_source(synth_d
 EMSCRIPTEN_KEEPALIVE int w_wavetable(int osc, int frame, float *out, int n) { return synth_probe_wavetable(synth_default(), 0, osc, frame, out, n); }
 EMSCRIPTEN_KEEPALIVE double w_player_pos(void) { return g_ev ? (double)g_pos : -1.0; }
 
-/* A clip of notes, as MIDI: 4 floats per note (pitch 0..127, start and length in beats, velocity 1..127), at bpm,
+/* A clip of notes, as MIDI: 4 floats per note (pitch 0..127, or PATCH_PEDAL: the sustain pedal held; start and
+ * length in beats, velocity 1..127), at bpm,
  * over length_beats (the loop when loop != 0). Each note ends 2 ms early, so that a note starting where another of
  * the same pitch ends (or the loop turns) is never cut by that note-off. A running loop goes on from the same
  * position (edits take over in place). No note: silence, the player stops. Returns the length in seconds, or -1. */
@@ -478,11 +480,10 @@ EMSCRIPTEN_KEEPALIVE float w_notes(const float *data, int count, float bpm, floa
     seq_init(&s);
     for (int i = 0; i < count; i++) {
         const float *n = data + 4 * i;
-        const int pitch = (int)n[0], vel = (int)n[3];
-        if (pitch < 0 || pitch > 127 || !(n[1] >= 0.0f) || !(n[2] > 0.0f) || n[1] >= length_beats)
+        const int pitch = (int)n[0];
+        if (pitch < 0 || pitch > PATCH_PEDAL || !(n[1] >= 0.0f) || !(n[2] > 0.0f) || n[1] >= length_beats)
             continue; /* outside the clip or malformed: not played */
-        const float dur = n[2] * spb - 0.002f;
-        seq_note(&s, n[1] * spb, pitch, vel < 1 ? 1 : vel > 127 ? 127 : vel, dur > 0.001f ? dur : 0.001f);
+        patch_clip_event(&s, n, spb);
     }
     if (s.n == 0) {
         seq_free(&s);

@@ -51,6 +51,8 @@
 #ifndef PIANO_BRIDGE_MODES
 #define PIANO_BRIDGE_MODES 224 /* the soundboard's modes seen from the bridge (its admittance), 40 Hz .. 16 kHz */
 #endif
+#define PIANO_SYM 178   /* sympathetic strings: the 88 keys' fundamentals, the 2nd partials up to B4, the 3rd up to B3 */
+#define PIANO_SYM_DEC 4 /* they ring at a quarter of the sample rate (their highest, C8, is still below its Nyquist) */
 #define PIANO_BM_OCT 11 /* octaves of the conductance's trend, from 25 Hz */
 #ifndef PIANO_BOARD
 #define PIANO_BOARD 48  /* soundboard resonances per channel */
@@ -79,6 +81,8 @@ enum {
     PIANO_P_KEY_SCATTER,
     /* appended: the instrument's serial number and how far it departs from the model */
     PIANO_P_SEED, PIANO_P_DEVIATION,
+    /* appended: the undamped strings ringing with the others (the pedal's halo) */
+    PIANO_P_SYMPATHY,
     PIANO_P_COUNT
 };
 extern const param_desc_t piano_params[PIANO_P_COUNT];
@@ -132,6 +136,15 @@ typedef struct {
     int nbm;
     uint32_t rng;                    /* the blows' variation */
     float inst_seed, inst_dev;       /* the seed and deviation the board and the bridge were built for */
+    /* the sympathetic strings (each key's own, struck by no hammer): driven by the bridge, at SR / PIANO_SYM_DEC; free
+     * (undamped) under the pedal and on the top keys, damped otherwise and while their key sounds itself */
+    reso_t sym[PIANO_SYM];
+    float sym_g[PIANO_SYM], sym_pl[PIANO_SYM], sym_pr[PIANO_SYM], sym_rf[PIANO_SYM], sym_f[PIANO_SYM];
+    uint8_t sym_key[PIANO_SYM];
+    int8_t sym_free[PIANO_SYM];      /* -1: to set */
+    float sym_built[6];              /* the settings the strings were built for */
+    float sym_lp, sym_ol, sym_or;    /* the input's low-pass, the last output (interpolated up) */
+    int sym_phase;
     int board_on;                    /* 0 once it has fallen silent with no note (no longer computed) */
     float lp_l, lp_r;                /* the tine model's pickup coil and amplifier: a low-pass */
     uint32_t version, blocks;        /* settings changed / blocks rendered */

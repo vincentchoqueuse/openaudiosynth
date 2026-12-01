@@ -735,6 +735,35 @@ static void instrument(float *L, float *R)
     free(a), free(b);
 }
 
+/* the sympathetic strings: under the pedal, a struck C3 sets the free strings ringing (its partials on theirs): the
+ * difference sympathy makes is clear, and grows as the note dies; without the pedal only the top strings (no dampers)
+ * answer, far below */
+static void sympathy(float *L, float *R)
+{
+    const int n = 48000 * 3;
+    float *off = malloc(sizeof(float) * (size_t)n), halo[2];
+    for (int pedal = 0; pedal < 2; pedal++) {
+        for (int on = 0; on < 2; on++) {
+            start();
+            set_p(PIANO_P_SYMPATHY, on ? 1.0f : 0.0f);
+            if (pedal)
+                midi3(0xB0, 64, 127);
+            midi3(0x90, 48, 100);
+            render(on ? L : off, R, 24000);
+            midi3(0x80, 48, 0);
+            render((on ? L : off) + 24000, R, n - 24000);
+        }
+        for (int i = 0; i < n; i++)
+            L[i] -= off[i];
+        halo[pedal] = db(rms(L + 48000, 48000), rms(off + 2400, 12000)); /* against the note while held */
+    }
+    printf("  C3 held 0.5 s, the strings ringing with it 1-2 s: %.1f dB under the note with the pedal, %.1f dB without\n",
+           (double)halo[1], (double)halo[0]);
+    CHECK(halo[1] > -40.0f && halo[1] < -10.0f, "sympathy under the pedal: %.1f dB", (double)halo[1]);
+    CHECK(halo[0] < halo[1] - 15.0f, "sympathy without the pedal: %.1f dB (with: %.1f)", (double)halo[0], (double)halo[1]);
+    free(off);
+}
+
 void suite_piano(void)
 {
     const int n = 48000 * 7; /* the longest test: the bass double decay */
@@ -750,6 +779,7 @@ void suite_piano(void)
     voicing(L, R);
     irregular(L, R);
     instrument(L, R);
+    sympathy(L, R);
     tines_in_tune(L, R);
     tines_pickup(L, R);
     tines_bell(L, R);

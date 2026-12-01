@@ -261,7 +261,43 @@ middle of the keyboard.
 To play a note, the engine takes the nearest sampled note, transposes it, and crossfades the two neighbouring
 velocity layers. `bark`, `bell` and `decay` stay active on top.
 
-## 4. Calibration tools (recordings kept local, in `references/`)
+## 4. The reed model
+
+`model` = `reed` is a reed electric piano. It shares the tines model's mechanics and differs where the instrument
+does (`cantilever_t` in `piano.c` holds what differs):
+
+- **the reed:** a flat steel cantilever tuned by the solder on its tip, its higher modes at 6.6, 19 and 37.5 times the
+  fundamental (the solder raises them a little less than a tine's tuning spring), and **no tone bar** (no beat, one
+  decay);
+- **the hammer:** felt instead of neoprene, softer and lossier (Hunt-Crossley K 4e9 at C4, exponent 2.5, losses
+  1.2 s/m), striking nearer the reed's middle (0.35 L in the bass, 0.25 L in the treble);
+- **the pickup:** electrostatic. The reed swings in a slot of a plate held at 170 V; the current is the voltage times
+  the capacitance's rate of change, i = V dC/dt (Pfeifle, DAFx 2017, eqs. 10-11), and the capacitance falls as the
+  reed leaves the plate's plane, inversely as the distance: C(u) = 1 / (1 + u²), u the reed's place in widths of the
+  slot (`voicing` its rest offset, `bark` how far it swings). Its tails are heavier than the magnet's Gaussian: played
+  hard, the reed barks and goes nasal (at A3, the 2nd and 3rd harmonics from −29 and −35 dB pp to −7 dB ff), and
+  its harmonics reach far up. What folds back is heard at −80 dB under the fundamental at worst (C6 ff, full bark,
+  tone open), so it runs at the base rate;
+- **the decay:** shorter (0.45 × `decay` at C4) and as steep along the keys as a piano's: the short treble reeds die
+  within a second, the bass rings on.
+
+`piano_reed` plays it through the small amplifier's narrow band (a high-pass near 110 Hz, a bump near 1.1 kHz, the
+highs rolled off), a little preamp grit and its tremolo near 5.5 Hz. **Not yet calibrated on a recording**: the reed's
+mode ratios, the hammer and the slot's width are from the literature and by ear.
+
+### Each instrument's decay along the keys
+
+`decay_track` sets how much longer low notes ring than high ones; each model applies its own law to it:
+
+| Model | Slope against `decay_track` | Why |
+|---|---|---|
+| acoustic | × 1 | a piano's strings: the bass rings far longer |
+| tines | × 0.5 | a recorded stage tine piano dies about as fast everywhere (2-5 dB/s from A2 to B4) |
+| reed | × 1 | short treble reeds die soon |
+
+At the default 0.9, C3 rings 3.3 times as long as C5 on the piano, 2.1 times on the tines, 3.9 times on the reed.
+
+## 5. Calibration tools (recordings kept local, in `references/`)
 
 | tool | what it compares |
 |---|---|
@@ -278,7 +314,7 @@ The recordings used are local only and never committed:
 
 No code, data or values come from other piano engines; only published papers.
 
-## 5. History of the main changes
+## 6. History of the main changes
 
 - **Calibrating the middle register.** It sounded plucked: its high partials died too fast. The five acoustic
   patches were calibrated on Salamander (damping × 0.15, decay × 2).
@@ -293,7 +329,7 @@ No code, data or values come from other piano engines; only published papers.
 - **`key_scatter` and blow variation on the tines.** Each key of the tine piano is voiced its own way.
 - **The measured model.** ESPRIT on jRhodes3d.
 
-## 6. What is still missing
+## 7. What is still missing
 
 Ranked by expected gain against cost on the STM32:
 

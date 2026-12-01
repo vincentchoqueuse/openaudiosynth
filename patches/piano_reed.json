@@ -1,0 +1,69 @@
+{
+  "version": 2,
+  "engine": "piano",
+  "name": "piano_reed",
+  "description": "A reed electric piano for soul and slow funk: struck steel reeds in the slots of an electrostatic pickup, nearly pure when played softly, nasal and barking when pushed; the small amplifier's narrow band and its tremolo (an LFO on a gain, near 5.5 Hz), a little preamp grit, a small room. Its demo: an original minor ii-V cadence in E minor, comped with a roll.",
+  "tags": [
+    "electric-piano",
+    "keys",
+    "reed",
+    "soul"
+  ],
+  "exciter": {
+    "hardness": 0.5
+  },
+  "resonator": {
+    "release": 0.12
+  },
+  "piano": {
+    "model": "reed",
+    "width": 0.3,
+    "voicing": 0.35,
+    "bark": 1.0,
+    "bell": 0.4,
+    "tone": 5500
+  },
+  "output": {
+    "volume": 8.0
+  },
+  "fx": {
+    "rack": {
+      "slot1": "drive",
+      "slot2": "eq",
+      "slot3": "gain",
+      "slot4": "reverb"
+    },
+    "drive": {
+      "amount": 4.0,
+      "mix": 0.35
+    },
+    "eq": {
+      "low_freq": 110,
+      "low_gain": -9,
+      "mid1_freq": 1100,
+      "mid1_gain": 3.0,
+      "mid1_q": 0.9,
+      "high_freq": 6000,
+      "high_gain": -6
+    },
+    "gain": {
+      "level": 0
+    },
+    "reverb": {
+      "type": "room",
+      "mix": 0.16,
+      "decay": 0.45,
+      "damping": 5000,
+      "predelay": 0.01
+    }
+  },
+  "mlfo1": {
+    "rate": 5.5
+  },
+  "route1": {
+    "source": "mlfo1",
+    "destination": "fx.gain.level",
+    "from": 0.0,
+    "to": -4.0
+  }
+}

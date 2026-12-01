@@ -58,7 +58,7 @@
 #define PIANO_BOARD 48  /* soundboard resonances per channel */
 #endif
 
-enum { PIANO_MODEL_ACOUSTIC = 0, PIANO_MODEL_TINE, PIANO_MODEL_MEASURED };
+enum { PIANO_MODEL_ACOUSTIC = 0, PIANO_MODEL_TINE, PIANO_MODEL_MEASURED, PIANO_MODEL_REED };
 #define PIANO_TINE_MODES 5 /* the tine's first mode and its tone-bar partner, then three higher tine modes */
 
 enum {

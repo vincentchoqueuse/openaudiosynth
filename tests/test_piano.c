@@ -439,19 +439,34 @@ static void tines_decay(float *L, float *R)
 }
 
 /* the pickup's nonlinearity is smooth: even a hard C6 at full bark has no harmonic left near Nyquist (nothing folds) */
-static void tines_no_aliasing(float *L, float *R)
+static void no_aliasing(float *L, float *R, int model, float limit)
 {
     const float f = fm_mtof(84.0f);
-    tines_start();
+    start();
+    set_p(PIANO_P_MODEL, (float)model);
     set_p(PIANO_P_BARK, 4.0f);
     set_p(PIANO_P_VOICING, 0.2f);
     set_p(PIANO_P_TONE, 16000.0f);
     set_p(PIANO_P_BELL, 0.0f);
     tine_note(L, R, 84, 127, 24000);
     const float h1 = amp_at(L + 4800, 8192, f), h12 = amp_at(L + 4800, 8192, 12.0f * f);
-    printf("  tines C6 ff at full bark: 12th harmonic (%.1f kHz) %.1f dB under the fundamental\n", (double)(12.0f * f / 1000.0f),
-           (double)db(h12, h1));
-    CHECK(db(h1, h12) > 90.0f, "tines: 12th harmonic only %.1f dB down", (double)db(h1, h12));
+    /* the harmonics above Nyquist fold back between the others: the loudest of those heard (under 16 kHz) */
+    float alias = 0.0f;
+    for (int k = 23; k <= 60; k++) {
+        float fa = fmodf((float)k * f, SR);
+        fa = fa > 0.5f * SR ? SR - fa : fa;
+        if (fa < 16000.0f)
+            alias = fmaxf(alias, amp_at(L + 4800, 8192, fa));
+    }
+    const char *name = model == PIANO_MODEL_REED ? "reed" : "tines";
+    printf("  %s C6 ff at full bark: 12th harmonic (%.1f kHz) %.1f dB, the loudest fold-back %.1f dB under the "
+           "fundamental\n", name, (double)(12.0f * f / 1000.0f), (double)db(h12, h1), (double)db(alias, h1));
+    CHECK(db(h1, alias) > limit, "%s: aliasing only %.1f dB down", name, (double)db(h1, alias));
+}
+static void tines_no_aliasing(float *L, float *R)
+{
+    no_aliasing(L, R, PIANO_MODEL_TINE, 80.0f);
+    no_aliasing(L, R, PIANO_MODEL_REED, 70.0f);
 }
 
 /* the board falls silent with no note and is no longer computed */
@@ -804,6 +819,85 @@ static void optimized(float *L, float *R)
     CHECK(snr > 50.0f, "optimized differs: %.1f dB", (double)snr);
 }
 
+/* ---- the reed model ---- */
+
+/* in tune from C2 to C7; played harder, the electrostatic pickup barks (2nd and 3rd harmonics up); no tone bar (no
+ * beat: its fundamental's envelope is smooth); finite, the same twice */
+static void reed(float *L, float *R)
+{
+    static const int notes[] = {36, 48, 60, 72, 84, 96};
+    for (unsigned i = 0; i < sizeof notes / sizeof notes[0]; i++) {
+        start();
+        set_p(PIANO_P_MODEL, (float)PIANO_MODEL_REED);
+        tine_note(L, R, notes[i], 90, 48000);
+        const float f = fm_mtof((float)notes[i]);
+        const float got = peak_between(L + 6000, 24000, f * 0.97f, f * 1.03f);
+        CHECK(fabsf(got / f - 1.0f) < 0.002f, "reed note %d: %.2f Hz for %.2f", notes[i], (double)got, (double)f);
+        CHECK(all_finite_bounded(L, 48000, 1.0f), "reed note %d: NaN or |y| > 1", notes[i]);
+    }
+    const float f = fm_mtof(57.0f);
+    float h1[2], h2[2], h3[2];
+    for (int k = 0; k < 2; k++) {
+        start();
+        set_p(PIANO_P_MODEL, (float)PIANO_MODEL_REED);
+        tine_note(L, R, 57, k ? 127 : 30, 24000);
+        h1[k] = amp_at(L + 2400, 9600, f), h2[k] = amp_at(L + 2400, 9600, 2.0f * f), h3[k] = amp_at(L + 2400, 9600, 3.0f * f);
+    }
+    printf("  reed A3 pp / ff: 2nd harmonic %.1f / %.1f dB, 3rd %.1f / %.1f dB under the fundamental\n",
+           (double)db(h2[0], h1[0]), (double)db(h2[1], h1[1]), (double)db(h3[0], h1[0]), (double)db(h3[1], h1[1]));
+    CHECK(db(h2[1], h1[1]) > db(h2[0], h1[0]) + 6.0f && db(h3[1], h1[1]) > db(h3[0], h1[0]) + 6.0f,
+          "reed bark: 2nd %.1f -> %.1f dB, 3rd %.1f -> %.1f dB", (double)db(h2[0], h1[0]), (double)db(h2[1], h1[1]),
+          (double)db(h3[0], h1[0]), (double)db(h3[1], h1[1]));
+    /* no tone bar: the fundamental's level 0.2 .. 1.2 s falls evenly (no beat), within 1.5 dB of a straight line */
+    start();
+    set_p(PIANO_P_MODEL, (float)PIANO_MODEL_REED);
+    tine_note(L, R, 60, 80, 72000);
+    float lv[10], dev = 0.0f;
+    for (int j = 0; j < 10; j++)
+        lv[j] = 20.0f * log10f(amp_at(L + 9600 + 4800 * j, 4800, fm_mtof(60.0f)) + 1e-12f);
+    const float slope = (lv[9] - lv[0]) / 9.0f;
+    for (int j = 0; j < 10; j++)
+        dev = fmaxf(dev, fabsf(lv[j] - (lv[0] + slope * (float)j)));
+    printf("  reed C4: its fundamental within %.2f dB of a straight decay (no tone bar, no beat)\n", (double)dev);
+    CHECK(dev < 1.5f, "reed: the fundamental wavers by %.1f dB", (double)dev);
+    start();
+    set_p(PIANO_P_MODEL, (float)PIANO_MODEL_REED);
+    tine_note(L, R, 64, 100, 24000);
+    float *again = malloc(sizeof(float) * 24000);
+    start();
+    set_p(PIANO_P_MODEL, (float)PIANO_MODEL_REED);
+    tine_note(again, R, 64, 100, 24000);
+    CHECK(memcmp(L, again, sizeof(float) * 24000) == 0, "reed not deterministic");
+    free(again);
+}
+
+/* each instrument's decay along the keys: from C3 to C5 a piano's strings ring much shorter (decay_track as set), a
+ * tine piano's tines about half as much (as measured on a recorded one), a reed piano's as much as a piano's */
+static float t60_of(int model, int note, float *L, float *R)
+{
+    start();
+    set_p(PIANO_P_MODEL, (float)model);
+    set_p(PIANO_P_DECAY_TRACK, 0.9f);
+    set_p(PIANO_P_KEY_SCATTER, 0.0f);
+    set_p(PIANO_P_BEAT, 0.0f);
+    tine_note(L, R, note, 80, 96000);
+    const float f = fm_mtof((float)note);
+    const float a = amp_at(L + 24000, 9600, f), b = amp_at(L + 72000, 9600, f);
+    return 60.0f / (db(a, b) / 1.0f); /* 1 s apart */
+}
+static void decay_laws(float *L, float *R)
+{
+    float ratio[3];
+    static const int models[3] = {PIANO_MODEL_ACOUSTIC, PIANO_MODEL_TINE, PIANO_MODEL_REED};
+    for (int k = 0; k < 3; k++)
+        ratio[k] = t60_of(models[k], 48, L, R) / t60_of(models[k], 72, L, R);
+    printf("  T60 C3 / C5: acoustic %.2f, tines %.2f, reed %.2f (decay_track 0.9)\n", (double)ratio[0], (double)ratio[1],
+           (double)ratio[2]);
+    CHECK(ratio[1] < 0.8f * ratio[0] && ratio[1] > 1.1f, "tines' decay law: C3 / C5 %.2f (acoustic %.2f)",
+          (double)ratio[1], (double)ratio[0]);
+    CHECK(ratio[2] > 1.3f * ratio[1], "reed's decay law: C3 / C5 %.2f (tines %.2f)", (double)ratio[2], (double)ratio[1]);
+}
+
 void suite_piano(void)
 {
     const int n = 48000 * 7; /* the longest test: the bass double decay */
@@ -827,6 +921,8 @@ void suite_piano(void)
     tines_no_aliasing(L, R);
     tines_keys(L, R);
     measured(L, R);
+    reed(L, R);
+    decay_laws(L, R);
     board_rests();
     macros(L, R);
     bounded_and_deterministic(L, R);

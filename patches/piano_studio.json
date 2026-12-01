@@ -2,7 +2,7 @@
   "version": 2,
   "engine": "piano",
   "name": "piano_studio",
-  "description": "A brighter, closer medium grand: harder hammers, a little less stretch, the middle and treble ringing on; calibrated against recorded notes of a medium-size grand (the Headroom Piano, Bengt Nilsson, CC-BY 4.0: decays per partial and the attack's brightness). Its demo is the grand's.",
+  "description": "A closer medium grand, its middle and treble ringing on, a little less stretch; calibrated against recorded notes of a medium-size grand (the Headroom Piano, Bengt Nilsson, CC-BY 4.0: decays per partial, the partials' balance at the attack). Its demo is the grand's.",
   "tags": [
     "piano",
     "bright",
@@ -10,7 +10,7 @@
     "studio"
   ],
   "exciter": {
-    "hardness": 0.8,
+    "hardness": 0.5,
     "position": 0.12
   },
   "resonator": {
@@ -25,10 +25,12 @@
   "piano": {
     "width": 0.5,
     "phantom": 0.3,
-    "decay_track": 0.45
+    "decay_track": 0.45,
+    "board_tone": -1.5,
+    "hammer_mass": 1.6
   },
   "output": {
-    "volume": -6.6
+    "volume": -9.6
   },
   "fx": {
     "reverb": {

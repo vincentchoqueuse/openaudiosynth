@@ -15,6 +15,8 @@
 #define PIANO_SILENT 1e-12f        /* a mode's |z|^2 under this no longer counts (-120 dB) */
 #define PIANO_NO_DAMPER 89         /* the top strings have no dampers (from F6 up) */
 #define PIANO_CONTACT_MAX 0.025f   /* the hammer leaves for good after 25 ms at most */
+#define PIANO_PHANTOM_TRIM 0.5f    /* the longitudinal part's level: ff G1 at full coupling near the note's level */
+#define PIANO_SPREAD 0.04f         /* the strike point's spread (felt width, unison strings), fraction of length */
 
 static const char *const model_labels[] = {"acoustic", "tines", "measured", NULL};
 
@@ -183,7 +185,12 @@ static void build(piano_t *e, piano_voice_t *v, int note, int keep)
             break;
         const float sigma = b1 + b2 * f * f;
         const float w = FM_TWO_PI * f;
-        const float win = fm_sin(0.5f * kk * xh);                      /* sin(k pi x_h): fm_sin takes turns */
+        /* sin(k pi x_h) averaged in power over the felt's width and the unison strings' spread (x_h +- PIANO_SPREAD):
+         * a point strike leaves the partials with a node there silent, the comb of a plucked string; the hammer's
+         * breadth fills those notches in (a recorded grand shows none at its 8th partial) */
+        const float sp = kk * PIANO_SPREAD; /* in turns: fm_sin / fm_cos take turns */
+        const float p2 = 0.5f - 0.5f * fm_cos(kk * xh) * fm_sin(sp) / (FM_TWO_PI * sp);
+        const float win = (fm_sin(0.5f * kk * xh) < 0.0f ? -1.0f : 1.0f) * fm_exp2(0.5f * fm_log2(p2)); /* its sign */
         const float W = kk * 3.14159265f * T0 / L;                       /* eq. 16 */
         const float gdisp = 2.0f / (mu * L * w * sr);                   /* A_k / fs (eq. 5b, 10) */
         v->ratio[k] = ratio;
@@ -754,7 +761,7 @@ static DSP_FAST_CODE void voice_render(piano_t *e, int vi, float vol0, float vol
     if (v->released && !v->damped && note < PIANO_NO_DAMPER)
         damp(e, v);
 
-    const float ph = e->p[PIANO_P_PHANTOM];
+    const float ph = PIANO_PHANTOM_TRIM * e->p[PIANO_P_PHANTOM];
     float lon[SYNTH_BLOCK];
     /* the longitudinal part goes as the square of the motion: 30 dB under the note's level after the blow it is 60 dB
      * down, and it is no longer computed (the longitudinal modes left die out within a block or two) */

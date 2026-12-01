@@ -1,8 +1,8 @@
 {
   "version": 2,
   "engine": "piano",
-  "name": "piano_tines_triphop",
-  "description": "Tines for slow, smoky trip-hop, dark and melancholic: soft hammers, a long ring that dies as evenly along the keys as a recorded stage tine piano's (its decays and its second harmonic matched note by note, a little darker), a darker amplifier, tone bars that beat slowly, then a stereo pan and an amplitude tremolo in eighths (an LFO on a gain) and a dark room. Its demo: an i - VII - VI - V cadence in A minor, played slow and languid.",
+  "name": "piano_tines_rhoads",
+  "description": "Tines for slow, smoky trip-hop, dark and melancholic: soft hammers, a long ring that dies as evenly along the keys as a recorded stage tine piano's (its decays and its second harmonic matched note by note, a little darker), a darker amplifier, tone bars that beat slowly, then a stereo pan and an amplitude tremolo in eighths (an LFO on a gain) and a dark room. Its demo, Rhoads: an i - VII - VI - V cadence in A minor, played slow and languid.",
   "tags": ["electric-piano", "keys", "dark", "trip-hop", "tines"],
   "exciter": {"hardness": 0.45, "position": 0.11795},
   "resonator": {"decay": 6, "release": 0.18},

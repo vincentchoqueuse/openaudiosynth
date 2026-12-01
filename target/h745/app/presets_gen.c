@@ -2943,7 +2943,7 @@ const preset_param_t preset_params[] = {
     {1282, 0.718498647f},
     {1283, 0.0f},
     {1284, 1.0f},
-    /* piano_tines_triphop */
+    /* piano_tines_rhoads */
     {0, 0.449999988f},
     {1, 0.305000007f},
     {2, 0.52680254f},
@@ -4761,7 +4761,7 @@ const preset_t presets[] = {
     {"piano_studio", "piano", "A closer medium grand, its middle and treble ringing on, a little less stretch; calibrated against recorded notes of a medium-size grand (the Headroom Piano, Bengt Nilsson, CC-BY 4.0: decays per partial, the partials' balance at the attack). Its demo is t", 9, 2712, 19},
     {"piano_tines", "piano", "A tine electric piano, warm and round: the tines a little off the pickups' poles, a soft bell, the tone bars ringing on, a small room. Through a rotary speaker cabinet: macro 1 sets how much (down to the amplifier's stereo tremolo alone), its speed (slow ", 9, 2731, 70},
     {"piano_tines_measured", "piano", "A recorded tine piano, measured: every note and blow played as the decaying sinusoids found in a 1977 stage tine piano's recording (ESPRIT, jRhodes3d by Jeff Learman, CC-BY 4.0), the barking bass and the bell as they were; bark, bell, decay and tone still", 9, 2801, 60},
-    {"piano_tines_triphop", "piano", "Tines for slow, smoky trip-hop, dark and melancholic: soft hammers, a long ring that dies as evenly along the keys as a recorded stage tine piano's (its decays and its second harmonic matched note by note, a little darker), a darker amplifier, tone bars t", 9, 2861, 94},
+    {"piano_tines_rhoads", "piano", "Tines for slow, smoky trip-hop, dark and melancholic: soft hammers, a long ring that dies as evenly along the keys as a recorded stage tine piano's (its decays and its second harmonic matched note by note, a little darker), a darker amplifier, tone bars t", 9, 2861, 94},
     {"piano_upright", "piano", "An old upright: short stiff strings (twice a grand's inharmonicity), shorter ring, hard voiced hammers and a unison gone out of tune: bright, beating, a little honky-tonk.", 9, 2955, 17},
     {"sampler_analog_beat", "sampler", "Drum sampler on the analog demo kit (recorded from the drums engine): closed and open hats in one choke group, hats and toms spread in stereo, the kick a touch shorter. A base to load your own samples into.", 6, 2972, 12},
     {"sampler_glitch_chop", "sampler", "Glitch demo kit chopped: the cymbal reversed and looping on a sliver of its tail (a held stutter), the clap pitched up a fifth, the snare cut to its first third, the toms up an octave. IDM, breakcore fills.", 6, 2984, 18},

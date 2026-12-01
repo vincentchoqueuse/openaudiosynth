@@ -1,0 +1,45 @@
+{
+  "version": 2,
+  "engine": "piano",
+  "name": "piano_concert",
+  "description": "A concert grand on stage, heard from the stalls: a singing treble that carries, a firm bass with its metallic phantom partials, the strings that the pedal frees ringing along, and the long, warm tail of a concert hall. Its demo is Schumann's Traumerei op. 15 no. 7 (1838, public domain): the upbeat and bars 1 to 16 with their ritardandos, from the Mutopia Project's public-domain edition (Ying-Chun Liu), the melody voiced over the inner parts and the pedal changed with the harmony.",
+  "tags": [
+    "piano",
+    "concert",
+    "acoustic"
+  ],
+  "exciter": {
+    "hardness": 0.45,
+    "position": 0.12
+  },
+  "resonator": {
+    "decay": 20,
+    "damping": 0.15,
+    "inharmonicity": 1.0,
+    "unison": 0.75,
+    "aftersound": 0.8,
+    "modes": 64,
+    "release": 0.3
+  },
+  "piano": {
+    "width": 0.6,
+    "phantom": 0.3,
+    "decay_track": 0.6,
+    "velocity_curve": 1.1,
+    "sympathy": 0.7
+  },
+  "output": {
+    "volume": -3.5
+  },
+  "fx": {
+    "reverb": {
+      "type": "concert",
+      "mix": 0.34,
+      "decay": 0.66,
+      "damping": 5000,
+      "predelay": 0.0,
+      "size": 0.55,
+      "lowcut": 40
+    }
+  }
+}

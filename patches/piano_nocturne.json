@@ -1,0 +1,49 @@
+{
+  "version": 2,
+  "engine": "piano",
+  "name": "piano_nocturne",
+  "description": "A dark nocturne grand: worn felt struck a little further in, long-ringing strings with a slow, even aftersound, a big warm body and the pedal's halo, heard from the hall. Its demo is the opening of Chopin's Prelude in E minor op. 28 no. 4 (1839, public domain): bars 1 to 12, resolved on the tonic, from the Mutopia Project's public-domain edition (Magnus Lewis-Smith, after Peters 1879), its pedalling kept, its voicing and dynamics played.",
+  "tags": [
+    "piano",
+    "soft",
+    "dark",
+    "acoustic"
+  ],
+  "exciter": {
+    "hardness": 0.22,
+    "position": 0.2
+  },
+  "resonator": {
+    "decay": 26,
+    "damping": 0.3,
+    "inharmonicity": 1.2,
+    "unison": 0.6,
+    "aftersound": 0.9,
+    "modes": 64,
+    "release": 0.4
+  },
+  "piano": {
+    "width": 0.45,
+    "phantom": 0.12,
+    "board_tone": -2.0,
+    "decay_track": 0.6,
+    "hammer_mass": 1.1,
+    "velocity_curve": 1.1,
+    "sympathy": 0.9,
+    "bass_sustain": 1.0
+  },
+  "output": {
+    "volume": -3.5
+  },
+  "fx": {
+    "reverb": {
+      "type": "concert",
+      "mix": 0.3,
+      "decay": 0.62,
+      "damping": 4000,
+      "predelay": 0.0,
+      "size": 0.4,
+      "lowcut": 60
+    }
+  }
+}

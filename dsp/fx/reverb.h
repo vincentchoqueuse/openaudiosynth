@@ -1,14 +1,16 @@
-/* reverb.h — reverb of four types. Plate, room and hall: J. Dattorro's figure-of-eight tank ("Effect Design Part 1:
+/* reverb.h — reverb of five types. Plate, room and hall: J. Dattorro's figure-of-eight tank ("Effect Design Part 1:
  * Reverberator and Other Filters", JAES 45(9), 1997: predelay, input bandwidth filter, 4 input diffusers, two
  * modulated allpasses and damping), its size, diffusion and early reflections set by the type. Spring: two
  * feedback loops through a cascade of first-order allpasses, whose dispersion makes each pass chirp (after Parker
- * and Valimaki's spectral-delay-filter models of spring reverb). Mono in, stereo out (wet only); low cut on the input,
+ * and Valimaki's spectral-delay-filter models of spring reverb). Concert: a concert hall's early reflections from its
+ * geometry and a feedback delay network's tail (concert.h). Mono in, stereo out (wet only); low cut on the input,
  * width on the output. Delays scaled from the paper's 29761 Hz to the actual rate. Memory is provided by the caller
  * (no allocation); the size moves inside the memory given at init, gliding. */
 #ifndef REVERB_H
 #define REVERB_H
 
 #include "../core/dsp.h"
+#include "concert.h"
 
 #define REVERB_MAX_PREDELAY_S 0.25f
 #define REVERB_MAX_SIZE 2.0f /* size scales the tank delays (1 = paper's plate) */
@@ -16,7 +18,7 @@
 #define REVERB_SPRING_MAX_S 0.09f /* the longest spring loop (size x2) */
 #define REVERB_ER 6 /* early reflections per side (room, hall) */
 
-typedef enum { REVERB_PLATE = 0, REVERB_ROOM, REVERB_HALL, REVERB_SPRING, REVERB_TYPES } reverb_type_t;
+typedef enum { REVERB_PLATE = 0, REVERB_ROOM, REVERB_HALL, REVERB_SPRING, REVERB_CONCERT, REVERB_TYPES } reverb_type_t;
 
 typedef struct {
     float *buf;
@@ -44,6 +46,11 @@ typedef struct {
     reverb_line_t spr[2];
     int spr_len[2];
     float spr_z[2][REVERB_SPRING_STAGES], spr_lp[2], spr_fb[2];
+    /* concert: a hall's reflections and a delay network, in the tank's memory (unused by this type) */
+    concert_t concert;
+    float *tank_mem;
+    size_t tank_floats;
+    float damp_hz;
 } reverb_t;
 
 /* Floats of memory needed for a sample rate and maximum size. */

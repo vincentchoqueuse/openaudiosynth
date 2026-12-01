@@ -464,6 +464,16 @@ analog-style chorus/ensemble on short modulated delay lines (mono in, stereo out
 - `void chorus_set(chorus_t *c, chorus_mode_t mode, float mix)` — mix: wet amount 0..1 added to the dry signal (dry stays at unity).
 - `void chorus_process(chorus_t *c, const float *inL, const float *inR, float *outL, float *outR, int n)` — outL/outR may alias inL/inR.
 
+## `dsp/fx/concert.h`
+a concert hall: the early reflections of a shoebox hall by the image-source method (Allen & Berkley, JASA 65(4), 1979), orders 1 and 2, heard by a near-coincident pair of cardioids in the stalls; then a diffuse tail from an 8-line feedback delay network with a Hadamard matrix and per-line absorption filters that set the decay time at low and high frequencies (Jot & Chaigne, AES 90th Convention, 1991), its lines slowly modulated. Wet only, stereo out. Its memory is the caller's (in the reverb, the plate tank's, which this type does not use).
+- types: `concert_t`
+- constants: `CONCERT_LINES` = 8
+- `size_t concert_mem_floats(float sample_rate, float scale)` — the memory it needs for a scale (1 = its own hall, 32 x 22 x 14 m, about 2 s)
+- `void concert_init(concert_t *c, float sample_rate, float *mem, size_t floats)` — mem holds `floats` floats: the hall is scaled down to fit if they are fewer than concert_mem_floats(sr, scale)
+- `void concert_reset(concert_t *c)`
+- `void concert_set(concert_t *c, float scale, float rt60_s, float damping_hz, int freeze)` — scale: the hall's size (0.5 .. 2 x its own); rt60_s: the reverberation time at middle frequencies (s); damping_hz: where the decay has halved (air and seats absorb the highs); freeze: lossless, the input to be closed ...
+- `void concert_process(concert_t *c, const float *in, float *outL, float *outR, int n)` — in: mono (predelayed, filtered by the caller); outL / outR overwritten
+
 ## `dsp/fx/delay.h`
 stereo "tape" echo: fractional delay lines read with 4-point Hermite interpolation, delay-time changes glide like a tape speed change, wow (slow) and flutter (fast) modulation, and a feedback path with low-pass/high-pass "tone" and soft saturation, so repeats get darker and grainier. Stereo or ping-pong. Wet-only output. Memory supplied by the caller. References: U. Zolzer (ed.), DAFX, ch. "Delays" and "Modulation"; Hermite interpolation after Laakso et al., "Splitting the unit delay" (IEEE SPM 1996).
 - types: `delay_t`
@@ -530,7 +540,7 @@ the synth's effect rack: effects on the bus (phaser, flanger, chorus, tape delay
 - `void rack_process(rack_t *f, float *L, float *R, int n)` — Processes one block in place (n <= SYNTH_BLOCK): the effects in the order of the places.
 
 ## `dsp/fx/reverb.h`
-reverb of four types. Plate, room and hall: J. Dattorro's figure-of-eight tank ("Effect Design Part 1: Reverberator and Other Filters", JAES 45(9), 1997: predelay, input bandwidth filter, 4 input diffusers, two modulated allpasses and damping), its size, diffusion and early reflections set by the type. Spring: two feedback loops through a cascade of first-order allpasses, whose dispersion makes each pass chirp (after Parker and Valimaki's spectral-delay-filter models of spring reverb). Mono in, stereo out (wet only); low cut on the input, width on the output. Delays scaled from the paper's 29761 Hz to the actual rate. Memory is provided by the caller (no allocation); the size moves inside the memory given at init, gliding.
+reverb of five types. Plate, room and hall: J. Dattorro's figure-of-eight tank ("Effect Design Part 1: Reverberator and Other Filters", JAES 45(9), 1997: predelay, input bandwidth filter, 4 input diffusers, two modulated allpasses and damping), its size, diffusion and early reflections set by the type. Spring: two feedback loops through a cascade of first-order allpasses, whose dispersion makes each pass chirp (after Parker and Valimaki's spectral-delay-filter models of spring reverb). Concert: a concert hall's early reflections from its geometry and a feedback delay network's tail (concert.h). Mono in, stereo out (wet only); low cut on the input, width on the output. Delays scaled from the paper's 29761 Hz to the actual rate. Memory is provided by the caller (no allocation); the size moves inside the memory given at init, gliding.
 - types: `reverb_type_t`, `reverb_line_t`, `reverb_t`
 - constants: `REVERB_MAX_PREDELAY_S` = 0.25f
 - `size_t reverb_mem_floats(float sample_rate, float max_size)` — Floats of memory needed for a sample rate and maximum size.

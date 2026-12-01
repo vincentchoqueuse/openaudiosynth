@@ -1128,13 +1128,97 @@ static float type_t60(int type, float size, float decay, float *L, float *R, int
     return t60;
 }
 
+/* the concert hall: its first reflection 10-40 ms after the sound (none sooner: the seats absorb the grazing one),
+ * its reverberation time at 1 kHz as set (+-15 %), longer in the bass and shorter in the treble, clarity C80 within
+ * +-4 dB of 0 (a concert hall's), its two channels uncorrelated; leaving it for the plate and back starts clean */
+static float band_t30(const float *x, int n, float fc)
+{
+    /* a band around fc (two one-pole low-passes' difference), its decay from -5 to -25 dB, times 3 */
+    const float sr = 48000.0f, a = 1.0f - expf(-6.2831853f * fc * 1.41f / sr), b = 1.0f - expf(-6.2831853f * fc / 1.41f / sr);
+    float l1 = 0.0f, l2 = 0.0f;
+    double *e = malloc(sizeof(double) * (size_t)n);
+    for (int i = 0; i < n; i++) {
+        l1 += (x[i] - l1) * a, l2 += (x[i] - l2) * b;
+        const double y = (double)(l1 - l2);
+        e[i] = y * y;
+    }
+    for (int i = n - 2; i >= 0; i--)
+        e[i] += e[i + 1];
+    int i5 = 0, i25 = 0;
+    while (i5 < n && e[i5] > e[0] * 0.316) /* -5 dB */
+        i5++;
+    while (i25 < n && e[i25] > e[0] * 0.00316) /* -25 dB */
+        i25++;
+    free(e);
+    return 3.0f * (float)(i25 - i5) / sr;
+}
+
+static void test_reverb_concert(void)
+{
+    const float sr = 48000.0f, decay = 0.65f;
+    const int n = 48000 * 8;
+    float *L = malloc(sizeof(float) * (size_t)n), *R = malloc(sizeof(float) * (size_t)n), *M = malloc(sizeof(float) * (size_t)n);
+    static reverb_t r;
+    float *mem = malloc(sizeof(float) * reverb_mem_floats(sr, 2.0f));
+    reverb_init_max(&r, sr, 1.5f, 2.0f, mem);
+    reverb_set(&r, decay, 4000.0f, 0.0f);
+    reverb_set_type(&r, REVERB_CONCERT, 0.5f);
+    float *in = calloc((size_t)n, sizeof(float));
+    in[0] = 1.0f;
+    for (int i = 0; i < n; i += 32)
+        reverb_process(&r, in + i, L + i, R + i, 32);
+    CHECK(all_finite_bounded(L, n, 1.0f) && all_finite_bounded(R, n, 1.0f), "concert: NaN or |y| > 1");
+    int first = 0;
+    while (first < n && fabsf(L[first]) + fabsf(R[first]) < 1e-6f)
+        first++;
+    double early = 0.0, late = 0.0, lr = 0.0, ll = 0.0, rr = 0.0;
+    for (int i = 0; i < n; i++) {
+        M[i] = 0.5f * (L[i] + R[i]);
+        const double e = (double)M[i] * (double)M[i];
+        if (i < (int)(0.08f * sr))
+            early += e;
+        else
+            late += e;
+        lr += (double)L[i] * (double)R[i], ll += (double)L[i] * (double)L[i], rr += (double)R[i] * (double)R[i];
+    }
+    const float c80 = (float)(10.0 * log10(early / late)), corr = (float)(lr / sqrt(ll * rr));
+    const float rt_set = 0.9f * powf(1.0f - decay, -0.85f);
+    const float t125 = band_t30(M, n, 125.0f), t1k = band_t30(M, n, 1000.0f), t4k = band_t30(M, n, 4000.0f);
+    printf("  concert: first reflection %.1f ms, T30 %.2f / %.2f / %.2f s at 125 Hz / 1 kHz / 4 kHz (set %.2f s), C80 %.1f dB, "
+           "L/R correlation %.2f\n", (double)(1000.0f * (float)first / sr), (double)t125, (double)t1k, (double)t4k,
+           (double)rt_set, (double)c80, (double)corr);
+    CHECK(first > (int)(0.010f * sr) && first < (int)(0.040f * sr), "concert: first reflection at %d samples", first);
+    CHECK(fabsf(t1k - rt_set) < 0.15f * rt_set, "concert: T30 %.2f s at 1 kHz, set %.2f s", (double)t1k, (double)rt_set);
+    CHECK(t125 > t1k && t4k < 0.8f * t1k, "concert: no warmth (%.2f / %.2f / %.2f s)", (double)t125, (double)t1k, (double)t4k);
+    CHECK(fabsf(c80) < 4.0f, "concert: C80 %.1f dB", (double)c80);
+    CHECK(fabsf(corr) < 0.4f, "concert: L/R correlation %.2f", (double)corr);
+    /* to the plate and back, in the middle of the tail: no burst from the other's state in the shared memory */
+    for (int i = 0; i < n; i++)
+        in[i] = i < 4800 ? 0.3f * sinf(0.05f * (float)i) : 0.0f;
+    reverb_reset(&r);
+    reverb_set_type(&r, REVERB_CONCERT, 0.5f);
+    for (int i = 0; i < 9600; i += 32)
+        reverb_process(&r, in + i, L + i, R + i, 32);
+    reverb_set_type(&r, REVERB_PLATE, 0.5f);
+    for (int i = 9600; i < 19200; i += 32)
+        reverb_process(&r, in + i, L + i, R + i, 32);
+    reverb_set_type(&r, REVERB_CONCERT, 0.5f);
+    for (int i = 19200; i < 28800; i += 32)
+        reverb_process(&r, in + i, L + i, R + i, 32);
+    float after = 0.0f;
+    for (int i = 9600; i < 28800; i++)
+        after = fmaxf(after, fabsf(L[i]) + fabsf(R[i]));
+    CHECK(after < 1e-6f, "concert: switching types leaves %.3g", (double)after);
+    free(in), free(mem), free(L), free(R), free(M);
+}
+
 static void test_reverb_types(void)
 {
     const float sr = 48000.0f;
     const int n = 48000 * 10;
     float *L = malloc(sizeof(float) * (size_t)n), *R = malloc(sizeof(float) * (size_t)n), *L2 = malloc(sizeof(float) * (size_t)n);
     float t[REVERB_TYPES];
-    static const char *names[] = {"plate", "room", "hall", "spring"};
+    static const char *names[] = {"plate", "room", "hall", "spring", "concert"};
     for (int k = 0; k < REVERB_TYPES; k++) {
         t[k] = type_t60(k, 0.5f, 0.7f, L, R, n, 20.0f, 1.0f);
         CHECK(all_finite_bounded(L, n, 2.0f) && all_finite_bounded(R, n, 2.0f), "reverb %s: NaN or |y| > 2", names[k]);
@@ -1142,8 +1226,8 @@ static void test_reverb_types(void)
         CHECK(memcmp(L, L2, sizeof(float) * (size_t)n) == 0, "reverb %s not deterministic", names[k]);
         CHECK(t[k] > 0.1f && t[k] < 9.0f, "reverb %s: T60 %.2f s", names[k], (double)t[k]);
     }
-    printf("  reverb T60 at decay 0.7: plate %.2f s, room %.2f s, hall %.2f s, spring %.2f s\n", (double)t[0],
-           (double)t[1], (double)t[2], (double)t[3]);
+    printf("  reverb T60 at decay 0.7: plate %.2f s, room %.2f s, hall %.2f s, spring %.2f s, concert %.2f s\n",
+           (double)t[0], (double)t[1], (double)t[2], (double)t[3], (double)t[4]);
     CHECK(t[REVERB_ROOM] < 0.7f * t[REVERB_PLATE] && t[REVERB_HALL] > 1.15f * t[REVERB_PLATE],
           "room < plate < hall expected");
     /* size: twice as big rings longer */
@@ -1281,6 +1365,7 @@ static void test_drive(void)
 void suite_fx(void)
 {
     test_reverb_types();
+    test_reverb_concert();
     test_drive();
     test_tape_mix();
     test_rack();

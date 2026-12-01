@@ -45,6 +45,7 @@ set(SYNTH_DSP_SOURCES
   dsp/core/fft.c
   dsp/engines/registry.c
   dsp/fx/reverb.c
+  dsp/fx/concert.c
   dsp/fx/delay.c
   dsp/fx/chorus.c
   dsp/fx/dist.c

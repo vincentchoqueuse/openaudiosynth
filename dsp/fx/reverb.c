@@ -26,6 +26,7 @@ static const struct {
     [REVERB_ROOM] = {0.5f, 0.75f, 0.70f, 0.55f, 0.45f, 0.65f, 0.55f, 0.4f},
     [REVERB_HALL] = {2.0f, 0.70f, 0.60f, 0.75f, 0.60f, 0.80f, 0.30f, 1.5f},
     [REVERB_SPRING] = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.75f, 0.0f, 0.0f},
+    [REVERB_CONCERT] = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f}, /* its own (concert.c) */
 };
 /* early reflections at the paper's plate size, seconds (left, right): scaled with the size */
 static const float er_s[2][REVERB_ER] = {{0.0043f, 0.0137f, 0.0215f, 0.0298f, 0.0377f, 0.0461f},
@@ -72,9 +73,35 @@ static void lengths(reverb_t *r)
     r->excursion = (float)EXCURSION * ks * TYPES[r->type].exc;
 }
 
+/* the tank's lines (the concert hall uses their memory: cleared when one takes it from the other) */
+static void tank_clear(reverb_t *r)
+{
+    for (size_t i = 0; i < r->tank_floats; i++)
+        r->tank_mem[i] = 0.0f;
+    for (int h = 0; h < 2; h++) {
+        r->tank_ap1[h].pos = r->tank_d1[h].pos = r->tank_ap2[h].pos = r->tank_d2[h].pos = 0;
+        r->damp_state[h] = r->fb[h] = 0.0f;
+    }
+}
+
+/* the concert hall's settings from the reverb's: its size, its reverberation time from the decay (0.5: 1.6 s,
+ * 0.85: 4.5 s, as the tank's), its damping */
+static void concert_settings(reverb_t *r)
+{
+    const float rt = 0.9f * fm_exp2(-0.85f * fm_log2(1.0f - dsp_clampf(r->decay, 0.0f, 0.99f)));
+    concert_set(&r->concert, r->size_mult, rt, r->damp_hz, r->freeze);
+}
+
 void reverb_set_type(reverb_t *r, int type, float size)
 {
-    r->type = dsp_clampi(type, 0, REVERB_TYPES - 1);
+    type = dsp_clampi(type, 0, REVERB_TYPES - 1);
+    if ((type == REVERB_CONCERT) != (r->type == REVERB_CONCERT)) {
+        if (type == REVERB_CONCERT)
+            concert_reset(&r->concert);
+        else
+            tank_clear(r);
+    }
+    r->type = type;
     r->size_mult = fm_exp2(2.0f * (dsp_clampf(size, 0.0f, 1.0f) - 0.5f)); /* x0.5 .. x2 */
     const float k = r->sr / REF_SR;
     const float base = r->type == REVERB_PLATE ? r->plate_ks : k * TYPES[r->type].size;
@@ -84,6 +111,8 @@ void reverb_set_type(reverb_t *r, int type, float size)
     r->dd1 = TYPES[r->type].dd1, r->dd2 = TYPES[r->type].dd2;
     r->bandwidth = TYPES[r->type].bw;
     r->er_gain = TYPES[r->type].er;
+    if (r->type == REVERB_CONCERT)
+        concert_settings(r);
     if (r->type == REVERB_SPRING)
         lengths(r); /* the springs' lengths follow the size at once (no tank to glide) */
 }
@@ -104,15 +133,20 @@ void reverb_init_max(reverb_t *r, float sr, float size, float max_size, float *m
     mem = line_init(&r->pre, mem, (int)((REVERB_MAX_PREDELAY_S + ER_MAX_S) * sr) + 2); /* the reflections read past the predelay */
     for (int i = 0; i < 4; i++)
         mem = line_init(&r->in_ap[i], mem, scaled(in_ap_len[i], k));
+    r->tank_mem = mem;
     for (int i = 0; i < 2; i++) {
         mem = line_init(&r->tank_ap1[i], mem, scaled(tank_ap1_len[i] + EXCURSION + 2, ks));
         mem = line_init(&r->tank_d1[i], mem, scaled(tank_d1_len[i], ks));
         mem = line_init(&r->tank_ap2[i], mem, scaled(tank_ap2_len[i], ks));
         mem = line_init(&r->tank_d2[i], mem, scaled(tank_d2_len[i], ks));
     }
+    r->tank_floats = (size_t)(mem - r->tank_mem);
     for (int i = 0; i < 2; i++)
         mem = line_init(&r->spr[i], mem, (int)(REVERB_SPRING_MAX_S * sr) + 2);
     r->max_ks = ks;
+    r->type = REVERB_PLATE;
+    r->decay = 0.5f, r->damp_hz = 6000.0f, r->freeze = 0, r->size_mult = 1.0f;
+    concert_init(&r->concert, sr, r->tank_mem, r->tank_floats);
     r->plate_ks = dsp_minf(k * dsp_clampf(size, 0.5f, REVERB_MAX_SIZE), ks);
     r->width = 1.0f;
     r->lowcut = 0;
@@ -143,6 +177,7 @@ void reverb_reset(reverb_t *r)
     r->bw_state = r->damp_state[0] = r->damp_state[1] = r->fb[0] = r->fb[1] = 0.0f;
     r->lfo_phase = 0.0f;
     r->lc_state = 0.0f;
+    concert_reset(&r->concert);
     for (int h = 0; h < 2; h++) {
         r->spr_lp[h] = r->spr_fb[h] = 0.0f;
         for (int i = 0; i < REVERB_SPRING_STAGES; i++)
@@ -156,9 +191,17 @@ void reverb_set(reverb_t *r, float decay, float damping_hz, float predelay_s)
     /* one-pole low-pass coefficient for the tank damping: y += (x - y)·c, c = 1 - exp(-2 pi·fc/SR) */
     r->damping = fm_onepole(FM_TWO_PI * dsp_clampf(damping_hz, 100.0f, 0.45f * r->sr) / r->sr);
     r->predelay = (int)(dsp_clampf(predelay_s, 0.0f, REVERB_MAX_PREDELAY_S) * r->sr);
+    r->damp_hz = damping_hz;
+    if (r->type == REVERB_CONCERT)
+        concert_settings(r);
 }
 
-void reverb_set_freeze(reverb_t *r, int on) { r->freeze = on ? 1 : 0; }
+void reverb_set_freeze(reverb_t *r, int on)
+{
+    r->freeze = on ? 1 : 0;
+    if (r->type == REVERB_CONCERT)
+        concert_settings(r);
+}
 
 /* Value written d samples ago (d >= 1). */
 static inline float tap(const reverb_line_t *l, int d)
@@ -258,10 +301,35 @@ static void glide_size(reverb_t *r, int n)
     lengths(r);
 }
 
+/* the concert hall: the input after the predelay and the low cut (closed while frozen), into the hall */
+static DSP_FAST_CODE void concert_input(reverb_t *r, const float *in, float *outL, float *outR, int n)
+{
+    float x[SYNTH_BLOCK * 8];
+    const float gl = r->glide, t_in = r->freeze ? 0.0f : 1.0f, lcc = r->lc_coef;
+    float cur_in = r->cur_in, lc = r->lc_state;
+    for (int i0 = 0; i0 < n; i0 += SYNTH_BLOCK * 8) {
+        const int m = n - i0 < SYNTH_BLOCK * 8 ? n - i0 : SYNTH_BLOCK * 8;
+        for (int i = 0; i < m; i++) {
+            cur_in += (t_in - cur_in) * gl;
+            push(&r->pre, in[i0 + i] * cur_in);
+            float v = r->predelay > 0 ? tap(&r->pre, r->predelay) : in[i0 + i] * cur_in;
+            if (r->lowcut) {
+                lc += (v - lc) * lcc;
+                v -= lc;
+            }
+            x[i] = v;
+        }
+        concert_process(&r->concert, x, outL + i0, outR + i0, m);
+    }
+    r->cur_in = cur_in, r->lc_state = lc;
+}
+
 DSP_FAST_CODE void reverb_process(reverb_t *r, const float *in, float *outL, float *outR, int n)
 {
     if (r->type == REVERB_SPRING)
         spring_process(r, in, outL, outR, n);
+    else if (r->type == REVERB_CONCERT)
+        concert_input(r, in, outL, outR, n);
     else {
         glide_size(r, n);
         const float k = (float)(r->len_d1[0] - 1) / (float)tank_d1_len[0]; /* actual scale */

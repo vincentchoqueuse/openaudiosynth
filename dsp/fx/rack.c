@@ -23,7 +23,7 @@ static const float shimmer_semitones[4] = {12.0f, 7.0f, 19.0f, -12.0f};
 #define SLOT(K, N) PARAM((K) < 6 ? RACK_P_SLOT_1 + (K) : (K) == 6 ? RACK_P_SLOT_7 : (K) == 7 ? RACK_P_SLOT_8 : (K) < 12 ? RACK_P_SLOT_9 + (K) - 8 : RACK_P_SLOT_13 + (K) - 12, "fx_slot" #N, "fx.rack.slot" #N, 0.0f, (float)RACK_UNITS, (K) < 8 ? (float)(K) : (float)RACK_UNITS, PARAM_INT, "", 0, \
                            rack_labels, "the effect at this place of the rack (the signal goes through the places in order); an effect named twice keeps its first place, one not named goes just before the effect that usually follows it")
 
-static const char *const reverb_type_labels[] = {"plate", "room", "hall", "spring", NULL};
+static const char *const reverb_type_labels[] = {"plate", "room", "hall", "spring", "concert", NULL};
 static const char *const pan_shape_labels[] = {"sine", "triangle", NULL};
 static const char *const rotary_speed_labels[] = {"stop", "slow", "fast", NULL};
 const param_desc_t rack_params[RACK_P_COUNT] = {
@@ -102,7 +102,9 @@ const param_desc_t rack_params[RACK_P_COUNT] = {
     PARAM(RACK_P_REVERB_TYPE, "reverb_type", "fx.reverb.type", 0.0f, (float)(REVERB_TYPES - 1), 0.0f, PARAM_INT, "", 0,
           reverb_type_labels,
           "the kind of space: plate (dense and bright, the studio classic), room (small, early reflections, close), "
-          "hall (large, slow to build, wide), spring (the guitar amp's tank: metallic, it drips)"),
+          "hall (large, slow to build, wide), spring (the guitar amp's tank: metallic, it drips), concert (a real "
+          "concert hall heard from the stalls: its reflections from its walls, a tail longer in the bass than in "
+          "the treble; set the predelay near 0, the hall has its own)"),
     PARAM(RACK_P_REVERB_SIZE, "reverb_size", "fx.reverb.size", 0.0f, 1.0f, 0.5f, PARAM_LIN, "", 0, NULL,
           "size of the space around its type's own (0.5): half as big at 0, twice at 1; moving it slides the echoes"),
     PARAM(RACK_P_REVERB_LOWCUT, "reverb_lowcut", "fx.reverb.lowcut", 20.0f, 1000.0f, 20.0f, PARAM_EXP, "Hz", 1, NULL,

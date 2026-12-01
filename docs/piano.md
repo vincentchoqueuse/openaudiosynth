@@ -243,6 +243,12 @@ At 1, the measured spread is about 6 dB for h2 against h1, 4 dB for h3 against h
 close to the recording. `variation` moves the strike point and the tip's stiffness at each blow, as on the
 acoustic model.
 
+**An FM alternative.** `fm6_tines` (engine `fm6`) is the same instrument in six-operator FM, its settings found by
+`tools/fm6_fit.py` against the recorded tine piano (harmonics 1-8 and the attack, 7 notes, 4 layers): 8.6 dB rms
+from the recording, against 11.0 for this physical model (too little 2nd to 4th harmonic, its attack too dull) and
+1.0 for the measured model (which plays the recording's own modes). The fit still gives too much 2nd and 4th
+harmonic (+5 to +6 dB) and too little 7th and 8th (−10 dB).
+
 ## 3. The measured model
 
 The measured model plays a recorded tine piano: jRhodes3d, by Jeff Learman, CC-BY 4.0, 15 notes × 5 velocity

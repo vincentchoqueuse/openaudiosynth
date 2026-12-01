@@ -1,0 +1,115 @@
+{
+  "version": 2,
+  "engine": "fm6",
+  "name": "fm6_tines",
+  "description": "A tine electric piano in six-operator FM, fitted on a recorded 1977 stage tine piano (jRhodes3d, Jeff Learman, CC-BY 4.0; tools/fm6_fit.py): three carrier and modulator pairs (algorithm 5), a 1:1 pair whose index follows the blow for the body and its bark, a 1:14 pair for the tine's bright attack, a slightly detuned 1:1 pair for the tone bar's beat; their envelopes, levels and keyboard scaling chosen by an optimizer against the recording's harmonics 1-8 and attack, 7 notes and 4 velocity layers (8.6 dB rms against 11.0 for the physical tines model). A gentle chorus and a small room.",
+  "tags": [
+    "electric-piano",
+    "keys",
+    "fm",
+    "tines"
+  ],
+  "fm": {
+    "algorithm": 5,
+    "op1": {
+      "rate1": 99,
+      "rate4": 40,
+      "level1": 99,
+      "level4": 0,
+      "output": 99,
+      "rate2": 64,
+      "rate3": 6,
+      "level2": 90,
+      "level3": 0,
+      "rate_scaling": 2,
+      "left_depth": 0,
+      "right_depth": 0
+    },
+    "op2": {
+      "rate1": 99,
+      "rate4": 40,
+      "level1": 99,
+      "level4": 0,
+      "output": 93,
+      "rate2": 0,
+      "rate3": 30,
+      "level2": 82,
+      "level3": 0,
+      "velocity": 5,
+      "rate_scaling": 5,
+      "left_depth": 0,
+      "right_depth": 99
+    },
+    "op3": {
+      "rate1": 99,
+      "rate4": 40,
+      "level1": 99,
+      "level4": 0,
+      "output": 85,
+      "rate2": 41,
+      "level2": 0,
+      "rate_scaling": 0,
+      "coarse": 1,
+      "fine": 0,
+      "right_depth": 0,
+      "level3": 0
+    },
+    "op4": {
+      "rate1": 99,
+      "rate4": 40,
+      "level1": 99,
+      "level4": 0,
+      "output": 78,
+      "rate2": 46,
+      "level2": 0,
+      "velocity": 6,
+      "coarse": 14,
+      "rate_scaling": 2,
+      "fine": 0,
+      "left_depth": 0,
+      "right_depth": 0,
+      "level3": 0
+    },
+    "op5": {
+      "rate1": 99,
+      "rate4": 40,
+      "level1": 99,
+      "level4": 0,
+      "output": 84,
+      "detune": 12,
+      "rate2": 14,
+      "level2": 86,
+      "coarse": 1,
+      "level3": 0
+    },
+    "op6": {
+      "rate1": 99,
+      "rate4": 40,
+      "level1": 99,
+      "level4": 0,
+      "output": 52,
+      "velocity": 4,
+      "coarse": 1,
+      "rate2": 14,
+      "level2": 86,
+      "level3": 0
+    },
+    "feedback": 0
+  },
+  "output": {
+    "volume": 7.7
+  },
+  "fx": {
+    "chorus": {
+      "mode": "I",
+      "mix": 0.3
+    },
+    "reverb": {
+      "type": "room",
+      "mix": 0.16,
+      "decay": 0.5,
+      "damping": 5000,
+      "predelay": 0.01
+    }
+  }
+}

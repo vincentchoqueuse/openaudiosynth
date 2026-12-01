@@ -75,6 +75,8 @@ enum {
     PIANO_P_TONE,
     /* appended: what makes each key and each blow its own (the board's fine structure, the strings' tuning) */
     PIANO_P_BOARD_GRAIN, PIANO_P_UNISON_SCATTER, PIANO_P_VARIATION,
+    /* appended: the tine model's keys, each voiced a little differently */
+    PIANO_P_KEY_SCATTER,
     PIANO_P_COUNT
 };
 extern const param_desc_t piano_params[PIANO_P_COUNT];
@@ -103,6 +105,7 @@ typedef struct {
      * pickup's flux at the last sample */
     float tip[PIANO_TINE_MODES];
     float phi_prev;
+    float tine_u0, tine_bark;      /* this key's voicing and bark (its pickup's place, key_scatter) */
     int model;
     float vel;                     /* the blow (0..1): the measured model's layers, again at a rebuild */
     float jit_x, jit_k;            /* this blow's own strike point and felt (-1..1): no two blows alike */

@@ -35,6 +35,7 @@ static void start(void)
     set_p(PIANO_P_BOARD_GRAIN, 0.0f);  /* the smooth model; what makes each key and blow its own: irregular() */
     set_p(PIANO_P_UNISON_SCATTER, 0.0f);
     set_p(PIANO_P_VARIATION, 0.0f);
+    set_p(PIANO_P_KEY_SCATTER, 0.0f);
 }
 
 /* the frequency of the strongest component of x between lo and hi (a DFT every 0.05 Hz) */
@@ -671,6 +672,32 @@ static void irregular(float *L, float *R)
     }
 }
 
+/* the tine piano's keys voiced each its own way: with key_scatter, the timbre (h2 against h1) differs from key to key
+ * far more than without (a recorded instrument: about 6.5 dB) */
+static void tines_keys(float *L, float *R)
+{
+    float spread[2];
+    for (int s = 0; s < 2; s++) {
+        float d[8], mean = 0.0f, var = 0.0f;
+        for (int i = 0; i < 8; i++) {
+            const int note = 50 + 3 * i;
+            const float f = fm_mtof((float)note);
+            tines_start();
+            set_p(PIANO_P_KEY_SCATTER, (float)s);
+            tine_note(L, R, note, 80, 9600);
+            d[i] = db(amp_at(L + 2400, 4800, 2.0f * f), amp_at(L + 2400, 4800, f));
+            mean += d[i] * 0.125f;
+        }
+        for (int i = 0; i < 8; i++)
+            var += (d[i] - mean) * (d[i] - mean) * 0.125f;
+        spread[s] = sqrtf(var);
+    }
+    printf("  tines h2 - h1 over 8 keys: spread %.1f dB (key_scatter 0), %.1f dB (1)\n", (double)spread[0],
+           (double)spread[1]);
+    CHECK(spread[1] > 2.0f * spread[0] && spread[1] > 2.0f, "key_scatter: %.1f vs %.1f dB", (double)spread[1],
+          (double)spread[0]);
+}
+
 void suite_piano(void)
 {
     const int n = 48000 * 7; /* the longest test: the bass double decay */
@@ -690,6 +717,7 @@ void suite_piano(void)
     tines_bell(L, R);
     tines_decay(L, R);
     tines_no_aliasing(L, R);
+    tines_keys(L, R);
     measured(L, R);
     board_rests();
     macros(L, R);

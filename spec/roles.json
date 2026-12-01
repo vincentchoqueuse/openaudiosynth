@@ -416,6 +416,7 @@
     "piano.bridge": "how fast a piano's prompt sound dies through the bridge",
     "piano.decay_track": "how much longer low piano notes ring than high ones",
     "piano.hammer_mass": "weight of a piano's hammers (rounder and darker when heavier)",
+    "piano.key_scatter": "how unevenly the keys of a tine piano are voiced (pickup, distance, tone bar, decay)",
     "piano.model": "which piano: acoustic or tines",
     "piano.phantom": "the longitudinal motion of loud strings on the bridge (phantom partials)",
     "piano.unison_scatter": "how much the mistuning of a piano note's strings differs from partial to partial",

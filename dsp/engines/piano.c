@@ -116,6 +116,10 @@ const param_desc_t piano_params[PIANO_P_COUNT] = {
     PARAM(PIANO_P_VARIATION, "variation", "piano.variation", 0.0f, 1.0f, 0.5f, PARAM_LIN, "", 1, NULL,
           "how much each blow differs from the last: the strike point and the felt move a little, so a repeated note "
           "is never a copy; 0 = every blow identical"),
+    PARAM(PIANO_P_KEY_SCATTER, "key_scatter", "piano.key_scatter", 0.0f, 2.0f, 1.0f, PARAM_LIN, "", 1, NULL,
+          "tines: how unevenly the keys are voiced, as on a real instrument: each key's pickup a little off, its tine "
+          "a little closer or further, its tone bar tuned a little apart, its decay its own (fixed per key); 0 = "
+          "every key alike, 1 = as measured on a recorded instrument"),
 };
 
 /* ---------------- a piano's strings and hammers along the keyboard ---------------- */
@@ -489,21 +493,45 @@ static float cantilever(int k, float x)
  * (Pfeifle 2017; Munster et al. 2014): the higher modes die within tens of ms and the pickup makes the harmonics.
  * The hammer strikes the long bass tines near their middle, the short treble ones nearer the base (0.4 L .. 0.2 L,
  * Sonderbo p. 14); strike scales that (0.12 = as built). */
+/* a key of the tine piano as it was voiced: its pickup's place (voicing, in widths of the field), its distance (bark),
+ * its tone bar's tuning (beat) and its decay; key_scatter spreads them around the settings, fixed per key (measured
+ * on a recorded instrument: its timbre, h2 against h1, varies by about 6.5 dB from key to key) */
+#define TINE_SCATTER_U 0.22f  /* voicing, in widths of the field */
+#define TINE_SCATTER_B 0.35f  /* bark, in octaves */
+#define TINE_SCATTER_D 0.4f   /* decay, in octaves */
+#define TINE_SCATTER_T 0.5f   /* beat, as a fraction */
+typedef struct { float u0, bark, decay, beat; } tine_key_t;
+static tine_key_t tine_key(const piano_t *e, int note)
+{
+    const float *p = e->p, s = p[PIANO_P_KEY_SCATTER];
+    uint32_t r = dsp_seed(0x71E5u + 131u * (uint32_t)note);
+    tine_key_t k;
+    k.u0 = p[PIANO_P_VOICING] + s * TINE_SCATTER_U * dsp_rand_bipolar(&r);
+    k.bark = p[PIANO_P_BARK] * fm_exp2(s * TINE_SCATTER_B * dsp_rand_bipolar(&r));
+    k.decay = fm_exp2(s * TINE_SCATTER_D * dsp_rand_bipolar(&r));
+    k.beat = p[PIANO_P_BEAT] * (1.0f + s * TINE_SCATTER_T * dsp_rand_bipolar(&r));
+    return k;
+}
+
 static void tine_build(piano_t *e, piano_voice_t *v, int note)
 {
     const float *p = e->p, sr = e->sr, inv_sr = 1.0f / sr, n = (float)note, f0 = v->f0;
     const float M = 0.003f * fm_exp2(-(n - 60.0f) * (1.0f / 12.0f)); /* about one swing along the keys */
-    const float t60 = dsp_clampf(p[PIANO_P_DECAY] * fm_exp2(-(n - 60.0f) * (p[PIANO_P_DECAY_TRACK] / 12.0f)), 0.2f, 40.0f);
+    const tine_key_t key = tine_key(e, note);
+    v->tine_u0 = key.u0;
+    v->tine_bark = key.bark;
+    const float t60 = dsp_clampf(key.decay * p[PIANO_P_DECAY] * fm_exp2(-(n - 60.0f) * (p[PIANO_P_DECAY_TRACK] / 12.0f)), 0.2f, 40.0f);
     const float tb = p[PIANO_P_TONEBAR], bell = p[PIANO_P_BELL];
     const float bell_t60 = p[PIANO_P_BELL_DECAY] * fm_exp2(-(n - 60.0f) * (1.0f / 24.0f));
-    const float xh = dsp_clampf((0.4f - 0.2f * (n - 28.0f) * (1.0f / 68.0f)) * p[PIANO_P_STRIKE] * (1.0f / 0.12f),
+    const float xh = dsp_clampf((0.4f - 0.2f * (n - 28.0f) * (1.0f / 68.0f)) * p[PIANO_P_STRIKE] * (1.0f / 0.12f) *
+                                    (1.0f + PIANO_JIT_X * p[PIANO_P_VARIATION] * v->jit_x),
                                 0.05f, 0.7f);
     static const float ratio[PIANO_TINE_MODES] = {1.0f, 1.0f, 7.11f, 20.25f, 39.8f};
     const float fmax = 0.42f * sr;
     int k = 0;
     for (; k < PIANO_TINE_MODES; k++) {
         const int shape = k < 2 ? 0 : k - 1;
-        const float r = k == 1 ? fm_exp2(p[PIANO_P_BEAT] * (1.0f / 1200.0f)) : ratio[k];
+        const float r = k == 1 ? fm_exp2(key.beat * (1.0f / 1200.0f)) : ratio[k];
         const float f = f0 * r;
         if (f >= fmax)
             break;
@@ -615,7 +643,7 @@ static void voice_start(void *eng, int vi, int note, float vel, int hard)
             v->lon[j].zr = v->lon[j].zi = 0.0f;
         v->hp_x = v->hp_y = 0.0f;
         v->vm_pitch = 0.0f;
-        const float u0 = e->p[PIANO_P_VOICING];
+        const float u0 = model == PIANO_MODEL_TINE ? tine_key(e, note).u0 : e->p[PIANO_P_VOICING];
         v->phi_prev = fm_exp2(-FM_LOG2E * u0 * u0); /* the flux with the tine at rest */
     }
     v->model = model;
@@ -650,7 +678,8 @@ static void voice_start(void *eng, int vi, int note, float vel, int hard)
     if (model == PIANO_MODEL_TINE) {
         /* a hammer with a neoprene tip, stiffer for the higher (shorter) tines: 0.05 .. 4 m/s */
         mh = TINE_HAMMER_M * fm_exp2(-(n - 60.0f) * (1.0f / 48.0f)) * e->p[PIANO_P_HAMMER_MASS];
-        v->felt_k = TINE_NEOPRENE_K * fm_exp2((n - 60.0f) * (1.0f / 24.0f)) * hard_k;
+        v->felt_k = TINE_NEOPRENE_K * fm_exp2((n - 60.0f) * (1.0f / 24.0f)) * hard_k *
+                    (1.0f + PIANO_JIT_K * e->p[PIANO_P_VARIATION] * v->jit_k);
         v->felt_p = TINE_NEOPRENE_P;
         speed = dsp_maxf(0.05f, 4.0f * blow);
     } else {
@@ -689,7 +718,7 @@ static void voice_silence(void *eng, int vi)
     for (int j = 0; j < PIANO_LONG; j++)
         v->lon[j].zr = v->lon[j].zi = 0.0f;
     v->hp_x = v->hp_y = 0.0f;
-    const float u0 = ((piano_t *)eng)->p[PIANO_P_VOICING];
+    const float u0 = v->tine_u0;
     v->phi_prev = fm_exp2(-FM_LOG2E * u0 * u0);
     v->hammer = 0;
     v->energy = 0.0f;
@@ -950,9 +979,9 @@ static DSP_FAST_CODE void tine_ring(piano_voice_t *v, float *q, int n)
  * even a hard, offset C6 has its 12th harmonic 139 dB down, so nothing folds back at 48 kHz without oversampling */
 static DSP_FAST_CODE void tine_pickup(piano_t *e, piano_voice_t *v, const float *q, float *y, int n)
 {
-    const float c = e->p[PIANO_P_BARK] * (1.0f / TINE_FIELD), u0 = e->p[PIANO_P_VOICING];
+    const float c = v->tine_bark * (1.0f / TINE_FIELD), u0 = v->tine_u0;
     /* the voltage grows with the frequency; half of that is taken back (the bass's harmonics would be too loud) */
-    const float k = TINE_GAIN * e->sr / (FM_TWO_PI * fm_exp2(0.5f * fm_log2(v->f0 * 261.63f)) * e->p[PIANO_P_BARK]);
+    const float k = TINE_GAIN * e->sr / (FM_TWO_PI * fm_exp2(0.5f * fm_log2(v->f0 * 261.63f)) * v->tine_bark);
     float prev = v->phi_prev;
     for (int i = 0; i < n; i++) {
         const float u = q[i] * c + u0, ph = fm_exp2(-FM_LOG2E * u * u);
@@ -991,7 +1020,7 @@ static DSP_FAST_CODE void tine_render(piano_t *e, int vi, float vol0, float vol1
     else
         tine_ring(v, q, n);
     tine_pickup(e, v, q, y, n);
-    const float c = e->p[PIANO_P_BARK] * (1.0f / TINE_FIELD);
+    const float c = v->tine_bark * (1.0f / TINE_FIELD);
     float energy = 0.0f;
     for (int k = 0; k < v->nmodes; k++)
         energy += reso_energy(&v->mode[k]);
@@ -1032,6 +1061,9 @@ static void piano_init(void *st, float sample_rate)
         v->model = PIANO_MODEL_ACOUSTIC;
         v->vm_pitch = 0.0f;
         v->f0 = 0.0f;
+        v->tine_u0 = e->p[PIANO_P_VOICING];
+        v->tine_bark = e->p[PIANO_P_BARK];
+        v->jit_x = v->jit_k = 0.0f;
         voice_silence(e, i);
     }
 }
@@ -1099,7 +1131,7 @@ static const engine_stage_t piano_stages[] = {
     {"hammer", "Hammer", "source", "hardness strike hammer_mass velocity_curve variation", "", NULL, NULL, 0.0f, 0.0f},
     {"strings", "Strings", "filter", "decay damping inharmonicity unison unison_scatter aftersound partials phantom bridge bass_sustain decay_track", "hammer", NULL, NULL, 0.0f, 0.0f},
     {"board", "Soundboard", "filter", "soundboard board_size board_damping board_tone board_grain", "strings", NULL, NULL, 0.0f, 0.0f},
-    {"tines", "Tines", "filter", "model bell bell_decay tonebar beat voicing bark tone", "hammer", NULL, NULL, 0.0f, 0.0f},
+    {"tines", "Tines", "filter", "model bell bell_decay tonebar beat voicing bark key_scatter tone", "hammer", NULL, NULL, 0.0f, 0.0f},
     {"amp", "Amp", "amp", "damper volume width", "board", NULL, NULL, 0.0f, 0.0f},
     {"voice", "Voice", "voice", "bend_range", "", NULL, NULL, 0.0f, 0.0f},
 };

@@ -4721,4 +4721,4 @@ const preset_t presets[] = {
 };
 
 const int preset_count = 121;
-const uint32_t preset_catalog = 0xE8E35F32u; /* catalog_hash() */
+const uint32_t preset_catalog = 0x0E8476E5u; /* catalog_hash() */

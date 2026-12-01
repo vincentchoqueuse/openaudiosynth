@@ -2,7 +2,7 @@
   "version": 2,
   "engine": "piano",
   "name": "piano_reed",
-  "description": "A reed electric piano for soul and slow funk: struck steel reeds in the slots of an electrostatic pickup, nearly pure when played softly, nasal and barking when pushed; the small amplifier's narrow band and its tremolo (an LFO on a gain, near 5.5 Hz), a little preamp grit, a small room. Its demo: an original minor ii-V cadence in E minor, comped with a roll.",
+  "description": "A reed electric piano for soul and slow funk: struck steel reeds in the slots of an electrostatic pickup, nearly pure when played softly, nasal and barking when pushed, the bass's fundamental thin under its harmonics (calibrated on a recorded reed piano's notes); the small amplifier's narrow band and its tremolo (an LFO on a gain, near 5.5 Hz), a little preamp grit, a small room. Its demo: an original minor ii-V cadence in E minor, comped with a roll.",
   "tags": [
     "electric-piano",
     "keys",
@@ -24,7 +24,7 @@
     "tone": 5500
   },
   "output": {
-    "volume": 8.0
+    "volume": 10.0
   },
   "fx": {
     "rack": {

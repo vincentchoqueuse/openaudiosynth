@@ -880,7 +880,7 @@ static float t60_of(int model, int note, float *L, float *R)
     set_p(PIANO_P_DECAY_TRACK, 0.9f);
     set_p(PIANO_P_KEY_SCATTER, 0.0f);
     set_p(PIANO_P_BEAT, 0.0f);
-    tine_note(L, R, note, 80, 96000);
+    tine_note(L, R, note, 30, 96000); /* softly: the pickups nearly linear, the fundamental follows the motion */
     const float f = fm_mtof((float)note);
     const float a = amp_at(L + 24000, 9600, f), b = amp_at(L + 72000, 9600, f);
     return 60.0f / (db(a, b) / 1.0f); /* 1 s apart */

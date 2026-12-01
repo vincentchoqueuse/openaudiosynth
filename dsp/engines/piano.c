@@ -528,6 +528,17 @@ static const float CANT_SIGMA[4] = {0.734095514f, 1.018467319f, 0.999224497f, 1.
 #define TINE_NEOPRENE_MU 0.6f   /* its losses lambda / K (s/m): the tip squeezes back less than it was pressed */
 #define TINE_HAMMER_M 0.011f    /* the hammer's mass (kg) at C4, lighter above */
 
+/* the reed piano as recorded (calibrated on an EP200's notes, tools/reed_measure.py): its decay, its law along the
+ * keys, the swing's tilt (the bass barks far more), the pickup's high-pass (the plate's bias resistor against the
+ * pickup's capacitance: the bass's fundamental weak under its harmonics) */
+#ifndef REED_T60
+#define REED_T60 1.15f
+#define REED_TRACK 1.0f
+#define REED_TILT 0.15f
+#define REED_TILT_HI 1.0f
+#define REED_HP 500.0f
+#endif
+
 /* the two struck cantilevers: a tine (round, its tuning spring near the tip) with its tone bar before a magnetic
  * pickup, the flux exp(-u^2) of the magnet across its path; or a reed (flat spring steel, tuned by the solder on its
  * tip), no tone bar, in the slot of a plate held at 170 V: the current is V dC/dt, the capacitance falling as the
@@ -542,14 +553,18 @@ typedef struct {
     float strike_lo, strike_hi;     /* where it strikes, a fraction of the length, lowest .. highest key (strike 0.12) */
     float t60, track;               /* the decay against the decay setting, and its law against decay_track */
     float gain;
+    float tilt, tilt_hi;            /* the swing across the field along the keys (octaves of bark per octave, down):
+                                     * below C4, and above (the short treble reeds swing far less) */
+    float hp_hz;                    /* the pickup's own high-pass (0: none) */
     int capacitive;                 /* the pickup: 0 magnetic flux exp(-u^2), 1 capacitance 1 / (1 + u^2) */
 } cantilever_t;
 static const cantilever_t CANT_TINE = {{7.11f, 20.25f, 39.8f}, 1.0f, TINE_FIELD, TINE_HAMMER_M, TINE_NEOPRENE_K,
-                                       TINE_NEOPRENE_P, TINE_NEOPRENE_MU, 4.0f, 0.4f, 0.2f, 1.0f, 0.5f, TINE_GAIN, 0};
+                                       TINE_NEOPRENE_P, TINE_NEOPRENE_MU, 4.0f, 0.4f, 0.2f, 1.0f, 0.5f, TINE_GAIN, 0.0f,
+                                       0.0f, 0.0f, 0};
 /* the reed: a felt hammer, softer and lossier than the tine's neoprene, striking nearer the reed's middle; a smaller
  * swing across a narrower field (the slot); the solder raises the higher modes a little less than a tuning spring */
-static const cantilever_t CANT_REED = {{6.6f, 19.0f, 37.5f}, 0.0f, 0.004f, 0.008f, 4e9f, 2.5f, 1.2f, 3.0f,
-                                       0.35f, 0.25f, 0.45f, 1.0f, 0.35f, 1};
+static const cantilever_t CANT_REED = {{6.6f, 19.0f, 37.5f}, 0.0f, 0.0029f, 0.008f, 4e9f, 2.5f, 1.2f, 3.0f,
+                                       0.35f, 0.25f, REED_T60, REED_TRACK, 0.35f, REED_TILT, REED_TILT_HI, REED_HP, 1};
 static const cantilever_t *cant_of(int model) { return model == PIANO_MODEL_REED ? &CANT_REED : &CANT_TINE; }
 static int struck_cantilever(int model) { return model == PIANO_MODEL_TINE || model == PIANO_MODEL_REED; }
 /* the pickup's response to the place u (in widths of its field): the flux, or the capacitance */
@@ -601,8 +616,8 @@ static void tine_build(piano_t *e, piano_voice_t *v, int note)
     const float M = 0.003f * fm_exp2(-(n - 60.0f) * (1.0f / 12.0f)); /* about one swing along the keys */
     const tine_key_t key = tine_key(e, note);
     v->tine_u0 = key.u0;
-    v->tine_bark = key.bark;
     const cantilever_t *ct = cant_of(v->model);
+    v->tine_bark = key.bark * fm_exp2(-(n - 60.0f) * ((n < 60.0f ? ct->tilt : ct->tilt_hi) / 12.0f));
     const float t60 = dsp_clampf(key.decay * ct->t60 * p[PIANO_P_DECAY] *
                                      fm_exp2(-(n - 60.0f) * (ct->track * p[PIANO_P_DECAY_TRACK] / 12.0f)), 0.2f, 40.0f);
     const float tb = ct->bar * p[PIANO_P_TONEBAR], bell = p[PIANO_P_BELL];
@@ -1162,7 +1177,7 @@ static void piano_init(void *st, float sample_rate)
     e->rng = dsp_seed(0xB10Bu);
     e->board_prev = e->p[PIANO_P_SOUNDBOARD];
     e->board_on = 0;
-    e->lp_l = e->lp_r = 0.0f;
+    e->lp_l = e->lp_r = e->rhp_l = e->rhp_r = 0.0f;
     vpoly_init(&e->poly, PIANO_VOICES, sample_rate, &piano_poly_ops, e);
     for (int i = 0; i < PIANO_VOICES; i++) {
         piano_voice_t *v = &e->v[i];
@@ -1333,6 +1348,16 @@ static DSP_FAST_CODE void piano_render(void *st, float *L, float *R)
     if ((e->inst_seed != e->p[PIANO_P_SEED] || e->inst_dev != e->p[PIANO_P_DEVIATION]) && e->blocks - e->board_built >= 8u)
         instrument_build(e); /* another instrument: its board and bridge (the next notes are built on them) */
     if (tines) {
+        const float hp = cant_of((int)e->p[PIANO_P_MODEL])->hp_hz;
+        if (hp > 0.0f) { /* the reed pickup's high-pass: the input less its low-pass */
+            const float h = fm_onepole(FM_TWO_PI * hp / e->sr);
+            float ql = e->rhp_l, qr = e->rhp_r;
+            for (int i = 0; i < SYNTH_BLOCK; i++) {
+                ql += h * (tl[i] - ql), qr += h * (tr[i] - qr);
+                tl[i] -= ql, tr[i] -= qr;
+            }
+            e->rhp_l = ql, e->rhp_r = qr;
+        }
         const float a = fm_onepole(FM_TWO_PI * e->p[PIANO_P_TONE] / e->sr);
         float yl = e->lp_l, yr = e->lp_r;
         for (int i = 0; i < SYNTH_BLOCK; i++) {
@@ -1341,7 +1366,7 @@ static DSP_FAST_CODE void piano_render(void *st, float *L, float *R)
         }
         e->lp_l = yl, e->lp_r = yr;
     } else {
-        e->lp_l = e->lp_r = 0.0f;
+        e->lp_l = e->lp_r = e->rhp_l = e->rhp_r = 0.0f;
     }
 }
 

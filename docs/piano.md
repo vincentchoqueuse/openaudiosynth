@@ -278,12 +278,33 @@ does (`cantilever_t` in `piano.c` holds what differs):
   hard, the reed barks and goes nasal (at A3, the 2nd and 3rd harmonics from −29 and −35 dB pp to −7 dB ff), and
   its harmonics reach far up. What folds back is heard at −80 dB under the fundamental at worst (C6 ff, full bark,
   tone open), so it runs at the base rate;
-- **the decay:** shorter (0.45 × `decay` at C4) and as steep along the keys as a piano's: the short treble reeds die
-  within a second, the bass rings on.
+- **the pickup's high-pass:** the plate's bias resistor against the pickup's capacitance, a one-pole high-pass at
+  500 Hz after the voices: the bass's fundamental is thin under its harmonics, as recorded (an A1 played hard has its
+  2nd to 5th harmonics 15 to 20 dB above it);
+- **the swing along the keys:** the long bass reeds swing far across the slot, the short treble ones far less
+  (`bark` × 2^-(0.15 × octaves above C4) below C4, × 2^-(1.0 × octaves) above);
+- **the decay:** 1.15 × `decay` at C4, and as steep along the keys as a piano's.
 
 `piano_reed` plays it through the small amplifier's narrow band (a high-pass near 110 Hz, a bump near 1.1 kHz, the
-highs rolled off), a little preamp grit and its tremolo near 5.5 Hz. **Not yet calibrated on a recording**: the reed's
-mode ratios, the hammer and the slot's width are from the literature and by ear.
+highs rolled off), a little preamp grit and its tremolo near 5.5 Hz.
+
+**Calibrated** (`tools/reed_measure.py`) on the 42 notes of a recorded Wurlitzer EP200 (Greg Sullivan's E-Pianos,
+CC-BY 3.0, kept local; 4 layers, A1 to A♭6): the pickup's high-pass, the slot's width, the swing's tilt along the
+keys and the decay. The patch against the recording, in dB of each harmonic against the fundamental:
+
+| Register | Blow | h2 | h3 | h4 | h5 | Decay, patch / recording |
+|---|---|---|---|---|---|---|
+| bass (below C3) | soft | +3.1 | −0.5 | +3.1 | −12.9 | 1.21 |
+| bass | hard | +6.0 | +4.5 | +7.4 | +5.4 | – |
+| middle | soft | +2.7 | −5.7 | −17.8 | −30.8 | 0.90 |
+| middle | hard | +5.3 | −2.5 | −12.0 | −12.1 | 1.55 |
+| treble (C5 up) | soft | −0.3 | +3.5 | −7.8 | −14.4 | 1.23 |
+| treble | hard | −2.7 | −2.5 | −29.6 | −26.3 | 1.03 |
+
+Before, the bass was 10 to 30 dB too pure, the treble too barky, the middle and treble died 2 to 3 times too fast.
+Still short: the middle's 4th and 5th harmonics (probably the recorded amplifier's own saturation, which the patch's
+drive stands in for), and the reed's higher modes, the hammer and the felt, left from the literature. A sharper
+capacitance curve, 1 / (1 + u²)², was tried and fits worse.
 
 ### Each instrument's decay along the keys
 
@@ -293,9 +314,10 @@ mode ratios, the hammer and the slot's width are from the literature and by ear.
 |---|---|---|
 | acoustic | × 1 | a piano's strings: the bass rings far longer |
 | tines | × 0.5 | a recorded stage tine piano dies about as fast everywhere (2-5 dB/s from A2 to B4) |
-| reed | × 1 | short treble reeds die soon |
+| reed | × 1 | short treble reeds die soon (as recorded) |
 
-At the default 0.9, C3 rings 3.3 times as long as C5 on the piano, 2.1 times on the tines, 3.9 times on the reed.
+At the default 0.9, C3 rings 3.3 times as long as C5 on the piano, 1.8 times on the tines, 3.9 times on the reed
+(measured on soft notes, where the pickups are nearly linear).
 
 ## 5. Calibration tools (recordings kept local, in `references/`)
 
@@ -305,12 +327,15 @@ At the default 0.9, C3 rings 3.3 times as long as C5 on the piano, 2.1 times on 
 | `tools/piano_velocity.py` | the attack's level and brightness against the velocity, eight layers |
 | `tools/piano_irregularity.py` | the partials' fine structure after the trend: level spread, decay spread, beat depth |
 | `tools/tines_measure.py` | the ESPRIT analysis of a tine piano, its resynthesis error, the C table |
+| `tools/reed_measure.py` | a reed piano's harmonics 2-5 and decay per note and layer, the patch's error by register |
 
 The recordings used are local only and never committed:
 
 - Salamander Grand Piano, Alexander Holm, CC-BY 3.0;
 - Headroom Piano, Bengt Nilsson, CC-BY 4.0;
-- jRhodes3d, Jeff Learman, CC-BY 4.0.
+- jRhodes3d, Jeff Learman, CC-BY 4.0 (https://github.com/sfzinstruments/jlearman.jRhodes3d).
+- Wurlitzer EP200 from Greg Sullivan's E-Pianos, CC-BY 3.0 (https://github.com/sfzinstruments/GregSullivan.E-Pianos):
+  the reed model's calibration.
 
 No code, data or values come from other piano engines; only published papers.
 

@@ -150,6 +150,7 @@ typedef struct {
     int sym_phase;
     int board_on;                    /* 0 once it has fallen silent with no note (no longer computed) */
     float lp_l, lp_r;                /* the tine model's pickup coil and amplifier: a low-pass */
+    float rhp_l, rhp_r;              /* the reed pickup's high-pass (the low-pass taken away) */
     uint32_t version, blocks;        /* settings changed / blocks rendered */
     vpoly_t poly;
     piano_voice_t v[PIANO_VOICES];

@@ -15,6 +15,9 @@
 #define PIANO_SILENT 1e-12f        /* a mode's |z|^2 under this no longer counts (-120 dB) */
 #define PIANO_NO_DAMPER 89         /* the top strings have no dampers (from F6 up) */
 #define PIANO_CONTACT_MAX 0.025f   /* the hammer leaves for good after 25 ms at most */
+#define PIANO_BM_ETA 0.02f         /* the board's loss factor (Ege et al. 2013: 1-3 %) */
+#define PIANO_JIT_X 0.08f          /* at full variation, a blow's strike point varies by this fraction */
+#define PIANO_JIT_K 0.16f          /* and its felt's stiffness */
 #define PIANO_PHANTOM_TRIM 0.5f    /* the longitudinal part's level: ff G1 at full coupling near the note's level */
 #define PIANO_SPREAD 0.04f         /* the strike point's spread (felt width, unison strings), fraction of length */
 
@@ -103,6 +106,16 @@ const param_desc_t piano_params[PIANO_P_COUNT] = {
           "growls and barks sooner when played hard; the level stays about the same"),
     PARAM(PIANO_P_TONE, "tone", "piano.tone", 500.0f, 16000.0f, 5000.0f, PARAM_EXP, "Hz", 1, NULL,
           "tines: the pickup's coil and the amplifier, a gentle low-pass: lower = darker, warmer"),
+    PARAM(PIANO_P_BOARD_GRAIN, "board_grain", "piano.board_grain", 0.0f, 2.0f, 1.0f, PARAM_LIN, "", 1, NULL,
+          "how unevenly the partials ring: each loses its energy into the soundboard as the board's modes lie near it "
+          "or not, so some die fast and others ring on, differently on every key; 0 = smooth (synthetic), 1 = as "
+          "measured on recorded grands"),
+    PARAM(PIANO_P_UNISON_SCATTER, "unison_scatter", "piano.unison_scatter", 0.0f, 1.0f, 0.6f, PARAM_LIN, "", 1, NULL,
+          "how much the strings' mistuning differs from partial to partial: the beats come irregular, partial by "
+          "partial; 0 = every partial beats alike (the chorus of two detuned oscillators)"),
+    PARAM(PIANO_P_VARIATION, "variation", "piano.variation", 0.0f, 1.0f, 0.5f, PARAM_LIN, "", 1, NULL,
+          "how much each blow differs from the last: the strike point and the felt move a little, so a repeated note "
+          "is never a copy; 0 = every blow identical"),
 };
 
 /* ---------------- a piano's strings and hammers along the keyboard ---------------- */
@@ -150,6 +163,65 @@ static void mode_set(reso_t *r, float f, float radius, float inv_sr)
 
 static float radius_of(float sigma, float sr) { return fm_exp2(-FM_LOG2E * sigma / sr); }
 
+/* ---------------- the bridge's admittance (Ege, Boutillon & Rebillat 2013; Bank et al. 2010) ----------------
+ * The soundboard seen from the bridge: modes of an orthotropic plate, about 20 Hz apart up to 1 kHz, then further
+ * apart (the ribs) with a loss factor of 2 %, so that they overlap by about one. A string partial loses energy into
+ * the board as the conductance Re Y at its frequency and at its key's place on the bridge: near a board mode it dies
+ * fast, between two it rings on. Each mode's shape along the bridge is a sine whose wavenumber grows as sqrt(f)
+ * (bending waves). The draws are fixed: every key of the piano has its own, always the same, uneven partials. */
+static float bm_spacing(float f) { return dsp_maxf(20.0f, 0.022f * f); }
+
+/* the conductance at f (Hz, on a board of size 1) at the place x (0..1) along the bridge, times the mode spacing */
+static float bridge_conductance(const piano_t *e, float f, float x)
+{
+    int lo = 0, hi = e->nbm;
+    while (lo < hi) { /* the first mode above 0.85 f */
+        const int mid = (lo + hi) >> 1;
+        if (e->bm_f[mid] < 0.85f * f)
+            lo = mid + 1;
+        else
+            hi = mid;
+    }
+    float g = 1e-9f;
+    for (int m = lo; m < e->nbm && e->bm_f[m] < 1.18f * f; m++) {
+        const float fm = e->bm_f[m], phi = fm_sin(e->bm_kx[m] * x + e->bm_ph[m]);
+        const float d = fm * fm - f * f, b = PIANO_BM_ETA * fm * f;
+        g += phi * phi * b * f / (fm * (d * d + b * b)); /* Re of i w / (w_m^2 - w^2 + i eta w_m w), per mode mass */
+    }
+    return g * bm_spacing(f);
+}
+
+/* a partial's loss into the board, over its trend, in octaves: where the board's modes lie, at most +-2 */
+static float bridge_grain(const piano_t *e, float f, float x)
+{
+    const float o = dsp_clampf(fm_log2(f * (1.0f / 25.0f)), 0.0f, (float)(PIANO_BM_OCT - 1) - 0.001f);
+    const int i = (int)o;
+    const float trend = e->bm_trend[i] + (o - (float)i) * (e->bm_trend[i + 1] - e->bm_trend[i]);
+    return dsp_clampf(fm_log2(bridge_conductance(e, f, x)) - trend, -2.0f, 2.0f);
+}
+
+static void bridge_build(piano_t *e)
+{
+    uint32_t rng = dsp_seed(0x5B0A7Du);
+    int n = 0;
+    for (float f = 40.0f; f < 16000.0f && n < PIANO_BRIDGE_MODES; n++) {
+        e->bm_f[n] = f;
+        e->bm_kx[n] = 7.0f * fm_exp2(0.5f * fm_log2(f * (1.0f / 1000.0f))) * (0.8f + 0.4f * dsp_rand_unipolar(&rng));
+        e->bm_ph[n] = dsp_rand_unipolar(&rng);
+        f += bm_spacing(f) * (0.5f + dsp_rand_unipolar(&rng));
+    }
+    e->nbm = n;
+    /* the trend: the mean of log2 conductance in each octave, over the octave and along the bridge */
+    for (int o = 0; o < PIANO_BM_OCT; o++) {
+        float sum = 0.0f;
+        for (int i = 0; i < 24; i++)
+            for (int j = 0; j < 8; j++)
+                sum += fm_log2(bridge_conductance(e, 25.0f * fm_exp2((float)o + ((float)i - 11.5f) / 24.0f),
+                                                  ((float)j + 0.5f) * 0.125f));
+        e->bm_trend[o] = sum * (1.0f / 192.0f);
+    }
+}
+
 /* the modes of a note struck at velocity vel (eqs. 4-7, 14-16): frequencies f_k = k f0 sqrt(1 + B k^2), losses
  * 1/tau_k = b1 + b2 f_k^2, the hammer's force reaching mode k as sin(k pi x_h) (eq. 14) and the mode reaching
  * the bridge as k pi T0 / L (eq. 16); the state of each mode is kept in bridge-force units */
@@ -173,7 +245,10 @@ static void build(piano_t *e, piano_voice_t *v, int note, int keep)
     const float bridge = p[PIANO_P_BRIDGE] * fm_exp2(dsp_minf(0.0f, (n - 60.0f) * per_st));
     const float extra = nstr > 1 ? as * (bridge + b1) : 0.0f;
     const float fmax = dsp_minf(PIANO_FMAX, 0.45f * sr);
-    const float xh = p[PIANO_P_STRIKE];
+    const float xh = p[PIANO_P_STRIKE] * (1.0f + PIANO_JIT_X * p[PIANO_P_VARIATION] * v->jit_x);
+    const float xb = dsp_clampf((n - 21.0f) * (1.0f / 87.0f), 0.0f, 1.0f), fb = p[PIANO_P_BOARD_SIZE];
+    const float grain = p[PIANO_P_BOARD_GRAIN];
+    float qk[PIANO_MODES]; /* each partial's share of the bridge loss */
     const int nmax = keep > 0 ? keep : dsp_clampi((int)p[PIANO_P_PARTIALS], 1, PIANO_MODES); /* a live rebuild keeps them */
     const float norm = 1.0f / (1.0f + B);
     int k = 0;
@@ -183,7 +258,6 @@ static void build(piano_t *e, piano_voice_t *v, int note, int keep)
         const float f = f0 * ratio;
         if (f >= fmax)
             break;
-        const float sigma = b1 + b2 * f * f;
         const float w = FM_TWO_PI * f;
         /* sin(k pi x_h) averaged in power over the felt's width and the unison strings' spread (x_h +- PIANO_SPREAD):
          * a point strike leaves the partials with a node there silent, the comb of a plucked string; the hammer's
@@ -194,19 +268,34 @@ static void build(piano_t *e, piano_voice_t *v, int note, int keep)
         const float W = kk * 3.14159265f * T0 / L;                       /* eq. 16 */
         const float gdisp = 2.0f / (mu * L * w * sr);                   /* A_k / fs (eq. 5b, 10) */
         v->ratio[k] = ratio;
-        v->radius[k] = radius_of(sigma + extra, sr);
-        mode_set(&v->mode[k], f, v->radius[k], inv_sr);
+        /* the bridge's share of the losses follows the board's conductance there (its fine structure) */
+        qk[k] = grain > 0.0f ? fm_exp2(grain * bridge_grain(e, f * fb, xb)) : 1.0f;
         v->g[k] = gdisp * win * W;
         v->h[k] = win / (W * (float)nstr); /* the bank is the sum of the strings; the hammer meets each one's share */
     }
     v->nmodes = k;
+    float qs = 0.0f; /* the mean share of the first partials (those heard) stays 1: the note decays as set */
+    const int kq = k < 16 ? k : 16;
+    for (int j = 0; j < kq; j++)
+        qs += qk[j];
+    const float qn = kq > 0 ? (float)kq / qs : 1.0f;
+    for (int j = 0; j < k; j++) {
+        const float f = f0 * v->ratio[j];
+        qk[j] *= qn;
+        v->radius[j] = radius_of(b2 * f * f + (b1 + extra) * qk[j], sr);
+        mode_set(&v->mode[j], f, v->radius[j], inv_sr);
+    }
     /* the secondary bank: the strings out of phase (several strings: mistuned, no extra bridge loss) or the second
      * polarization (one string: a hair apart, a little less lossy), driven quietly by the same hammer */
     const int ns = k < PIANO_SEC ? k : PIANO_SEC;
-    const float det = fm_exp2((nstr > 1 ? p[PIANO_P_UNISON] : 0.4f * p[PIANO_P_UNISON]) * (1.0f / 1200.0f));
+    const float cents = nstr > 1 ? p[PIANO_P_UNISON] : 0.4f * p[PIANO_P_UNISON];
+    uint32_t tune = dsp_seed(0x7E11u + 977u * (uint32_t)note); /* a key's tuning: the same each time it is played */
     const float level = nstr > 1 ? 0.03f + 0.12f * as : 0.04f;
     const float loss = nstr > 1 ? 1.0f : 0.7f;
     for (int j = 0; j < ns; j++) {
+        /* the strings' mistuning differs from partial to partial (their stiffness and terminations differ): the
+         * beats are irregular, not the even chorus of two detuned oscillators */
+        const float det = fm_exp2(cents * (1.0f + p[PIANO_P_UNISON_SCATTER] * dsp_rand_bipolar(&tune)) * (1.0f / 1200.0f));
         const float f = f0 * v->ratio[j] * det;
         v->ratio2[j] = v->ratio[j] * det;
         v->radius2[j] = radius_of(loss * (b1 + b2 * f * f), sr);
@@ -534,6 +623,8 @@ static void voice_start(void *eng, int vi, int note, float vel, int hard)
     v->f0 = note_f0(e, note, v->vm_pitch);
     v->released = 0;
     v->vel = vel;
+    v->jit_x = dsp_rand_bipolar(&e->rng); /* a pianist never strikes twice alike: the same key, a slightly other blow */
+    v->jit_k = dsp_rand_bipolar(&e->rng);
     if (model == PIANO_MODEL_MEASURED) { /* the modes ring from the blow: no hammer to solve */
         measured_build(e, v, note, 1);
         v->version = e->version;
@@ -564,7 +655,7 @@ static void voice_start(void *eng, int vi, int note, float vel, int hard)
         speed = dsp_maxf(0.05f, 4.0f * blow);
     } else {
         mh = along_keys(KEYS(HAMMER_M), n) * e->p[PIANO_P_HAMMER_MASS];
-        v->felt_k = along_keys(KEYS(FELT_K), n) * hard_k;
+        v->felt_k = along_keys(KEYS(FELT_K), n) * hard_k * (1.0f + PIANO_JIT_K * e->p[PIANO_P_VARIATION] * v->jit_k);
         v->felt_p = along_keys(KEYS(FELT_P), n);
         speed = dsp_maxf(0.1f, 5.0f * blow);
     }
@@ -928,6 +1019,8 @@ static void piano_init(void *st, float sample_rate)
         for (int k = 0; k < PIANO_BOARD; k++)
             reso_clear(&e->board[ch][k]);
     board_build(e);
+    bridge_build(e);
+    e->rng = dsp_seed(0xB10Bu);
     e->board_prev = e->p[PIANO_P_SOUNDBOARD];
     e->board_on = 0;
     e->lp_l = e->lp_r = 0.0f;
@@ -1003,9 +1096,9 @@ static DSP_FAST_CODE void piano_render(void *st, float *L, float *R)
 }
 
 static const engine_stage_t piano_stages[] = {
-    {"hammer", "Hammer", "source", "hardness strike hammer_mass velocity_curve", "", NULL, NULL, 0.0f, 0.0f},
-    {"strings", "Strings", "filter", "decay damping inharmonicity unison aftersound partials phantom bridge bass_sustain decay_track", "hammer", NULL, NULL, 0.0f, 0.0f},
-    {"board", "Soundboard", "filter", "soundboard board_size board_damping board_tone", "strings", NULL, NULL, 0.0f, 0.0f},
+    {"hammer", "Hammer", "source", "hardness strike hammer_mass velocity_curve variation", "", NULL, NULL, 0.0f, 0.0f},
+    {"strings", "Strings", "filter", "decay damping inharmonicity unison unison_scatter aftersound partials phantom bridge bass_sustain decay_track", "hammer", NULL, NULL, 0.0f, 0.0f},
+    {"board", "Soundboard", "filter", "soundboard board_size board_damping board_tone board_grain", "strings", NULL, NULL, 0.0f, 0.0f},
     {"tines", "Tines", "filter", "model bell bell_decay tonebar beat voicing bark tone", "hammer", NULL, NULL, 0.0f, 0.0f},
     {"amp", "Amp", "amp", "damper volume width", "board", NULL, NULL, 0.0f, 0.0f},
     {"voice", "Voice", "voice", "bend_range", "", NULL, NULL, 0.0f, 0.0f},

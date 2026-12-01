@@ -1519,7 +1519,10 @@
         "beat": {"type": "float", "range": [0, 6], "default": 1.5, "unit": "cent", "realtime": true, "role": "piano.beat", "help": "tines: the tine and its tone bar a few cents apart: a slow beat in the sustain"},
         "voicing": {"type": "float", "range": [0, 1.5], "default": 0.5, "realtime": true, "role": "piano.voicing", "help": "tines: where the tine swings in front of the pickup's pole, in widths of its field: 0 = centred (hollow, the octave above), 0.3-0.7 = round and full, more = thinner and cleaner"},
         "bark": {"type": "float", "range": [0.25, 4], "default": 1, "scale": "log", "realtime": true, "role": "piano.bark", "help": "tines: how far the tine swings across the pickup's field (the tine closer to the pickup): more = it growls and barks sooner when played hard; the level stays about the same"},
-        "tone": {"type": "float", "range": [500, 16000], "default": 5000, "unit": "Hz", "scale": "log", "realtime": true, "role": "piano.tone", "help": "tines: the pickup's coil and the amplifier, a gentle low-pass: lower = darker, warmer"}
+        "tone": {"type": "float", "range": [500, 16000], "default": 5000, "unit": "Hz", "scale": "log", "realtime": true, "role": "piano.tone", "help": "tines: the pickup's coil and the amplifier, a gentle low-pass: lower = darker, warmer"},
+        "board_grain": {"type": "float", "range": [0, 2], "default": 1, "realtime": true, "role": "piano.board_grain", "help": "how unevenly the partials ring: each loses its energy into the soundboard as the board's modes lie near it or not, so some die fast and others ring on, differently on every key; 0 = smooth (synthetic), 1 = as measured on recorded grands"},
+        "unison_scatter": {"type": "float", "range": [0, 1], "default": 0.6, "realtime": true, "role": "piano.unison_scatter", "help": "how much the strings' mistuning differs from partial to partial: the beats come irregular, partial by partial; 0 = every partial beats alike (the chorus of two detuned oscillators)"},
+        "variation": {"type": "float", "range": [0, 1], "default": 0.5, "realtime": true, "role": "piano.variation", "help": "how much each blow differs from the last: the strike point and the felt move a little, so a repeated note is never a copy; 0 = every blow identical"}
       }
     }
   }

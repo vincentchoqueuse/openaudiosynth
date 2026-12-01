@@ -48,6 +48,10 @@
 #define PIANO_EXC 40    /* transverse modes whose products drive the longitudinal motion (below fs/4 and 8 kHz) */
 #endif
 #define PIANO_LONG 8    /* longitudinal modes at most (below 0.4 fs) */
+#ifndef PIANO_BRIDGE_MODES
+#define PIANO_BRIDGE_MODES 224 /* the soundboard's modes seen from the bridge (its admittance), 40 Hz .. 16 kHz */
+#endif
+#define PIANO_BM_OCT 11 /* octaves of the conductance's trend, from 25 Hz */
 #ifndef PIANO_BOARD
 #define PIANO_BOARD 48  /* soundboard resonances per channel */
 #endif
@@ -69,6 +73,8 @@ enum {
     /* appended: the model (acoustic or tines) and the tine model's own settings */
     PIANO_P_MODEL, PIANO_P_BELL, PIANO_P_BELL_DECAY, PIANO_P_TONEBAR, PIANO_P_BEAT, PIANO_P_VOICING, PIANO_P_BARK,
     PIANO_P_TONE,
+    /* appended: what makes each key and each blow its own (the board's fine structure, the strings' tuning) */
+    PIANO_P_BOARD_GRAIN, PIANO_P_UNISON_SCATTER, PIANO_P_VARIATION,
     PIANO_P_COUNT
 };
 extern const param_desc_t piano_params[PIANO_P_COUNT];
@@ -99,6 +105,7 @@ typedef struct {
     float phi_prev;
     int model;
     float vel;                     /* the blow (0..1): the measured model's layers, again at a rebuild */
+    float jit_x, jit_k;            /* this blow's own strike point and felt (-1..1): no two blows alike */
     float f0, vm_pitch;
     int released, damped;
     uint32_t version, built_at;      /* the settings it was built with, and when */
@@ -114,6 +121,11 @@ typedef struct {
     float board_prev, board_size;    /* amount of the last block, size the resonances were built for */
     float board_damping, board_tone; /* and their damping and tone */
     uint32_t board_built;            /* when */
+    /* the board's modes at the bridge: frequency (Hz, for size 1), wavenumber along the bridge (turns) and phase;
+     * the conductance's smooth trend (log2, an octave apart from 25 Hz: taken away, only the fine structure left) */
+    float bm_f[PIANO_BRIDGE_MODES], bm_kx[PIANO_BRIDGE_MODES], bm_ph[PIANO_BRIDGE_MODES], bm_trend[PIANO_BM_OCT];
+    int nbm;
+    uint32_t rng;                    /* the blows' variation */
     int board_on;                    /* 0 once it has fallen silent with no note (no longer computed) */
     float lp_l, lp_r;                /* the tine model's pickup coil and amplifier: a low-pass */
     uint32_t version, blocks;        /* settings changed / blocks rendered */

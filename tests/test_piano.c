@@ -32,6 +32,9 @@ static void start(void)
     synth_set_engine(synth_default(), SYNTH_ENGINE_PIANO);
     set_p(PIANO_P_WIDTH, 0.0f);
     set_p(PIANO_P_SOUNDBOARD, 0.0f); /* the strings' own sound; the board has its own test */
+    set_p(PIANO_P_BOARD_GRAIN, 0.0f);  /* the smooth model; what makes each key and blow its own: irregular() */
+    set_p(PIANO_P_UNISON_SCATTER, 0.0f);
+    set_p(PIANO_P_VARIATION, 0.0f);
 }
 
 /* the frequency of the strongest component of x between lo and hi (a DFT every 0.05 Hz) */
@@ -600,6 +603,74 @@ static void measured(float *L, float *R)
     CHECK(max_abs(L + 24000, 24000) < 1e-3f * max_abs(L, 4800), "measured: the damper does not stop the note");
 }
 
+/* the magnitude of the strongest component of x between lo and hi (a DFT every 0.5 Hz) */
+static float level_between(const float *x, int n, float lo, float hi)
+{
+    double best = 0.0;
+    for (float f = lo; f <= hi; f += 0.5f) {
+        double a = 0.0, b = 0.0;
+        const double w = 6.283185307179586 * (double)f / (double)SR;
+        for (int i = 0; i < n; i++)
+            a += (double)x[i] * cos(w * (double)i), b += (double)x[i] * sin(w * (double)i);
+        if (a * a + b * b > best)
+            best = a * a + b * b;
+    }
+    return (float)sqrt(best);
+}
+
+/* what makes each key and each blow its own: the board's grain spreads the partials' decay rates (some die fast,
+ * others ring on); a repeated blow differs from the last with variation, and is a copy without it */
+static void irregular(float *L, float *R)
+{
+    float spread[2];
+    const float f0 = 261.6256f;
+    for (int g = 0; g < 2; g++) {
+        start();
+        set_p(PIANO_P_BOARD_GRAIN, g ? 1.0f : 0.0f);
+        midi3(0x90, 60, 90);
+        render(L, R, 48000);
+        float r[8], mean = 0.0f, var = 0.0f;
+        for (int k = 0; k < 8; k++) {
+            const float fk = f0 * (float)(k + 1);
+            const float a = level_between(L + 2400, 4800, fk * 0.99f, fk * 1.02f);
+            const float b = level_between(L + 40000, 4800, fk * 0.99f, fk * 1.02f);
+            r[k] = db(a, b + 1e-9f);
+            mean += r[k] * 0.125f;
+        }
+        for (int k = 0; k < 8; k++)
+            var += (r[k] - mean) * (r[k] - mean) * 0.125f;
+        spread[g] = sqrtf(var);
+    }
+    printf("  C4 partials 1-8, the spread of their loss in 0.8 s: grain 0 %.1f dB, grain 1 %.1f dB\n",
+           (double)spread[0], (double)spread[1]);
+    CHECK(spread[1] > 1.3f * spread[0], "board_grain: spread %.1f vs %.1f dB", (double)spread[1], (double)spread[0]);
+    const int n = 9600;
+    for (int var = 0; var < 2; var++) {
+        start();
+        set_p(PIANO_P_VARIATION, (float)var);
+        render(L, R, 4800); /* the settings have reached their values */
+        midi3(0x90, 60, 90);
+        render(L, R, n);
+        midi3(0x80, 60, 0);
+        render(L, R, 48000); /* the damper stops it */
+        midi3(0x90, 60, 90);
+        render(R, L + n, n); /* the second blow into R (L + n: its other channel, unused) */
+        start();                /* the first blow again, into L */
+        set_p(PIANO_P_VARIATION, (float)var);
+        render(L, L + n, 4800);
+        midi3(0x90, 60, 90);
+        render(L, L + n, n);
+        float d = 0.0f;
+        for (int i = 0; i < n; i++)
+            d = fmaxf(d, fabsf(L[i] - R[i]));
+        printf("  variation %d: two blows differ by %.2g at most\n", var, (double)d);
+        if (var)
+            CHECK(d > 1e-4f * max_abs(L, n), "variation: two blows alike");
+        else
+            CHECK(d < 1e-3f * max_abs(L, n), "variation 0: two blows differ by %.2g", (double)d);
+    }
+}
+
 void suite_piano(void)
 {
     const int n = 48000 * 7; /* the longest test: the bass double decay */
@@ -613,6 +684,7 @@ void suite_piano(void)
     soundboard(L, R);
     bass_double_decay(L, R);
     voicing(L, R);
+    irregular(L, R);
     tines_in_tune(L, R);
     tines_pickup(L, R);
     tines_bell(L, R);

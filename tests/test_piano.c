@@ -548,6 +548,58 @@ static void modes_left_out(void)
     CHECK(early > 40 && late < early / 2, "modes: %d then %d", early, late);
 }
 
+/* the measured model (a recorded tine piano's modes): in tune from E2 to C7 (the recording is a few cents sharp:
+ * 1 %); louder and brighter struck hard (its second harmonic over the fundamental, as recorded); bark doubles the second harmonic's share (+6 dB); finite, bounded, the
+ * same twice; the dampers stop it */
+static void measured(float *L, float *R)
+{
+    static const int notes[] = {40, 52, 64, 76, 88, 96};
+    for (unsigned i = 0; i < sizeof notes / sizeof notes[0]; i++) {
+        start();
+        set_p(PIANO_P_MODEL, (float)PIANO_MODEL_MEASURED);
+        tine_note(L, R, notes[i], 90, 48000);
+        const float f0 = 440.0f * powf(2.0f, (float)(notes[i] - 69) / 12.0f);
+        const float f = peak_between(L + 2400, 14400, f0 * 0.98f, f0 * 1.02f);
+        CHECK(fabsf(f / f0 - 1.0f) < 0.01f, "measured note %d: %.2f Hz, %.2f expected", notes[i], (double)f, (double)f0);
+        CHECK(all_finite_bounded(L, 48000, 1.0f), "measured note %d: not finite or past 0 dBFS", notes[i]);
+    }
+    float lev[2], h2[2], again[2];
+    for (int k = 0; k < 2; k++) { /* soft, hard */
+        start();
+        set_p(PIANO_P_MODEL, (float)PIANO_MODEL_MEASURED);
+        tine_note(L, R, 50, k ? 120 : 30, 24000);
+        const float f0 = 440.0f * powf(2.0f, (50.0f - 69.0f) / 12.0f);
+        lev[k] = rms(L + 2400, 9600);
+        h2[k] = db(amp_at(L + 2400, 9600, 2.0f * f0), amp_at(L + 2400, 9600, f0));
+        again[k] = L[12000];
+    }
+    printf("  measured D3: soft %.4f, hard %.4f rms; second harmonic %.1f / %.1f dB\n", (double)lev[0], (double)lev[1],
+           (double)h2[0], (double)h2[1]);
+    CHECK(lev[1] > 2.0f * lev[0] && h2[1] > h2[0] + 6.0f, "measured D3: hard not louder (%.4f / %.4f) or not brighter "
+          "(%.1f / %.1f dB)", (double)lev[1], (double)lev[0], (double)h2[1], (double)h2[0]);
+    start();
+    set_p(PIANO_P_MODEL, (float)PIANO_MODEL_MEASURED);
+    tine_note(L, R, 50, 120, 24000);
+    CHECK(L[12000] == again[1], "measured: not deterministic");
+    float with[2];
+    for (int k = 0; k < 2; k++) {
+        start();
+        set_p(PIANO_P_MODEL, (float)PIANO_MODEL_MEASURED);
+        set_p(PIANO_P_BARK, k ? 2.0f : 1.0f);
+        tine_note(L, R, 50, 90, 24000);
+        const float f0 = 440.0f * powf(2.0f, (50.0f - 69.0f) / 12.0f);
+        with[k] = db(amp_at(L + 2400, 9600, 2.0f * f0), amp_at(L + 2400, 9600, f0));
+    }
+    CHECK(fabsf(with[1] - with[0] - 6.02f) < 0.5f, "measured: bark 2 moves the second harmonic %.2f dB (+6 expected)",
+          (double)(with[1] - with[0]));
+    start();
+    set_p(PIANO_P_MODEL, (float)PIANO_MODEL_MEASURED);
+    tine_note(L, R, 64, 100, 4800);
+    midi3(0x80, 64, 0);
+    render(L, R, 48000);
+    CHECK(max_abs(L + 24000, 24000) < 1e-3f * max_abs(L, 4800), "measured: the damper does not stop the note");
+}
+
 void suite_piano(void)
 {
     const int n = 48000 * 7; /* the longest test: the bass double decay */
@@ -566,6 +618,7 @@ void suite_piano(void)
     tines_bell(L, R);
     tines_decay(L, R);
     tines_no_aliasing(L, R);
+    measured(L, R);
     board_rests();
     macros(L, R);
     bounded_and_deterministic(L, R);

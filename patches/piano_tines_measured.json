@@ -1,0 +1,140 @@
+{
+  "version": 2,
+  "engine": "piano",
+  "name": "piano_tines_measured",
+  "description": "A recorded tine piano, measured: every note and blow played as the decaying sinusoids found in a 1977 stage tine piano's recording (ESPRIT, jRhodes3d by Jeff Learman, CC-BY 4.0), the barking bass and the bell as they were; bark, bell, decay and tone still shape it. An amplifier's tremolo, a rotary cabinet on macro 2, a small room; its demo is the tines' ballad phrase.",
+  "tags": [
+    "electric-piano",
+    "keys",
+    "warm",
+    "tines",
+    "measured"
+  ],
+  "resonator": {
+    "decay": 7.5,
+    "release": 0.12
+  },
+  "piano": {
+    "model": "measured",
+    "width": 0.3,
+    "velocity_curve": 0.7
+  },
+  "output": {
+    "volume": 1.1
+  },
+  "fx": {
+    "rack": {
+      "slot1": "rotary",
+      "slot2": "autopan",
+      "slot3": "reverb"
+    },
+    "rotary": {
+      "speed": "slow",
+      "spread": 0.8
+    },
+    "autopan": {
+      "rate": 3.2
+    },
+    "reverb": {
+      "type": "room",
+      "decay": 0.5,
+      "damping": 6000,
+      "predelay": 0.01
+    }
+  },
+  "macros": [
+    {
+      "name": "Rotary",
+      "value": 1.0,
+      "targets": [
+        {
+          "param": "fx.rotary.mix",
+          "from": 0,
+          "to": 1
+        },
+        {
+          "param": "fx.autopan.depth",
+          "from": 0.3,
+          "to": 0
+        }
+      ]
+    },
+    {
+      "name": "Drive",
+      "value": 0.333333,
+      "targets": [
+        {
+          "param": "fx.rotary.drive",
+          "from": 0,
+          "to": 0.6
+        }
+      ]
+    },
+    {
+      "name": "Hardness",
+      "value": 0.461538,
+      "targets": [
+        {
+          "param": "exciter.hardness",
+          "from": 0.2,
+          "to": 0.85
+        }
+      ]
+    },
+    {
+      "name": "Bell",
+      "value": 0.5,
+      "targets": [
+        {
+          "param": "piano.bell",
+          "from": 0,
+          "to": 1.4
+        }
+      ]
+    },
+    {
+      "name": "Bark",
+      "value": 0.430677,
+      "targets": [
+        {
+          "param": "piano.bark",
+          "from": 0.5,
+          "to": 2.5
+        }
+      ]
+    },
+    {
+      "name": "Tone",
+      "value": 0.564575,
+      "targets": [
+        {
+          "param": "piano.tone",
+          "from": 2000,
+          "to": 12000
+        }
+      ]
+    },
+    {
+      "name": "Delay",
+      "value": 0,
+      "targets": [
+        {
+          "param": "fx.delay.mix",
+          "from": 0,
+          "to": 1
+        }
+      ]
+    },
+    {
+      "name": "Reverb",
+      "value": 0.15,
+      "targets": [
+        {
+          "param": "fx.reverb.mix",
+          "from": 0,
+          "to": 1
+        }
+      ]
+    }
+  ]
+}

@@ -18,7 +18,8 @@
  * Nyquist: no oversampling). Where the tine
  * swings in front of the pole (voicing) and how far (the blow, bark) give its tone: hollow and all octaves when
  * centred, round when offset, barking when struck hard. No soundboard: the pickup's coil and the amplifier's
- * low-pass instead.
+ * low-pass instead. A third model, measured, plays a recorded tine piano's modes (tines_measured.h): every note
+ * and blow as the decaying sinusoids ESPRIT found in the recording, the player's bark, bell and decay on top.
  * References: B. Bank, S. Zambon & F. Fontana, "A modal-based real-time piano synthesizer" (IEEE TASLP 2010, the
  * equation numbers below); B. Bank & J. Chabassier, "Model-based digital pianos: from physics to sound synthesis"
  * (IEEE SPM 2019); A. Chaigne & A. Askenfelt, "Numerical simulations of piano strings" (JASA 1994, hammer and string
@@ -51,7 +52,7 @@
 #define PIANO_BOARD 48  /* soundboard resonances per channel */
 #endif
 
-enum { PIANO_MODEL_ACOUSTIC = 0, PIANO_MODEL_TINE };
+enum { PIANO_MODEL_ACOUSTIC = 0, PIANO_MODEL_TINE, PIANO_MODEL_MEASURED };
 #define PIANO_TINE_MODES 5 /* the tine's first mode and its tone-bar partner, then three higher tine modes */
 
 enum {
@@ -97,6 +98,7 @@ typedef struct {
     float tip[PIANO_TINE_MODES];
     float phi_prev;
     int model;
+    float vel;                     /* the blow (0..1): the measured model's layers, again at a rebuild */
     float f0, vm_pitch;
     int released, damped;
     uint32_t version, built_at;      /* the settings it was built with, and when */

@@ -7,6 +7,7 @@
  * motion (phantom partials) turn sample by sample too, since their products are needed at every sample: the
  * tension (eq. 26) and one dynamic force for the odd longitudinal modes and one for the even ones (Sec. V-B2). */
 #include "piano.h"
+#include "../osc/tines_measured.h"
 #include "../core/fastmath.h"
 
 #define PIANO_GAIN 0.018f          /* bridge force (N) to output: about -18 dBFS for a forte C4 */
@@ -15,7 +16,7 @@
 #define PIANO_NO_DAMPER 89         /* the top strings have no dampers (from F6 up) */
 #define PIANO_CONTACT_MAX 0.025f   /* the hammer leaves for good after 25 ms at most */
 
-static const char *const model_labels[] = {"acoustic", "tines", NULL};
+static const char *const model_labels[] = {"acoustic", "tines", "measured", NULL};
 
 const param_desc_t piano_params[PIANO_P_COUNT] = {
     PARAM(PIANO_P_HARDNESS, "hardness", "exciter.hardness", 0.0f, 1.0f, 0.5f, PARAM_LIN, "", 1, NULL,
@@ -78,9 +79,11 @@ const param_desc_t piano_params[PIANO_P_COUNT] = {
     PARAM(PIANO_P_BOARD_TONE, "board_tone", "piano.board_tone", -6.0f, 6.0f, 0.0f, PARAM_LIN, "dB", 1, NULL,
           "tilt of the soundboard's resonances around 1 kHz, in dB an octave: negative = a dark, woody body, "
           "positive = a bright, airy one"),
-    PARAM(PIANO_P_MODEL, "model", "piano.model", 0.0f, 1.0f, 0.0f, PARAM_INT, "", 0, model_labels,
-          "the instrument: acoustic (strings, hammers of felt, a soundboard) or tines (an electric piano: a struck "
-          "tine and its tone bar before an electromagnetic pickup); a note keeps the model it was struck with"),
+    PARAM(PIANO_P_MODEL, "model", "piano.model", 0.0f, 2.0f, 0.0f, PARAM_INT, "", 0, model_labels,
+          "the instrument: acoustic (strings, hammers of felt, a soundboard), tines (an electric piano modelled: a "
+          "struck tine and its tone bar before an electromagnetic pickup) or measured (a recorded tine piano's modes, "
+          "every note and blow as measured; bark, bell, decay, tone and the dampers still act); a note keeps the "
+          "model it was struck with"),
     PARAM(PIANO_P_BELL, "bell", "piano.bell", 0.0f, 2.0f, 0.6f, PARAM_LIN, "", 1, NULL,
           "tines: level of the tine's higher modes, the bell of the attack (0 = none, 2 = a glassy chime)"),
     PARAM(PIANO_P_BELL_DECAY, "bell_decay", "piano.bell_decay", 0.01f, 2.0f, 0.08f, PARAM_EXP, "s", 1, NULL,
@@ -426,6 +429,79 @@ static void tine_build(piano_t *e, piano_voice_t *v, int note)
     v->damped = 0;
 }
 
+/* ---------------- the measured tine piano ---------------- */
+
+#define MEASURED_GAIN 0.12f /* the modes' normalized sum to the output: about -18 dBFS for a forte note */
+
+/* the voice's modes from the measured table (tines_measured.h): frequency and decay; struck: their amplitude and
+ * phase too (a rebuild for new settings keeps what is ringing). The defaults of bell (0.6) and decay (7.5 s) play
+ * the recording as it is. */
+static void measured_build(piano_t *e, piano_voice_t *v, int note, int strike)
+{
+    tines_measured_mode_t m[TINES_MEASURED_MAX];
+    const float *p = e->p;
+    const int n = tines_measured_modes((float)note, v->vel, p[PIANO_P_BARK], p[PIANO_P_BELL] * (1.0f / 0.6f),
+                                       p[PIANO_P_DECAY] * (1.0f / 7.5f), m);
+    const float vv = dsp_clampf(v->vel, 0.0f, 1.0f);
+    const float level = MEASURED_GAIN * (vv > 0.0f ? fm_exp2(p[PIANO_P_VELOCITY_CURVE] * fm_log2(vv)) : 0.0f);
+    const float inv_sr = 1.0f / e->sr, fmax = 0.45f * e->sr;
+    int k = 0;
+    for (int j = 0; j < n && k < PIANO_MODES; j++) {
+        const float f = v->f0 * m[j].ratio;
+        if (f >= fmax)
+            continue;
+        v->ratio[k] = m[j].ratio;
+        v->radius[k] = radius_of(m[j].decay, e->sr);
+        mode_set(&v->mode[k], f, v->radius[k], inv_sr);
+        if (strike) { /* a sine of this phase: the resonator gives Im(z) */
+            const float a = level * m[j].amp, turns = (m[j].phase + 1.5707963f) * (1.0f / FM_TWO_PI);
+            v->mode[k].zr = a * fm_cos(turns);
+            v->mode[k].zi = a * fm_sin(turns);
+        }
+        k++;
+    }
+    for (int j = k; j < v->nmodes; j++)
+        reso_clear(&v->mode[j]);
+    v->nmodes = v->nact = k;
+    v->nsec = v->nsec_act = 0;
+    v->nexc = v->nlon = 0;
+    v->damped = 0;
+}
+
+static DSP_FAST_CODE void measured_render(piano_t *e, int vi, float vol0, float vol1, float *L, float *R)
+{
+    const int n = SYNTH_BLOCK;
+    piano_voice_t *v = &e->v[vi];
+    const int note = vpoly_note(&e->poly, vi);
+    const float *vm = vpoly_vmod(&e->poly, vi);
+    const float f0 = note_f0(e, note, vm[VM_PITCH]);
+    if (f0 != v->f0) {
+        v->vm_pitch = vm[VM_PITCH];
+        v->f0 = f0;
+        retune(e, v);
+    }
+    if (v->version != e->version && e->blocks - v->built_at >= 8u) {
+        const int damped = v->damped;
+        measured_build(e, v, note, 0);
+        place(e, v, note);
+        if (damped)
+            damp(e, v);
+        v->version = e->version;
+        v->built_at = e->blocks;
+    }
+    if (v->released && !v->damped)
+        damp(e, v);
+    float y[SYNTH_BLOCK] = {0.0f}, energy = 0.0f;
+    for (int k = 0; k < v->nmodes; k++) {
+        reso_ring(&v->mode[k], y, n);
+        energy += reso_energy(&v->mode[k]);
+    }
+    v->energy = energy;
+    dsp_ramp_mul(y, vol0, vol1, n);
+    voice_out(&e->poly, vi, y, n, v->pan_l, v->pan_r, L, R, &e->poly.nan_count);
+    vpoly_end_block(&e->poly, vi, energy > PIANO_SILENT);
+}
+
 /* ---------------- vpoly callbacks ---------------- */
 
 static void voice_start(void *eng, int vi, int note, float vel, int hard)
@@ -450,6 +526,15 @@ static void voice_start(void *eng, int vi, int note, float vel, int hard)
     place(e, v, note);
     v->f0 = note_f0(e, note, v->vm_pitch);
     v->released = 0;
+    v->vel = vel;
+    if (model == PIANO_MODEL_MEASURED) { /* the modes ring from the blow: no hammer to solve */
+        measured_build(e, v, note, 1);
+        v->version = e->version;
+        v->built_at = e->blocks;
+        v->hammer = 0;
+        v->quiet = 0;
+        return;
+    }
     if (model == PIANO_MODEL_TINE)
         tine_build(e, v, note);
     else
@@ -887,6 +972,9 @@ static DSP_FAST_CODE void piano_render(void *st, float *L, float *R)
             if (e->v[vi].model == PIANO_MODEL_TINE) {
                 tine_render(e, vi, vol0, vol1, tl, tr);
                 tines = 1;
+            } else if (e->v[vi].model == PIANO_MODEL_MEASURED) {
+                measured_render(e, vi, vol0, vol1, tl, tr);
+                tines = 1;
             } else {
                 voice_render(e, vi, vol0, vol1, l, r);
             }
@@ -920,7 +1008,8 @@ const engine_ops_t piano_engine = {
     .name = "piano",
     .description = "modal piano: per note up to 96 inharmonic string modes struck by a nonlinear felt hammer (the tone "
                    "follows the blow), unison strings and two polarizations (beating, double decay), phantom partials from the longitudinal motion, dampers, a shared stereo soundboard; or (model tines) an electric "
-                   "piano: struck tines and tone bars before a nonlinear electromagnetic pickup (16 voices)",
+                   "piano: struck tines and tone bars before a nonlinear electromagnetic pickup; or (model measured) a recorded "
+                   "tine piano's modes (16 voices)",
     .params = piano_params,
     .param_count = PIANO_P_COUNT,
     .voices = PIANO_VOICES,

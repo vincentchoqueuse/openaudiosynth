@@ -143,6 +143,12 @@ MIT license, see [LICENSE](LICENSE). Third-party parts keep their own licenses:
   [target/h745/LICENSE-ST.md](target/h745/LICENSE-ST.md); ST's HAL and drivers are not in the repository;
 - the board's screen font is rasterized from DejaVu Sans ([third_party/fonts/LICENSE_DEJAVU](third_party/fonts/LICENSE_DEJAVU));
 - the web UI's npm dependencies (Svelte, Vite, CodeMirror: MIT) are installed by npm, not stored here.
+- `dsp/osc/tines_data.c`, the piano engine's model "measured", is based on **jRhodes3d** by Jeff Learman
+  (https://github.com/sfzinstruments/jlearman.jRhodes3d, CC BY 4.0): the modes measured from its recordings with
+  `tools/tines_measure.py` (no sample is stored here);
+- the acoustic pianos were calibrated against recorded notes of the **Salamander Grand Piano V3** by Alexander Holm
+  (CC BY 3.0) and the **Headroom Piano** by Bengt Nilsson (CC BY 4.0), measured with `tools/piano_partials.py` (no
+  sample is stored here).
 
 The web page loads nothing from third parties (no web fonts, no analytics, no cookies). Product names in the
 documentation only describe an inspiration or a compatible format; they belong to their owners.

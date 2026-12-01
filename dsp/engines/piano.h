@@ -83,6 +83,8 @@ enum {
     PIANO_P_SEED, PIANO_P_DEVIATION,
     /* appended: the undamped strings ringing with the others (the pedal's halo) */
     PIANO_P_SYMPATHY,
+    /* appended: what cannot be heard is no longer computed (a lighter piano for the boards) */
+    PIANO_P_OPTIMIZED,
     PIANO_P_COUNT
 };
 extern const param_desc_t piano_params[PIANO_P_COUNT];
@@ -107,6 +109,7 @@ typedef struct {
     float c_ten, c_dyn, hp_x, hp_y;
     int nexc, nlon, lon_on;
     float e_ref;
+    float e_floor;                /* a mode under this energy is no longer computed */
     /* the tine model (in mode[0 .. PIANO_TINE_MODES - 1]): each mode's displacement at the tip (bell included), the
      * pickup's flux at the last sample */
     float tip[PIANO_TINE_MODES];

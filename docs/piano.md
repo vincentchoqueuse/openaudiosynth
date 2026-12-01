@@ -193,6 +193,18 @@ no dampers. The sustain pedal holds the dampers off.
   every 0.25 s cost about 44 ns (`docs/bench.md`).
 - Modes that have died away, the high ones first, are no longer computed. The irregularities cost nothing per
   sample.
+- **`optimized`** (off by default) leaves out what cannot be heard:
+  - a partial is dropped once it is 70 dB under the energy the blow left in the note (instead of −120 dB absolute);
+    the highest go first, and a note ends once all its partials are gone;
+  - the phantom partials stop once the note is 20 dB down (they are then 40 dB down, since they follow the square of
+    the motion), instead of 30 dB.
+
+  On the bench's 16 held notes it costs 11.2 instead of 17.1 ns per voice and sample (−35 %); on the opening of
+  Clair de lune, the strings cost a third less. Without the sympathetic strings the output is the same within
+  0.06 dB per third-octave band. With them, a key whose note has died is freed sooner, so its own string joins the
+  halo earlier, and a key struck again starts from a string at rest: different in detail, as plausible as before.
+  Two other reductions were tried and dropped: half the second bank (the beats of partials 17 to 32) and 20 instead
+  of 40 modes driving the longitudinal motion. Each saved about 3 % and changed the waveform more (−35 and −49 dB).
 
 ## 2. The tines model
 

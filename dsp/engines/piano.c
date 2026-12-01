@@ -22,9 +22,13 @@
 enum { DEV_STIFF_LAW = 1, DEV_LOSS_LAW, DEV_FELT_P, DEV_STRIKE, DEV_BOARD_SIZE, DEV_BOARD_TONE, DEV_TINE_BELL,
        DEV_TINE_BEAT = DEV_TINE_BELL + 3, DEV_TINE_PICKUP, DEV_PARTIAL = 64 };
 #define PIANO_PHANTOM_TRIM 0.5f    /* the longitudinal part's level: ff G1 at full coupling near the note's level */
+/* optimized: what the ear cannot tell apart is not computed */
+#define PIANO_OPT_REL 1e-7f        /* a partial 70 dB under the note's energy after the blow (masked by the others) */
+#define PIANO_OPT_LON 1e-2f        /* the longitudinal part stops 20 dB down instead of 30 (it is then 40 dB down) */
 #define PIANO_SPREAD 0.04f         /* the strike point's spread (felt width, unison strings), fraction of length */
 
 static const char *const model_labels[] = {"acoustic", "tines", "measured", NULL};
+static const char *const off_on_labels[] = {"off", "on", NULL};
 
 const param_desc_t piano_params[PIANO_P_COUNT] = {
     PARAM(PIANO_P_HARDNESS, "hardness", "exciter.hardness", 0.0f, 1.0f, 0.5f, PARAM_LIN, "", 1, NULL,
@@ -132,6 +136,9 @@ const param_desc_t piano_params[PIANO_P_COUNT] = {
           "the undamped strings ringing with the ones struck: under the sustain pedal every string answers the "
           "partials it shares (the halo of a pedalled piano), and the top strings, which have no dampers, always; "
           "0 = none"),
+    PARAM(PIANO_P_OPTIMIZED, "optimized", "piano.optimized", 0.0f, 1.0f, 0.0f, PARAM_INT, "", 0, off_on_labels,
+          "a lighter piano (about a third less work): what cannot be heard is no longer computed, the partials once "
+          "70 dB under the note's blow and the phantom partials once 40 dB down; the same sound, for the boards' budget"),
 };
 
 /* ---------------- a piano's strings and hammers along the keyboard ---------------- */
@@ -749,6 +756,7 @@ static void voice_start(void *eng, int vi, int note, float vel, int hard)
     v->hammer = 1;
     v->lon_on = 1;
     v->e_ref = 0.0f;
+    v->e_floor = PIANO_SILENT;
     v->contact_left = (int)(PIANO_CONTACT_MAX * e->sr);
     v->quiet = 0;
 }
@@ -889,11 +897,12 @@ static DSP_FAST_CODE void ring(reso_t *m, int nm, float *y, int n)
         reso_ring(&m[k], y, n);
 }
 
-/* the highest modes that have died away are left out from now on; returns the energy of those still sounding */
-static float trim(const reso_t *m, int *nact)
+/* the highest modes that have died away (under floor) are left out from now on; returns the energy of those still
+ * sounding */
+static float trim(const reso_t *m, int *nact, float floor)
 {
     int k = *nact;
-    while (k > 0 && reso_energy(&m[k - 1]) < PIANO_SILENT)
+    while (k > 0 && reso_energy(&m[k - 1]) < floor)
         k--;
     *nact = k;
     float s = 0.0f;
@@ -954,17 +963,20 @@ static DSP_FAST_CODE void voice_render(piano_t *e, int vi, float vol0, float vol
             y[i] += ph * lon[i];
     float energy = 0.0f;
     if (!v->hammer) {
-        energy = trim(v->mode, &v->nact) + trim(v->sec, &v->nsec_act);
+        energy = trim(v->mode, &v->nact, v->e_floor) + trim(v->sec, &v->nsec_act, v->e_floor);
     } else {
         for (int k = 0; k < v->nmodes; k++)
             energy += reso_energy(&v->mode[k]);
     }
     v->energy = energy;
     if (!v->hammer) {
-        if (v->e_ref <= 0.0f)
+        const int opt = e->p[PIANO_P_OPTIMIZED] > 0.5f;
+        if (v->e_ref <= 0.0f) {
             v->e_ref = energy; /* the level the blow left */
-        else if (energy < 1e-3f * v->e_ref)
+            v->e_floor = opt ? dsp_maxf(PIANO_SILENT, PIANO_OPT_REL * energy) : PIANO_SILENT;
+        } else if (energy < (opt ? PIANO_OPT_LON : 1e-3f) * v->e_ref) {
             v->lon_on = 0;
+        }
     }
 
     dsp_ramp_mul(y, PIANO_GAIN * vol0, PIANO_GAIN * vol1, n);
@@ -1299,7 +1311,7 @@ static DSP_FAST_CODE void piano_render(void *st, float *L, float *R)
 static const engine_stage_t piano_stages[] = {
     {"character", "Character", "source", "seed deviation", "", NULL, NULL, 0.0f, 0.0f},
     {"hammer", "Hammer", "source", "hardness strike hammer_mass velocity_curve variation", "", NULL, NULL, 0.0f, 0.0f},
-    {"strings", "Strings", "filter", "decay damping inharmonicity unison unison_scatter aftersound partials phantom bridge bass_sustain decay_track", "hammer", NULL, NULL, 0.0f, 0.0f},
+    {"strings", "Strings", "filter", "decay damping inharmonicity unison unison_scatter aftersound partials phantom bridge bass_sustain decay_track optimized", "hammer", NULL, NULL, 0.0f, 0.0f},
     {"board", "Soundboard", "filter", "soundboard board_size board_damping board_tone board_grain sympathy", "strings", NULL, NULL, 0.0f, 0.0f},
     {"tines", "Tines", "filter", "model bell bell_decay tonebar beat voicing bark key_scatter tone", "hammer", NULL, NULL, 0.0f, 0.0f},
     {"amp", "Amp", "amp", "damper volume width", "board", NULL, NULL, 0.0f, 0.0f},

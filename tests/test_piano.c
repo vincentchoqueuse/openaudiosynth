@@ -764,6 +764,46 @@ static void sympathy(float *L, float *R)
     free(off);
 }
 
+/* optimized: what cannot be heard left out (the partials 70 dB under the blow, the phantom partials 40 dB down): a
+ * C2-E3-G4 chord held 4 s computes far fewer modes and stays the same sound, its difference with the full model 50 dB
+ * under it */
+static void optimized(float *L, float *R)
+{
+    const int blocks = 4 * 48000 / SYNTH_BLOCK;
+    float l[SYNTH_BLOCK], r[SYNTH_BLOCK];
+    long work[2] = {0, 0};
+    for (int opt = 0; opt < 2; opt++) {
+        piano_engine.init(&engine, SR);
+        piano_engine.set_param(&engine, PIANO_P_OPTIMIZED, (float)opt);
+        vpoly_note_on(piano_engine.poly(&engine), 36, 0.8f);
+        vpoly_note_on(piano_engine.poly(&engine), 52, 0.7f);
+        vpoly_note_on(piano_engine.poly(&engine), 67, 0.7f);
+        float *out = opt ? R : L;
+        for (int b = 0; b < blocks; b++) {
+            for (int i = 0; i < SYNTH_BLOCK; i++)
+                l[i] = r[i] = 0.0f;
+            piano_engine.render(&engine, l, r);
+            for (int i = 0; i < SYNTH_BLOCK; i++)
+                out[b * SYNTH_BLOCK + i] = l[i] + r[i];
+            for (int v = 0; v < PIANO_VOICES; v++)
+                if (vpoly_active(&engine.poly, v))
+                    work[opt] += engine.v[v].nact + engine.v[v].nsec_act;
+        }
+    }
+    const int n = blocks * SYNTH_BLOCK;
+    double e = 0.0, d = 0.0;
+    for (int i = 0; i < n; i++) {
+        const double a = (double)L[i], b = (double)R[i];
+        e += a * a, d += (a - b) * (a - b);
+    }
+    const float snr = (float)(10.0 * log10(e / (d + 1e-30)));
+    const float saved = 100.0f * (1.0f - (float)work[1] / (float)work[0]);
+    printf("  optimized: %.0f %% fewer modes computed over a held chord, the difference %.1f dB under the sound\n",
+           (double)saved, (double)snr);
+    CHECK(saved > 25.0f, "optimized saves only %.0f %% of the modes", (double)saved);
+    CHECK(snr > 50.0f, "optimized differs: %.1f dB", (double)snr);
+}
+
 void suite_piano(void)
 {
     const int n = 48000 * 7; /* the longest test: the bass double decay */
@@ -791,5 +831,6 @@ void suite_piano(void)
     macros(L, R);
     bounded_and_deterministic(L, R);
     modes_left_out();
+    optimized(L, R);
     free(L), free(R);
 }

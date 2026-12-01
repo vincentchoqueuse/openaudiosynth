@@ -2,7 +2,7 @@
   "version": 2,
   "engine": "piano",
   "name": "piano_nocturne",
-  "description": "A dark nocturne grand: worn felt struck a little further in, long-ringing strings with a slow, even aftersound, a big warm body and the pedal's halo, heard from the hall. Its demo is the opening of Chopin's Prelude in E minor op. 28 no. 4 (1839, public domain): bars 1 to 12, resolved on the tonic, from the Mutopia Project's public-domain edition (Magnus Lewis-Smith, after Peters 1879), its pedalling kept, its voicing and dynamics played.",
+  "description": "A dark nocturne grand: worn felt struck a little further in, long-ringing strings with a slow, even aftersound, a big warm body and the pedal's halo, heard from the hall. Its demo is the opening of Chopin's Ballade No. 1 in G minor op. 23 (1835, public domain): the Largo and the first theme (bars 1-35), resolved on the tonic, its written tempos kept. The notes come from the Mutopia Project's edition by Javier Ruiz-Alma (after Klindworth, Bote & Bock), CC BY-SA 4.0: the demo clip clips/piano_nocturne.json is shared under the same license.",
   "tags": [
     "piano",
     "soft",
@@ -33,7 +33,7 @@
     "bass_sustain": 1.0
   },
   "output": {
-    "volume": -3.5
+    "volume": -8.0
   },
   "fx": {
     "reverb": {

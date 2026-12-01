@@ -2,7 +2,7 @@
   "version": 2,
   "engine": "piano",
   "name": "piano_felt",
-  "description": "A soft, intimate piano: worn, soft hammers struck a little further in, darker strings that ring long, the dampers slow to fall, close and dry.",
+  "description": "A soft, intimate piano: worn, soft hammers struck a little further in, darker strings that ring long, the dampers slow to fall, close and dry. Its demo is Chopin's Prelude in B minor op. 28 no. 6 (1839, public domain), whole, from the Mutopia Project's public-domain edition (Magnus Lewis-Smith, after Peters): the melody in the left hand over soft repeated chords, the pedal changed with each bar.",
   "tags": [
     "piano",
     "soft"
@@ -26,7 +26,7 @@
     "decay_track": 0.6
   },
   "output": {
-    "volume": -7.4
+    "volume": 0.6
   },
   "fx": {
     "reverb": {

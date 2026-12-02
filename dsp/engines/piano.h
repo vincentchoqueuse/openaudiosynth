@@ -101,13 +101,15 @@ typedef struct {
     int nact, nsec_act;           /* modes still sounding: the higher ones die first and stop being computed */
     /* the hammer (eqs. 12-13): position now and before (m), last force (N), mass term T^2 / m, felt K and p */
     float yh1, yh2, fh, kh, felt_k, felt_p;
+    float f_cap; /* the felt's force per metre of squeeze at most: where the explicit contact would run away */
     int hammer, contact_left, quiet;
     /* the longitudinal motion (Sec. V): the tension's gain on sum zi^2, the dynamic force's on sum zi_j zi_(j+s), the
      * longitudinal modes (driven by the odd force for odd k, the even one for even k; their static part removed) */
     reso_t lon[PIANO_LONG];
     float lon_g[PIANO_LONG], lon_dc[PIANO_LONG], lon_w[PIANO_LONG];
     float c_ten, c_dyn, hp_x, hp_y;
-    int nexc, nlon, lon_on;
+    int16_t nexc;      /* (small counts in small types: the board's fast memory is full to the byte) */
+    int8_t nlon, lon_on;
     float e_ref;
     float e_floor;                /* a mode under this energy is no longer computed */
     /* the tine model (in mode[0 .. PIANO_TINE_MODES - 1]): each mode's displacement at the tip (bell included), the

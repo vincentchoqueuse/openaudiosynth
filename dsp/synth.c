@@ -859,6 +859,9 @@ synth_t *synth_default(void)
 void synth_init(synth_t *s, float sample_rate)
 {
     dsp_denormals_off();
+    /* a rate nothing was built for (0, negative, not a number, a few hertz) would divide by zero or never end
+     * somewhere below: not a number or not positive plays at the reference rate, the rest is brought into range */
+    sample_rate = !(sample_rate > 0.0f) ? DSP_REF_SR : dsp_clampf(sample_rate, SYNTH_SR_MIN, SYNTH_SR_MAX);
     s->sr = sample_rate;
     if (!g_engine_mem_built) {
         for (int id = 0; id < SYNTH_ENGINE_COUNT; id++)

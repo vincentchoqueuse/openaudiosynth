@@ -5,7 +5,7 @@ Public declarations of the portable code, header by header. Engine parameters ar
 ## `dsp/synth.h`
 the single public API of the synthesis engine. The calls on one instance must come from one thread at a time (normally the audio thread): a multi-threaded host forwards MIDI and parameter changes to it through a lock-free queue (see host/). Parameter names, ranges and help: docs/catalog.md (generated from the descriptor tables).
 - types: `synth_engine_t`
-- constants: `SYNTH_PARAM_GLOBAL` = 256, `SYNTH_PART_PARAM` = 512, `SYNTH_MOD_PARAM` = 1024
+- constants: `SYNTH_PARAM_GLOBAL` = 256, `SYNTH_PART_PARAM` = 512, `SYNTH_MOD_PARAM` = 1024, `SYNTH_SR_MIN` = 8000.0f, `SYNTH_SR_MAX` = 384000.0f
 - `size_t synth_size(void)` — Bytes one instance needs (its state and its effect memory).
 - `synth_t *synth_create(void *mem, size_t bytes, float sample_rate)` — Places an instance in mem (synth_size() bytes, 16-byte aligned) and initializes it; NULL if mem does not fit.
 - `synth_t *synth_default(void)` — The static instance (DSP_FAST_DATA state, DSP_LARGE_DATA effect memory); call synth_init on it first.
@@ -13,7 +13,7 @@ the single public API of the synthesis engine. The calls on one instance must co
 - `void synth_part_engine(synth_t *s, int part, synth_engine_t engine)` — Sets the engine of a part (SYNTH_ENGINE_NONE switches it off); same fade as synth_set_engine. An engine this build does not have is ignored: the part keeps the one it has.
 - `void synth_part_param(synth_t *s, int part, int id, float value)` — Sets a parameter of a part: an engine parameter id (0..255), a SYNTH_PART_* id or a modulation id (SYNTH_MOD_PARAM + index); value normalized in [0, 1] like synth_set_param. Global ids (SYNTH_PARAM_GLOBAL..) are accep...
 - `void synth_part_kit(synth_t *s, int part, const void *kit, size_t bytes)` — Gives a part a sample kit (format: core/kit.h), played by the engines that play samples (sampler). The kit is read where it lies, never copied: it must stay valid and unchanged until the part gets another one (or NULL...
-- `void synth_init(synth_t *s, float sample_rate)` — Initializes all state (no allocation). Default engine: SYNTH_ENGINE_VA (the first engine of the build if it has no va), effects off.
+- `void synth_init(synth_t *s, float sample_rate)`
 - `void synth_set_engine(synth_t *s, synth_engine_t engine)` — Switches engine. If voices are sounding, they fade out first (3 ms, as stolen voices do); subsequent events wait until the switch is done. Effects keep running (tails continue).
 - `void synth_midi(synth_t *s, const uint8_t *msg, int len, int sample_offset)` — Complete MIDI message (status + data, running status already resolved), 1 to 3 bytes; real-time clock messages (1 byte) drive the tempo when SYNTH_PARAM_CLOCK = midi. sample_offset: offset in samples from the start of...
 - `void synth_set_param(synth_t *s, int id, float value)` — Sets a parameter; value is normalized in [0, 1] (descriptor curve). Smoothed internally.

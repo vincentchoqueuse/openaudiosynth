@@ -98,10 +98,10 @@ void tempo_advance(tempo_t *t, int n)
         return;
     }
     t->frac += t->bpm * (1.0f / 60.0f) * (float)n / t->sr;
-    while (t->frac >= 1.0f) {
-        t->frac -= 1.0f;
-        if (++t->whole >= (int)TEMPO_WRAP_BEATS)
-            t->whole = 0;
+    if (t->frac >= 1.0f) { /* whole beats passed (one at most at any real tempo and rate; never a loop) */
+        const int beats = t->frac < 1.0e6f ? (int)t->frac : 0;
+        t->frac = beats > 0 ? t->frac - (float)beats : 0.0f;
+        t->whole = (t->whole + beats) % (int)TEMPO_WRAP_BEATS;
     }
     t->beat = (float)t->whole + t->frac;
 }

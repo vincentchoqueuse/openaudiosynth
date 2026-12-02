@@ -821,6 +821,14 @@ static void voice_start(void *eng, int vi, int note, float vel, int hard)
         speed = dsp_maxf(0.1f, 5.0f * blow);
     }
     v->kh = 1.0f / (mh * e->sr * e->sr);
+    /* The contact is integrated explicitly: a force F moves the hammer back by F kh and the string forward by F times
+     * sum g_k h_k in one sample. A felt so stiff for this note and this rate that it would give back more than the
+     * squeeze itself (F (kh + sum) > d: a hard hammer on a note far above the keyboard, a low rate) would make the
+     * squeeze grow without end; the force is held under that line, which no note of the keyboard comes near. */
+    float give = v->kh;
+    for (int k = 0; k < v->nmodes; k++)
+        give += v->g[k] * v->h[k];
+    v->f_cap = 1.0f / give;
     float ys = 0.0f;
     for (int k = 0; k < v->nmodes; k++)
         ys += v->h[k] * v->mode[k].zi;
@@ -878,7 +886,7 @@ static DSP_FAST_CODE void strike(piano_voice_t *v, float *y, float *force, float
             lon[i] = longitudinal(v, ne, hp_r);
         const float yh = 2.0f * v->yh1 - v->yh2 - v->fh * v->kh;
         const float d = yh - ys;
-        const float F = d > 0.0f ? v->felt_k * fm_pow(d, v->felt_p) : 0.0f;
+        const float F = d > 0.0f ? dsp_minf(v->felt_k * fm_pow(d, v->felt_p), v->f_cap * d) : 0.0f;
         for (int k = 0; k < nm; k++)
             v->mode[k].zr += v->g[k] * F;
         v->yh2 = v->yh1, v->yh1 = yh, v->fh = F;
@@ -1070,8 +1078,8 @@ static DSP_FAST_CODE void tine_strike(piano_voice_t *v, float *q, int n, float s
         const float yh = 2.0f * v->yh1 - v->yh2 - v->fh * v->kh;
         const float d = yh - ys;
         /* Hunt-Crossley: K d^p (1 + mu dd/dt), never pulling */
-        const float F = d > 0.0f ? dsp_maxf(0.0f, v->felt_k * fm_pow(d, v->felt_p) *
-                                                      (1.0f + mu * (d - v->hp_x) * sr)) : 0.0f;
+        const float F = d > 0.0f ? dsp_clampf(v->felt_k * fm_pow(d, v->felt_p) * (1.0f + mu * (d - v->hp_x) * sr), 0.0f,
+                                              v->f_cap * d) : 0.0f;
         v->hp_x = d; /* the last squeeze (the acoustic model's DC blocker state is free here) */
         for (int k = 0; k < nm; k++)
             v->mode[k].zr += v->g[k] * F;

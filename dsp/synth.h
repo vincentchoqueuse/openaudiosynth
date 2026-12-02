@@ -238,7 +238,10 @@ void synth_part_param(synth_t *s, int part, int id, float value);
 void synth_part_kit(synth_t *s, int part, const void *kit, size_t bytes);
 
 /* Initializes all state (no allocation). Default engine: SYNTH_ENGINE_VA (the first engine of the build if it has
- * no va), effects off. */
+ * no va), effects off. The sample rate is taken between SYNTH_SR_MIN and SYNTH_SR_MAX (48 kHz if it is not a positive
+ * number). */
+#define SYNTH_SR_MIN 8000.0f
+#define SYNTH_SR_MAX 384000.0f
 void synth_init(synth_t *s, float sample_rate);
 
 /* Switches engine. If voices are sounding, they fade out first (3 ms, as stolen voices do);

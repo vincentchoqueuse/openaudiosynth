@@ -42,7 +42,7 @@ size_t concert_mem_floats(float sr, float scale)
     return n;
 }
 
-static float norm3(float x, float y, float z) { return fm_exp2(0.5f * fm_log2(x * x + y * y + z * z + 1e-12f)); }
+static float norm3(float x, float y, float z) { return fm_sqrt(x * x + y * y + z * z + 1e-12f); }
 
 /* the image sources of orders 1 and 2: their delays after the direct sound and their gains at each cardioid */
 static void geometry(concert_t *c)
@@ -122,7 +122,7 @@ static void absorption(concert_t *c)
         if (r2 < 0.9999f) {
             const float b = 1.0f - r2 * wc, q = 1.0f - r2;
             const float disc = dsp_maxf(0.0f, b * b - q * q);
-            a = (b - fm_exp2(0.5f * fm_log2(disc + 1e-30f))) / q;
+            a = (b - fm_sqrt(disc + 1e-30f)) / q;
         }
         c->k[i] = k, c->a[i] = dsp_clampf(a, 0.0f, 0.99f);
     }

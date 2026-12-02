@@ -407,7 +407,7 @@ static DSP_FAST_CODE void voice_render(wt_t *e, int vi, float *L, float *R)
     voice_pan(dsp_clampf(v->pan_pos + dst[WT_DST_PAN], -1.0f, 1.0f), &pan_l, &pan_r);
     if (v->pan_fresh)
         v->pan_l = pan_l, v->pan_r = pan_r, v->pan_fresh = 0;
-    voice_out_ramp(&e->poly, vi, x, n, v->pan_l, v->pan_r, pan_l, pan_r, L, R, &e->poly.nan_count);
+    voice_out_ramp(&e->poly, vi, x, n, v->pan_l, v->pan_r, pan_l, pan_r, L, R);
     v->pan_l = pan_l, v->pan_r = pan_r;
     vpoly_end_block(&e->poly, vi, adsr_active(&v->amp));
 }

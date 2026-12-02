@@ -56,6 +56,9 @@ fast math functions for the audio path, with no libm calls. Sine: 2048-point tab
 - `float fm_onepole(float x)` — the coefficient of a one-pole smoother or low-pass, 1 - e^-x, for x = the steps per time constant: 2 pi fc / sr for a cutoff fc, step / tau for a time constant tau (y += c (x - y) at each step). Small x (long times, l...
 - `float fm_log2(float x)` — log2(x) for x > 0 (returns -126 otherwise).
 - `float fm_exp(float x)`
+- `float fm_pow(float x, float k)` — x^k, the square root and its inverse through fm_log2 and fm_exp2 (x > 0): for coefficients computed at note-on or once per block, never per sample.
+- `float fm_sqrt(float x)`
+- `float fm_rsqrt(float x)`
 - `float fm_mtof(float note)` — MIDI note number (fractional) -> frequency in Hz (A4 = 69 = 440 Hz).
 - `float fm_db2lin(float db)` — dB -> linear gain, and the inverse.
 - `float fm_lin2db(float g)`
@@ -384,11 +387,10 @@ the few steps every engine voice shares: constant-power pan, glide coefficient, 
 - `void voice_pan_offset(float d, float pan_l, float pan_r, float *l, float *r)` — Gains of a pan offset d (-1..1) applied to a voice's own pan: the far side is attenuated.
 - `void voice_pan_out(float *x, int n, float pan_l, float pan_r, float *L, float *R, uint32_t *nan_count)` — NaN guard then pan of a mono voice block into the stereo bus (L, R accumulate).
 - `void voice_pan_ramp(const float *x, int n, float l0, float r0, float l1, float r1, float *L, float *R)` — A mono block into the stereo bus with gains ramping from (l0, r0) (excluded) to (l1, r1) over the block.
-- `void voice_vmod_out_ramp(vpoly_t *p, int vi, float *x, int n, float pl0, float pr0, float pl1, float pr1, float *L, float *R, uint32_t *nan_count)` — Per-voice modulation of level and pan of voice vi, NaN guard, then pan into the stereo bus; the voice's own pan goes from (pl0, pr0) to (pl1, pr1) over the block (a modulated pan: a step every block would add sideband...
-- `void voice_vmod_out(vpoly_t *p, int vi, float *x, int n, float pan_l, float pan_r, float *L, float *R, uint32_t *nan_count)` — The same with a constant pan of its own.
-- `void voice_out_ramp(vpoly_t *p, int vi, float *x, int n, float pl0, float pr0, float pl1, float pr1, float *L, float *R, uint32_t *nan_count)` — Output of voice vi: applies its steal fade (vpoly), then voice_vmod_out_ramp.
-- `void voice_out(vpoly_t *p, int vi, float *x, int n, float pan_l, float pan_r, float *L, float *R, uint32_t *nan_count)` — The same with a constant pan of its own.
-- `void voice_out_stereo(vpoly_t *p, int vi, float *xl, float *xr, int n, float *L, float *R, uint32_t *nan_count)` — The same for a voice that is already a stereo pair (xl, xr): steal fade, per-voice level and pan modulation (the pan offset ramped over the block), NaN guard, then added to the bus.
+- `void voice_vmod_out_ramp(vpoly_t *p, int vi, float *x, int n, float pl0, float pr0, float pl1, float pr1, float *L, float *R)` — Per-voice modulation of level and pan of voice vi, NaN guard, then pan into the stereo bus; the voice's own pan goes from (pl0, pr0) to (pl1, pr1) over the block (a modulated pan: a step every block would add sideband...
+- `void voice_out_ramp(vpoly_t *p, int vi, float *x, int n, float pl0, float pr0, float pl1, float pr1, float *L, float *R)` — Output of voice vi: applies its steal fade (vpoly), then voice_vmod_out_ramp.
+- `void voice_out(vpoly_t *p, int vi, float *x, int n, float pan_l, float pan_r, float *L, float *R)` — The same with a constant pan of its own.
+- `void voice_out_stereo(vpoly_t *p, int vi, float *xl, float *xr, int n, float *L, float *R)` — The same for a voice that is already a stereo pair (xl, xr): steal fade, per-voice level and pan modulation (the pan offset ramped over the block), NaN guard, then added to the bus.
 
 ## `dsp/voice/voice_alloc.h`
 polyphonic voice allocation, engine independent. Same note already active: retrigger it. Otherwise a free voice; otherwise steal, by priority: oldest released voice, then oldest pedal-sustained voice, then the quietest. The fade-out (2 to 5 ms) before reuse is done by the engine (*steal = 1).

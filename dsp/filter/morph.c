@@ -124,7 +124,7 @@ static void targets(morph_t *m, float p)
         /* the cookbook's poles: alpha = sin(w) / 2Q, stable for every Q > 0 */
         const float al = fm_sin(th) / (2.0f * q), ia = 1.0f / (1.0f + al);
         const float a1 = -2.0f * fm_cos(th) * ia, a2 = (1.0f - al) * ia;
-        const float r = fm_exp2(0.5f * fm_log2(a2)); /* the poles' radius */
+        const float r = fm_sqrt(a2); /* the poles' radius */
         float c1, c2, g;
         if (s->depth < 0.0f) { /* peak: zeros on the pole's angle, radius d: away 1, on it (1 - d) / (1 - r) */
             const float d = dsp_clampf(1.0f - s->gain * gk * (1.0f - r), 0.0f, 0.9999f);
@@ -134,7 +134,7 @@ static void targets(morph_t *m, float p)
             const float thz = dsp_clampf(s->zero * m->cutoff * inv_sr, 0.0f, 0.5f);
             c1 = -2.0f * s->depth * fm_cos(thz), c2 = s->depth * s->depth;
             const float ratio = mag2(a1, a2, th) / dsp_maxf(mag2(c1, c2, th), 1e-9f);
-            g = s->gain * gk * fm_exp2(0.5f * fm_log2(ratio));
+            g = s->gain * gk * fm_sqrt(ratio);
         }
         m->lim[i] = dsp_maxf(1.0f, s->gain * gk);
         th_at[i] = th;
@@ -152,7 +152,7 @@ static void targets(morph_t *m, float p)
                      dsp_maxf(mag2(m->u1[i], m->u2[i], th_at[k]), 1e-12f);
         top = dsp_maxf(top, h);
     }
-    m->top = fm_exp2(0.5f * fm_log2(top));
+    m->top = fm_sqrt(top);
 }
 
 void morph_process(morph_t *m, const float *in, float *out, int n)

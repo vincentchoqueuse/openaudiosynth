@@ -88,7 +88,7 @@ static void tank_clear(reverb_t *r)
  * 0.85: 4.5 s, as the tank's), its damping */
 static void concert_settings(reverb_t *r)
 {
-    const float rt = 0.9f * fm_exp2(-0.85f * fm_log2(1.0f - dsp_clampf(r->decay, 0.0f, 0.99f)));
+    const float rt = 0.9f * fm_pow(1.0f - dsp_clampf(r->decay, 0.0f, 0.99f), -0.85f);
     concert_set(&r->concert, r->size_mult, rt, r->damp_hz, r->freeze);
 }
 

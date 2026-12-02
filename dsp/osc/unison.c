@@ -45,11 +45,11 @@ void unison_set(unison_t *u, float freq_hz, int wave, float pw, int voices, floa
         w[k] = n == 1 || a < 0.5f * step + 1e-6f ? 1.0f : blend; /* the middle one or two are the centre */
         sum += w[k] * w[k];
     }
-    const float g = fm_exp2(-0.5f * fm_log2(sum)); /* 1 / sqrt(sum): constant loudness */
+    const float g = fm_rsqrt(sum); /* 1 / sqrt(sum): constant loudness */
     for (int k = 0; k < n; k++) {
         const float pos = n > 1 ? -1.0f + step * (float)k : 0.0f, a = dsp_absf(pos);
         /* pitch: inner voices close, outer ones pushed out, each a little off the grid */
-        float cents = detune_cents * (pos < 0.0f ? -1.0f : 1.0f) * a * fm_exp2(0.25f * fm_log2(a + 1e-9f)) *
+        float cents = detune_cents * (pos < 0.0f ? -1.0f : 1.0f) * a * fm_pow(a + 1e-9f, 0.25f) *
                       (1.0f + 0.07f * jitter[k]);
         if (motion_cents > 0.0f) {
             u->lfo_phase[k] += motion_hz * u->lfo_factor[k] * (float)block * u->osc[k].inv_sr;

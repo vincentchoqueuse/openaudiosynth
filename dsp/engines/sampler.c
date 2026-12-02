@@ -301,7 +301,7 @@ static DSP_FAST_CODE void sampler_render(void *st, float *L, float *R)
         dsp_ramp_mul(x, v->gain_prev * vol0, gain * vol1, n);
         float pl, pr;
         voice_pan(pad(e, en, SAMPLER_PAN), &pl, &pr);
-        voice_out(&e->poly, vi, x, n, pl, pr, L, R, &e->poly.nan_count);
+        voice_out(&e->poly, vi, x, n, pl, pr, L, R);
         v->rate_prev = rate;
         v->gain_prev = gain;
         v->cut_prev = cut;

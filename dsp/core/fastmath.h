@@ -89,6 +89,12 @@ static inline float fm_log2(float x)
 
 static inline float fm_exp(float x) { return fm_exp2(x * FM_LOG2E); }
 
+/* x^k, the square root and its inverse through fm_log2 and fm_exp2 (x > 0): for coefficients computed at note-on or
+ * once per block, never per sample. */
+static inline float fm_pow(float x, float k) { return fm_exp2(k * fm_log2(x)); }
+static inline float fm_sqrt(float x) { return fm_exp2(0.5f * fm_log2(x)); }
+static inline float fm_rsqrt(float x) { return fm_exp2(-0.5f * fm_log2(x)); }
+
 /* MIDI note number (fractional) -> frequency in Hz (A4 = 69 = 440 Hz). */
 static inline float fm_mtof(float note) { return 440.0f * fm_exp2((note - 69.0f) * (1.0f / 12.0f)); }
 

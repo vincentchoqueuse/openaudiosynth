@@ -38,7 +38,7 @@ void flanger_set(flanger_t *f, float mix, float rate_hz, float delay_ms, float d
     f->delay = dsp_clampf(delay_ms * 0.001f * f->sr, 2.0f, (float)(FLANGER_BUF - 4));
     f->depth = dsp_clampf(depth, 0.0f, 1.0f);
     f->feedback = dsp_clampf(feedback, -0.9f, 0.9f);
-    f->comp = fm_exp2(0.5f * fm_log2(1.0f - f->feedback * f->feedback)); /* sqrt, fb^2 <= 0.81 */
+    f->comp = fm_sqrt(1.0f - f->feedback * f->feedback); /* sqrt, fb^2 <= 0.81 */
     f->pol = f->feedback < 0.0f ? -1.0f : 1.0f;
 }
 

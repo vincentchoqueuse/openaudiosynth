@@ -97,7 +97,7 @@ DSP_FAST_CODE void wt_osc_process(wt_osc_t *o, const float *table, const wt_osc_
     level = dsp_clampi(level, 0, WT_LEVELS - 1);
     const int size = lvl_size[level];
 
-    const float gain_norm = 1.0f / (units == 1 ? 1.0f : fm_exp2(0.5f * fm_log2((float)units))); /* 1/sqrt(n) */
+    const float gain_norm = 1.0f / (units == 1 ? 1.0f : fm_sqrt((float)units)); /* 1/sqrt(n) */
     const float inv_n = 1.0f / (float)n;
     const float dpos = (pos1 - o->pos) * inv_n, dlvl = (lvl1 - o->level) * inv_n;
 

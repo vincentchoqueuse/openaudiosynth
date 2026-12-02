@@ -28,7 +28,7 @@ static inline void analog_cfg(analog_cfg_t *c, float tolerance, float sd, float 
     c->tolerance = tolerance;
     c->sd = sd;
     c->a = dsp_minf(dt / dsp_maxf(tau, 1e-3f), 1.0f);
-    c->kick = 1.7320508f * fm_exp2(0.5f * fm_log2(2.0f * c->a)); /* sqrt(3) (uniform -> unit variance) sqrt(2 a) */
+    c->kick = 1.7320508f * fm_sqrt(2.0f * c->a); /* sqrt(3) (uniform -> unit variance) sqrt(2 a) */
     c->jitter = 1.7320508f * jitter;
 }
 

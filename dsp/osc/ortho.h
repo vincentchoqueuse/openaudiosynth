@@ -57,7 +57,7 @@ static inline ortho_blk_t ortho_block_at(float mix, float width_hz, int mode, fl
         const float r = 1.0f - c, q = 1.0f - r * r;
         const float var = (1.0f / 3.0f) * c * c * c * c * (1.0f + r * r) / (q * q * q);
         k.c = c;
-        wr *= fm_exp2(-0.5f * fm_log2(var));
+        wr *= fm_rsqrt(var);
     } else if (k.mode == ORTHO_STEPPED) {
         k.c = dsp_maxf(1.0f, sample_rate / (2.0f * w)); /* samples per held value */
         wr *= 1.7320508f;                                /* uniform [-1, 1): variance 1/3 */
@@ -65,7 +65,7 @@ static inline ortho_blk_t ortho_block_at(float mix, float width_hz, int mode, fl
         k.c = dsp_minf(1.0f, w / sample_rate); /* impulses per sample */
         /* +-1 with probability c: variance c; the gain stops at 4 so a thin crackle stays a crackle, quieter than
          * the sine, instead of rare spikes of x20 */
-        wr *= dsp_minf(4.0f, fm_exp2(-0.5f * fm_log2(k.c)));
+        wr *= dsp_minf(4.0f, fm_rsqrt(k.c));
     }
     k.wr = wr * 0.70710678f; /* a sin + b cos with unit-variance a, b has variance 1: the sine's is 1/2 */
     return k;

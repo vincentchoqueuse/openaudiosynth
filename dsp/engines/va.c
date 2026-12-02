@@ -530,10 +530,10 @@ static DSP_FAST_CODE void voice_render(va_t *e, int vi, const va_block_t *b, flo
         dsp_ramp_env_mul(x, env, v->gain_prev, g1, n);
         for (int i = 0; i < n; i++)
             x[i] *= v->pan_l, xr[i] *= v->pan_r;
-        voice_out_stereo(&e->poly, vi, x, xr, n, L, R, &e->poly.nan_count);
+        voice_out_stereo(&e->poly, vi, x, xr, n, L, R);
     } else {
         dsp_ramp_env_mul(x, env, v->gain_prev, g1, n);
-        voice_out(&e->poly, vi, x, n, v->pan_l, v->pan_r, L, R, &e->poly.nan_count);
+        voice_out(&e->poly, vi, x, n, v->pan_l, v->pan_r, L, R);
     }
     v->gain_prev = g1;
     for (int k = 0; k < 4; k++)

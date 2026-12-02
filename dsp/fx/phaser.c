@@ -38,7 +38,7 @@ void phaser_set(phaser_t *p, float mix, float rate_hz, float centre_hz, float de
     p->centre = dsp_clampf(centre_hz, 20.0f, 0.4f * p->sr);
     p->octaves = 4.0f * dsp_clampf(depth, 0.0f, 1.0f);
     p->feedback = dsp_clampf(feedback, -0.9f, 0.9f);
-    p->comp = fm_exp2(0.5f * fm_log2(1.0f - p->feedback * p->feedback)); /* sqrt, fb^2 <= 0.81 */
+    p->comp = fm_sqrt(1.0f - p->feedback * p->feedback); /* sqrt, fb^2 <= 0.81 */
     p->stages = dsp_clampi(stages & ~1, 2, PHASER_MAX_STAGES);
 }
 

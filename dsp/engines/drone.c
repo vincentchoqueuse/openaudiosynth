@@ -210,7 +210,7 @@ static DSP_FAST_CODE void voice_render(drone_t *e, int vi, float *L, float *R)
 
     /* walks and LFOs: time scale from ~2 minutes (motion 0) to ~3 s (motion 1) */
     const float T = 120.0f * fm_exp2(-5.3f * p[DRN_P_MOTION]);
-    const float a = dt / T, kick = 1.7320508f * fm_exp2(0.5f * fm_log2(2.0f * a));
+    const float a = dt / T, kick = 1.7320508f * fm_sqrt(2.0f * a);
     v->lfo[0] += dt / (2.5f * T + 6.0f);
     v->lfo[1] += dt / ((2.5f * T + 6.0f) * DRN_PHI); /* the golden ratio: the two never fall back in step */
     v->lfo[0] -= (float)(int)v->lfo[0];
@@ -325,7 +325,7 @@ static DSP_FAST_CODE void voice_render(drone_t *e, int vi, float *L, float *R)
     if (g_air > 1e-5f) {
         const float q = dsp_lerp(1.0f, dsp_lerp(22.0f, 4.0f, t), p[DRN_P_AIR_RESO]);
         const float h_air[2] = {dsp_lerp(6.0f, 2.0f, t), dsp_lerp(11.0f, 3.0f, t)};
-        const float gq = g_air * 5.0f * fm_exp2(0.5f * fm_log2(q)); /* sharper = narrower: same loudness */
+        const float gq = g_air * 5.0f * fm_sqrt(q); /* sharper = narrower: same loudness */
         const float air_shift = fm_exp2(p[DRN_P_AIR_TONE]);
         for (int i = 0; i < n; i++)
             tmp[i] = dsp_rand_bipolar(&v->noise);
@@ -345,7 +345,7 @@ static DSP_FAST_CODE void voice_render(drone_t *e, int vi, float *L, float *R)
         static const float cold_h[5] = {6.0f, 8.0f, 10.0f, 12.0f, 16.0f};
         const int pick = dsp_clampi((int)(5.0f * dsp_rand_unipolar(&v->rng)), 0, 4);
         const float h = dsp_rand_unipolar(&v->rng) < t ? warm_h[pick] : cold_h[pick];
-        const float f = f0 * h * fm_exp2(0.5f * fm_log2(1.0f + stretch * h * h));
+        const float f = f0 * h * fm_sqrt(1.0f + stretch * h * h);
         if (f < fmax) {
             v->ping_inc = f * inv_sr;
             v->ping_peak = fm_db2lin(p[DRN_P_SPARKLE_LEVEL]) * (0.5f + 0.5f * dsp_rand_unipolar(&v->rng)) * 1.5f;
@@ -385,7 +385,7 @@ static DSP_FAST_CODE void voice_render(drone_t *e, int vi, float *L, float *R)
     dsp_ramp_mul(xl, e0, e1, n);
     dsp_ramp_mul(xr, e0, e1, n);
     v->gain_prev = g1;
-    voice_out_stereo(&e->poly, vi, xl, xr, SYNTH_BLOCK, L, R, &e->poly.nan_count);
+    voice_out_stereo(&e->poly, vi, xl, xr, SYNTH_BLOCK, L, R);
     vpoly_end_block(&e->poly, vi, v->gate || v->env > 0.0f);
 }
 

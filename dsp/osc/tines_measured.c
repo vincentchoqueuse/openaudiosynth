@@ -42,7 +42,7 @@ int tines_measured_modes(float note, float velocity, float bark, float bell, flo
         for (int k = 0; k < tines_data_count[ni][layer] && n < TINES_MEASURED_MAX; k++) {
             float a = m[k].amp * weight;
             if (m[k].ratio > 1.5f) /* the harmonics above the fundamental: the bark */
-                a *= fm_exp2(log_bark * fm_log2(m[k].ratio));
+                a *= fm_pow(m[k].ratio, log_bark);
             if (is_bell(m[k].ratio))
                 a *= bell;
             out[n].ratio = m[k].ratio;

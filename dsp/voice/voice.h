@@ -44,7 +44,7 @@ static inline void dsp_ramp_env_mul(float *restrict x, const float *restrict env
 
 /* Per-voice level (ramped over the block) of voice vi, and its pan offset at the start and at the end of the
  * block (balance on top of the voice's own pan); nothing when no per-voice modulation is configured (bit-exact
- * with the plain path). Use voice_vmod_out, which also pans. */
+ * with the plain path). Use voice_vmod_out_ramp, which also pans. */
 static inline void voice_vmod_apply(vpoly_t *p, int vi, float *x, int n, float *pan_from, float *pan_to)
 {
     *pan_from = *pan_to = 0.0f;
@@ -96,49 +96,40 @@ static inline void voice_pan_ramp(const float *x, int n, float l0, float r0, flo
  * goes from (pl0, pr0) to (pl1, pr1) over the block (a modulated pan: a step every block would add sidebands at the
  * control rate). */
 static inline void voice_vmod_out_ramp(vpoly_t *p, int vi, float *x, int n, float pl0, float pr0, float pl1, float pr1,
-                                       float *L, float *R, uint32_t *nan_count)
+                                       float *L, float *R)
 {
     float d0, d1, l0, r0, l1, r1;
     voice_vmod_apply(p, vi, x, n, &d0, &d1);
     voice_pan_offset(d0, pl0, pr0, &l0, &r0);
     voice_pan_offset(d1, pl1, pr1, &l1, &r1);
     if (l0 == l1 && r0 == r1) { /* the usual case: a constant pan */
-        voice_pan_out(x, n, l1, r1, L, R, nan_count);
+        voice_pan_out(x, n, l1, r1, L, R, &p->nan_count);
         return;
     }
-    dsp_guard_block(x, n, nan_count);
+    dsp_guard_block(x, n, &p->nan_count);
     voice_pan_ramp(x, n, l0, r0, l1, r1, L, R);
-}
-
-/* The same with a constant pan of its own. */
-static inline void voice_vmod_out(vpoly_t *p, int vi, float *x, int n, float pan_l, float pan_r, float *L, float *R,
-                                  uint32_t *nan_count)
-{
-    voice_vmod_out_ramp(p, vi, x, n, pan_l, pan_r, pan_l, pan_r, L, R, nan_count);
 }
 
 /* Output of voice vi: applies its steal fade (vpoly), then voice_vmod_out_ramp. */
 static inline void voice_out_ramp(vpoly_t *p, int vi, float *x, int n, float pl0, float pr0, float pl1, float pr1,
-                                  float *L, float *R, uint32_t *nan_count)
+                                  float *L, float *R)
 {
     float fade[SYNTH_BLOCK];
     if (vpoly_fade(p, vi, fade, n))
         for (int i = 0; i < n; i++)
             x[i] *= fade[i];
-    voice_vmod_out_ramp(p, vi, x, n, pl0, pr0, pl1, pr1, L, R, nan_count);
+    voice_vmod_out_ramp(p, vi, x, n, pl0, pr0, pl1, pr1, L, R);
 }
 
 /* The same with a constant pan of its own. */
-static inline void voice_out(vpoly_t *p, int vi, float *x, int n, float pan_l, float pan_r, float *L, float *R,
-                             uint32_t *nan_count)
+static inline void voice_out(vpoly_t *p, int vi, float *x, int n, float pan_l, float pan_r, float *L, float *R)
 {
-    voice_out_ramp(p, vi, x, n, pan_l, pan_r, pan_l, pan_r, L, R, nan_count);
+    voice_out_ramp(p, vi, x, n, pan_l, pan_r, pan_l, pan_r, L, R);
 }
 
 /* The same for a voice that is already a stereo pair (xl, xr): steal fade, per-voice level and pan modulation
  * (the pan offset ramped over the block), NaN guard, then added to the bus. */
-static inline void voice_out_stereo(vpoly_t *p, int vi, float *xl, float *xr, int n, float *L, float *R,
-                                    uint32_t *nan_count)
+static inline void voice_out_stereo(vpoly_t *p, int vi, float *xl, float *xr, int n, float *L, float *R)
 {
     float g[SYNTH_BLOCK];
     if (vpoly_fade(p, vi, g, n))
@@ -150,8 +141,8 @@ static inline void voice_out_stereo(vpoly_t *p, int vi, float *xl, float *xr, in
     voice_vmod_apply(p, vi, g, n, &d0, &d1); /* g: the level modulation ramp (left at 1 without one) */
     voice_pan_offset(d0, 1.0f, 1.0f, &l0, &r0);
     voice_pan_offset(d1, 1.0f, 1.0f, &l1, &r1);
-    dsp_guard_block(xl, n, nan_count);
-    dsp_guard_block(xr, n, nan_count);
+    dsp_guard_block(xl, n, &p->nan_count);
+    dsp_guard_block(xr, n, &p->nan_count);
     const float inv_n = 1.0f / (float)n, dl = (l1 - l0) * inv_n, dr = (r1 - r0) * inv_n;
     for (int i = 0; i < n; i++) {
         l0 += dl, r0 += dr;

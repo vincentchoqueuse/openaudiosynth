@@ -119,7 +119,7 @@ static void gen_digital(float t, float *o, int n)
     for (int k = 0; k < 4; k++)
         for (int h = 0; h <= 64; h++) {
             const float r = dsp_rand_unipolar(&rng);
-            key[k][h] = h == 0 ? 0.0f : r * r * fm_exp2(-0.8f * fm_log2((float)h)); /* sparse, h^-0.8 */
+            key[k][h] = h == 0 ? 0.0f : r * r * fm_pow((float)h, -0.8f); /* sparse, h^-0.8 */
         }
     const int seg = t >= 1.0f ? 2 : (int)(t * 3.0f);
     const float m = t * 3.0f - (float)seg;

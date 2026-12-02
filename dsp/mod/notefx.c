@@ -145,7 +145,7 @@ float notefx_velocity(const notefx_cfg_t *c, float v)
     if (!c->dynamics)
         return v;
     if (c->vel_curve != 0.0f && v > 0.0f) /* v^(2^(-1.58 curve)): a curve of +1 is v^(1/3), -1 is v^3 */
-        v = fm_exp2(fm_exp2(-1.5849625f * c->vel_curve) * fm_log2(v));
+        v = fm_pow(v, fm_exp2(-1.5849625f * c->vel_curve));
     const float mid = 64.0f / 127.0f;
     v = mid + (v - mid) * (1.0f - c->vel_compress) + c->vel_gain * (1.0f / 127.0f);
     const float lo = c->vel_min * (1.0f / 127.0f), hi = dsp_maxf(c->vel_max, c->vel_min) * (1.0f / 127.0f);

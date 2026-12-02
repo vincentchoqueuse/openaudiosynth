@@ -788,7 +788,7 @@ static DSP_FAST_CODE void voice_render(drums_t *e, int vi, float *L, float *R)
                 reso_ring(&v->reso[r], y, n);
     }
 
-    voice_out(&e->poly, vi, y, n, v->gain * v->pan_l, v->gain * v->pan_r, L, R, &e->poly.nan_count);
+    voice_out(&e->poly, vi, y, n, v->gain * v->pan_l, v->gain * v->pan_r, L, R);
 
     /* rough remaining amplitude: the voice ends at -80 dB */
     float lvl = v->env_tone * v->mix_tone + (v->env_noise + v->env_burst) * v->mix_noise +

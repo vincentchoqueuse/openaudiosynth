@@ -367,7 +367,7 @@ static DSP_FAST_CODE void mono_render(void *st, float *L, float *R)
         dsp_ramp_env_mul(x, env, e->gain_prev, g1, n);
     }
     e->gain_prev = g1;
-    voice_out(&e->poly, 0, x, n, VOICE_CENTER, VOICE_CENTER, L, R, &e->poly.nan_count);
+    voice_out(&e->poly, 0, x, n, VOICE_CENTER, VOICE_CENTER, L, R);
     vpoly_end_block(&e->poly, 0, adsr_active(&e->amp));
 }
 

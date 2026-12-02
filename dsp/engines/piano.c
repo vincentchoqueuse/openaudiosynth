@@ -235,7 +235,7 @@ static void bridge_build(piano_t *e)
     int n = 0;
     for (float f = 40.0f; f < 16000.0f && n < PIANO_BRIDGE_MODES; n++) {
         e->bm_f[n] = f;
-        e->bm_kx[n] = 7.0f * fm_exp2(0.5f * fm_log2(f * (1.0f / 1000.0f))) * (0.8f + 0.4f * dsp_rand_unipolar(&rng));
+        e->bm_kx[n] = 7.0f * fm_sqrt(f * (1.0f / 1000.0f)) * (0.8f + 0.4f * dsp_rand_unipolar(&rng));
         e->bm_ph[n] = dsp_rand_unipolar(&rng);
         f += bm_spacing(f) * (0.5f + dsp_rand_unipolar(&rng));
     }
@@ -290,9 +290,9 @@ static void build(piano_t *e, piano_voice_t *v, int note, int keep)
     int k = 0;
     for (; k < nmax; k++) {
         const float kk = (float)(k + 1);
-        float ratio = kk * fm_exp2(0.5f * fm_log2((1.0f + B * kk * kk) * norm));
+        float ratio = kk * fm_sqrt((1.0f + B * kk * kk) * norm);
         if (dev > 0.0f) {
-            ratio = kk * fm_exp2(0.5f * fm_log2((1.0f + B * kk * kk * fm_exp2(ex_b * fm_log2(kk))) * norm));
+            ratio = kk * fm_sqrt((1.0f + B * kk * kk * fm_pow(kk, ex_b)) * norm);
             if (k > 0) /* up to 40 cents off, each partial of each key */
                 ratio *= fm_exp2(dev * (40.0f / 1200.0f) * dsp_deviate(seed, DEV_PARTIAL + 128u * (uint32_t)note + (uint32_t)k));
         }
@@ -305,7 +305,7 @@ static void build(piano_t *e, piano_voice_t *v, int note, int keep)
          * breadth fills those notches in (a recorded grand shows none at its 8th partial) */
         const float sp = kk * PIANO_SPREAD; /* in turns: fm_sin / fm_cos take turns */
         const float p2 = 0.5f - 0.5f * fm_cos(kk * xh) * fm_sin(sp) / (FM_TWO_PI * sp);
-        const float win = (fm_sin(0.5f * kk * xh) < 0.0f ? -1.0f : 1.0f) * fm_exp2(0.5f * fm_log2(p2)); /* its sign */
+        const float win = (fm_sin(0.5f * kk * xh) < 0.0f ? -1.0f : 1.0f) * fm_sqrt(p2); /* its sign */
         const float W = kk * 3.14159265f * T0 / L;                       /* eq. 16 */
         const float gdisp = 2.0f / (mu * L * w * sr);                   /* A_k / fs (eq. 5b, 10) */
         v->ratio[k] = ratio;
@@ -323,7 +323,7 @@ static void build(piano_t *e, piano_voice_t *v, int note, int keep)
     for (int j = 0; j < k; j++) {
         const float f = f0 * v->ratio[j];
         qk[j] *= qn;
-        const float law = dev > 0.0f ? fm_exp2(ex_l * fm_log2(f * (1.0f / 1000.0f))) : 1.0f;
+        const float law = dev > 0.0f ? fm_pow(f * (1.0f / 1000.0f), ex_l) : 1.0f;
         v->radius[j] = radius_of(b2 * f * f * law + (b1 + extra) * qk[j], sr);
         mode_set(&v->mode[j], f, v->radius[j], inv_sr);
     }
@@ -444,20 +444,20 @@ static void board_build(piano_t *e)
         float power = 0.0f;
         for (int k = 0; k < PIANO_BOARD; k++) {
             const float f = lo * fm_exp2(step * ((float)k + 0.45f * dsp_rand_bipolar(&rng)));
-            const float q = 9.0f * dsp_clampf(fm_exp2(0.4f * fm_log2(300.0f / f)), 0.7f, 2.5f) / damping;
+            const float q = 9.0f * dsp_clampf(fm_pow(300.0f / f, 0.4f), 0.7f, 2.5f) / damping;
             const float r = radius_of(3.14159265f * f / q, sr);
             mode_set(&e->board[ch][k], dsp_minf(f, 0.45f * sr), r, inv_sr);
             const float x = f / PIANO_BOARD_HP, y = f / 6000.0f, z = f / PIANO_BOARD_SHELF;
-            float tilt = (x / (1.0f + x)) * fm_exp2(-0.5f * fm_log2(1.0f + y * y)) *
+            float tilt = (x / (1.0f + x)) * fm_rsqrt(1.0f + y * y) *
                          (1.0f + (PIANO_BOARD_BASS - 1.0f) / (1.0f + z * z * z * z));
             if (tone != 0.0f)
-                tilt *= fm_exp2(tone * fm_log2(f * (1.0f / 1000.0f)));
+                tilt *= fm_pow(f * (1.0f / 1000.0f), tone);
             const float sign = dsp_rand_unipolar(&rng) < 0.5f ? -1.0f : 1.0f;
             const float g = sign * (0.4f + dsp_rand_unipolar(&rng)) * tilt * (1.0f - r); /* its peak */
             e->board_g[ch][k] = g;
             power += g * g / (2.0f * (1.0f - r * r)); /* the resonance's power gain on white noise */
         }
-        const float norm = fm_exp2(-0.5f * fm_log2(power));
+        const float norm = fm_rsqrt(power);
         for (int k = 0; k < PIANO_BOARD; k++)
             e->board_g[ch][k] *= norm;
     }
@@ -645,7 +645,7 @@ static void tine_build(piano_t *e, piano_voice_t *v, int note)
         if (f >= fmax)
             break;
         const float level = k == 0 ? 1.0f : k == 1 ? tb : bell;
-        const float t = k == 0 ? t60 : k == 1 ? 2.0f * t60 : dsp_maxf(0.005f, bell_t60 * fm_exp2(0.5f * fm_log2(7.11f / r)));
+        const float t = k == 0 ? t60 : k == 1 ? 2.0f * t60 : dsp_maxf(0.005f, bell_t60 * fm_sqrt(7.11f / r));
         const float phi = cantilever(shape, xh), w = FM_TWO_PI * f;
         v->ratio[k] = r;
         v->radius[k] = radius_of(6.9077553f / t, sr);
@@ -676,7 +676,7 @@ static void measured_build(piano_t *e, piano_voice_t *v, int note, int strike)
     const int n = tines_measured_modes((float)note, v->vel, p[PIANO_P_BARK], p[PIANO_P_BELL] * (1.0f / 0.6f),
                                        p[PIANO_P_DECAY] * (1.0f / 7.5f), m);
     const float vv = dsp_clampf(v->vel, 0.0f, 1.0f);
-    const float level = MEASURED_GAIN * (vv > 0.0f ? fm_exp2(p[PIANO_P_VELOCITY_CURVE] * fm_log2(vv)) : 0.0f);
+    const float level = MEASURED_GAIN * (vv > 0.0f ? fm_pow(vv, p[PIANO_P_VELOCITY_CURVE]) : 0.0f);
     const float inv_sr = 1.0f / e->sr, fmax = 0.45f * e->sr;
     int k = 0;
     for (int j = 0; j < n && k < PIANO_MODES; j++) {
@@ -731,7 +731,7 @@ static DSP_FAST_CODE void measured_render(piano_t *e, int vi, float vol0, float 
     }
     v->energy = energy;
     dsp_ramp_mul(y, vol0, vol1, n);
-    voice_out(&e->poly, vi, y, n, v->pan_l, v->pan_r, L, R, &e->poly.nan_count);
+    voice_out(&e->poly, vi, y, n, v->pan_l, v->pan_r, L, R);
     vpoly_end_block(&e->poly, vi, energy > PIANO_SILENT);
 }
 
@@ -782,7 +782,7 @@ static void voice_start(void *eng, int vi, int note, float vel, int hard)
      * meets a moving string) */
     const float hard_k = fm_exp2((e->p[PIANO_P_HARDNESS] - 0.5f) * 4.0f); /* felt K x 0.25 .. 4 */
     const float vv = dsp_clampf(vel, 0.0f, 1.0f);
-    const float blow = vv > 0.0f ? fm_exp2(e->p[PIANO_P_VELOCITY_CURVE] * fm_log2(vv)) : 0.0f;
+    const float blow = vv > 0.0f ? fm_pow(vv, e->p[PIANO_P_VELOCITY_CURVE]) : 0.0f;
     float mh, speed;
     if (struck_cantilever(model)) {
         /* a hammer with a neoprene (tine) or felt (reed) tip, stiffer for the higher (shorter) ones: 0.05 m/s up */
@@ -862,7 +862,7 @@ static DSP_FAST_CODE void strike(piano_voice_t *v, float *y, float *force, float
             lon[i] = longitudinal(v, ne, hp_r);
         const float yh = 2.0f * v->yh1 - v->yh2 - v->fh * v->kh;
         const float d = yh - ys;
-        const float F = d > 0.0f ? v->felt_k * fm_exp2(v->felt_p * fm_log2(d)) : 0.0f;
+        const float F = d > 0.0f ? v->felt_k * fm_pow(d, v->felt_p) : 0.0f;
         for (int k = 0; k < nm; k++)
             v->mode[k].zr += v->g[k] * F;
         v->yh2 = v->yh1, v->yh1 = yh, v->fh = F;
@@ -1036,7 +1036,7 @@ static DSP_FAST_CODE void voice_render(piano_t *e, int vi, float vol0, float vol
     }
 
     dsp_ramp_mul(y, PIANO_GAIN * vol0, PIANO_GAIN * vol1, n);
-    voice_out(&e->poly, vi, y, n, v->pan_l, v->pan_r, L, R, &e->poly.nan_count);
+    voice_out(&e->poly, vi, y, n, v->pan_l, v->pan_r, L, R);
     vpoly_end_block(&e->poly, vi, v->hammer || energy > 0.0f);
 }
 
@@ -1061,7 +1061,7 @@ static DSP_FAST_CODE void tine_strike(piano_voice_t *v, float *q, int n, float s
         const float yh = 2.0f * v->yh1 - v->yh2 - v->fh * v->kh;
         const float d = yh - ys;
         /* Hunt-Crossley: K d^p (1 + mu dd/dt), never pulling */
-        const float F = d > 0.0f ? dsp_maxf(0.0f, v->felt_k * fm_exp2(v->felt_p * fm_log2(d)) *
+        const float F = d > 0.0f ? dsp_maxf(0.0f, v->felt_k * fm_pow(d, v->felt_p) *
                                                       (1.0f + mu * (d - v->hp_x) * sr)) : 0.0f;
         v->hp_x = d; /* the last squeeze (the acoustic model's DC blocker state is free here) */
         for (int k = 0; k < nm; k++)
@@ -1101,7 +1101,7 @@ static DSP_FAST_CODE void tine_pickup(piano_t *e, piano_voice_t *v, const float 
     const int cap = ct->capacitive;
     const float c = v->tine_bark / ct->field, u0 = v->tine_u0;
     /* the voltage grows with the frequency; half of that is taken back (the bass's harmonics would be too loud) */
-    const float k = ct->gain * e->sr / (FM_TWO_PI * fm_exp2(0.5f * fm_log2(v->f0 * 261.63f)) * v->tine_bark);
+    const float k = ct->gain * e->sr / (FM_TWO_PI * fm_sqrt(v->f0 * 261.63f) * v->tine_bark);
     float prev = v->phi_prev;
     const float dev = e->p[PIANO_P_DEVIATION];
     if (dev > 0.0f) { /* the deviation: a pole that is not symmetric, the field bent to one side */
@@ -1158,7 +1158,7 @@ static DSP_FAST_CODE void tine_render(piano_t *e, int vi, float vol0, float vol1
     energy *= c * c; /* in widths of the pickup's field */
     v->energy = energy;
     dsp_ramp_mul(y, vol0, vol1, n);
-    voice_out(&e->poly, vi, y, n, v->pan_l, v->pan_r, L, R, &e->poly.nan_count);
+    voice_out(&e->poly, vi, y, n, v->pan_l, v->pan_r, L, R);
     vpoly_end_block(&e->poly, vi, v->hammer || energy > PIANO_SILENT);
 }
 
@@ -1239,7 +1239,7 @@ static void sym_build(piano_t *e)
     for (int part = 1; part <= 3; part++)
         for (int key = 21; key <= (part == 1 ? 108 : part == 2 ? 71 : 59) && k < PIANO_SYM; key++, k++) {
             const float n = (float)key, B = p[PIANO_P_INHARMONICITY] * piano_b(n), kk = (float)part;
-            const float f = fm_mtof(n) * kk * fm_exp2(0.5f * fm_log2((1.0f + B * kk * kk) / (1.0f + B)));
+            const float f = fm_mtof(n) * kk * fm_sqrt((1.0f + B * kk * kk) / (1.0f + B));
             const float t60 = dsp_clampf(p[PIANO_P_DECAY] * fm_exp2(-(n - 60.0f) * (p[PIANO_P_DECAY_TRACK] / 12.0f)), 0.3f, 40.0f);
             const float r = radius_of(6.9077553f / t60 + p[PIANO_P_DAMPING] * 6e-7f * f * f, sr4);
             e->sym_key[k] = (uint8_t)key;

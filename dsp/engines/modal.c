@@ -156,7 +156,7 @@ static void build_coeffs(modal_t *e, modal_voice_t *v, int note)
         const float ratio0 = model_ratio(model, j, B);
         if (ratio0 <= 0.0f)
             break; /* the model has no more partials */
-        float ratio_p = fm_exp2((1.0f + stretch + ex_s) * fm_log2(ratio0));
+        float ratio_p = fm_pow(ratio0, (1.0f + stretch + ex_s));
         if (dev > 0.0f && j > 0) /* each partial of each key up to 60 cents off */
             ratio_p *= fm_exp2(dev * (60.0f / 1200.0f) * dsp_deviate(seed, 64u + (uint32_t)j + 128u * (uint32_t)note));
         if (f0 * ratio_p >= fmax) {
@@ -164,7 +164,7 @@ static void build_coeffs(modal_t *e, modal_voice_t *v, int note)
             break; /* partials are increasing: all the next ones are above Nyquist too */
         }
         v->last_ratio = ratio_p;
-        float g = fm_exp2(-tilt * fm_log2(ratio_p));
+        float g = fm_pow(ratio_p, -tilt);
         if (dev > 0.0f) /* its own level, up to 6 dB either way */
             g *= fm_exp2(dev * dsp_deviate(seed, 32u + (uint32_t)j));
         if (pos > 0.0f)
@@ -203,7 +203,7 @@ static void build_coeffs(modal_t *e, modal_voice_t *v, int note)
                                             : g;
             v->g_strike[slot] = gs;
             /* bow: steady level independent of decay, sqrt(1 - r^2) */
-            v->g_bow[slot] = gs * fm_exp2(0.5f * fm_log2(dsp_maxf(1.0f - r * r, 1e-12f)));
+            v->g_bow[slot] = gs * fm_sqrt(dsp_maxf(1.0f - r * r, 1e-12f));
             sum2 += gs * gs;
         }
     }
@@ -214,7 +214,7 @@ static void build_coeffs(modal_t *e, modal_voice_t *v, int note)
     }
     v->nmodes = slot;
     /* normalize the strike so the mode bank has unit power */
-    const float norm = sum2 > 0.0f ? fm_exp2(-0.5f * fm_log2(sum2)) : 0.0f;
+    const float norm = sum2 > 0.0f ? fm_rsqrt(sum2) : 0.0f;
     for (int k = 0; k < slot; k++) {
         v->g_strike[k] *= norm;
         v->g_bow[k] *= norm;
@@ -493,7 +493,7 @@ static DSP_FAST_CODE void voice_render(modal_t *e, int vi, float vol0, float vol
 
     /* gain (volume ramp) and steal fade */
     dsp_ramp_mul(y, MODAL_VOICE_GAIN * vol0, MODAL_VOICE_GAIN * vol1, n);
-    voice_out(&e->poly, vi, y, n, v->pan_l, v->pan_r, L, R, &e->poly.nan_count);
+    voice_out(&e->poly, vi, y, n, v->pan_l, v->pan_r, L, R);
     /* silent: -100 dB of mode energy, strike over, no bow */
     const int sounding = energy > 1e-10f || v->strike_pos < v->strike_len || v->bow_env > 1e-5f || bow_target > 0.0f;
     vpoly_end_block(&e->poly, vi, sounding);

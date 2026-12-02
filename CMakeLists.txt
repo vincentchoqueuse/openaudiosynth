@@ -35,7 +35,7 @@ target_compile_options(synth_midi PRIVATE ${DSP_STRICT_FLAGS})
 
 # Portable host layer (no OS calls but stdio/malloc): JSON, catalog lookups, patches, sequences.
 # Shared by the macOS tools and the web build.
-set(SYNTH_HOST_CORE_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/host/demos.c ${CMAKE_CURRENT_SOURCE_DIR}/host/json.c
+set(SYNTH_HOST_CORE_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/host/seq.c ${CMAKE_CURRENT_SOURCE_DIR}/host/json.c
   ${CMAKE_CURRENT_SOURCE_DIR}/host/catalog.c ${CMAKE_CURRENT_SOURCE_DIR}/host/patch.c
   ${CMAKE_CURRENT_SOURCE_DIR}/host/song.c)
 

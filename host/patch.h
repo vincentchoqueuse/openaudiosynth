@@ -7,7 +7,7 @@
 #define PATCH_H
 
 #include "catalog.h"
-#include "demos.h"
+#include "seq.h"
 
 #define PATCH_VERSION 2
 #define PATCH_MAX_PARAMS 512

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # plot_spectrum.py — spectrogram + long-term average spectrum of a WAV render (PNG).
-# Usage: python3 tools/plot_spectrum.py build-host/renders/va_sweep.wav [more.wav ...]
+# Usage: python3 tools/plot_spectrum.py build-host/renders/va_acid_bass.wav [more.wav ...]
 # Output: build-host/plots/<name>.png
 import os
 import sys

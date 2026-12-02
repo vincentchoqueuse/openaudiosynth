@@ -12,7 +12,7 @@
 #include "catalog.h"
 #include "core/kit.h"
 #include "global_params.h"
-#include "demos.h"
+#include "seq.h"
 #include "json.h"
 #include "patch.h"
 #include "song.h"

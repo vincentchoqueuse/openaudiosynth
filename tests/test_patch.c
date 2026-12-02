@@ -8,7 +8,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "demos.h"
+#include "seq.h"
 #include "json.h"
 #include "patch.h"
 #include "test.h"

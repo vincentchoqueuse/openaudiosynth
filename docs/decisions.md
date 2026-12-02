@@ -158,8 +158,9 @@ Newest first. Each entry: what was decided, and why.
 - **Aliasing found by the engine suite** (`tests/test_aliasing.c`, whole engines on C7, 2093 Hz, worst component
   between the harmonics below 10 kHz): va saw, pulse, synced saw and resonant filter -53 to -56 dB, triangle
   -80 dB, mono with a clean mixer -53 dB: within the target. Over it, held at their measured level until fixed:
-  mono with the mixer overdriven -45.5 dB (the mixer's saturation runs at the sample rate; the ladder's
-  oversampling does not cover it), fm6 with a modulator at 99 -41 dB and with feedback 7 -28 dB (phase
+  mono with the mixer overdriven -45.5 dB (-36.8 dB at 1x; at 2x, the default, and at 4x what is left is the
+  oscillator's own polyBLEP residue, which the saturation brings 8 dB closer to the fundamental it compresses:
+  the cure is the oscillator, a 4-point BLEP), fm6 with a modulator at 99 -41 dB and with feedback 7 -28 dB (phase
   modulation is not band-limited and the operators run at the sample rate, as the original instrument's did;
   the cure would be operators at 2x, about twice the engine's cost).
 

@@ -13,6 +13,7 @@ set(SYNTH_BOARD_DEFINES
     SYNTH_FX_REVERB_SIZE=1.5f
     SYNTH_ENGINE_MEM_FLOATS=1
     VA_STEREO=0
+    COMB_SIZE=512 # the board runs at 48 kHz: the comb's line no longer than that needs
     PIANO_VOICES=12 # the piano within the state of the largest other engine (36 KB) and the CPU budget
     PIANO_MODES=64
     PIANO_SEC=24

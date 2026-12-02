@@ -7,15 +7,18 @@
 #ifndef COMB_H
 #define COMB_H
 
-#include "../core/dsp.h"
+#include "../core/fastmath.h"
 
+/* The longest delay is COMB_REF_LEN - 4 samples at 48 kHz, the same time at every rate: the lowest comb frequency is
+ * ~95 Hz. COMB_SIZE (a power of two) holds it up to 192 kHz; a build that only runs at 48 kHz may set it to 512. */
+#define COMB_REF_LEN 512
 #ifndef COMB_SIZE
-#define COMB_SIZE 512 /* power of two: lowest comb frequency sr / (COMB_SIZE - 4) (~95 Hz at 48 kHz) */
+#define COMB_SIZE 2048
 #endif
 
 typedef struct {
     float buf[COMB_SIZE];
-    int w;
+    int w, len; /* write index; the part of buf in use, a power of two (COMB_REF_LEN at 48 kHz) */
     float lp;                 /* loop low-pass state */
     float d, td, g, tg, a, ta; /* delay (samples), feedback, damping coefficient: current and block target */
     float sr;

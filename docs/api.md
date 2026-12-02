@@ -67,6 +67,7 @@ fast math functions for the audio path, with no libm calls. Sine: 2048-point tab
 - `float fm_tan_pi(float x)` — tan(pi*x) for x in [0, 0.49] (prewarping for TPT filters).
 - `float fm_tanh(float x)` — tanh(x): (3,2) Pade, continuous and with zero derivative at |x| = 3.
 - `float fm_rate_gain(float sample_rate)` — Gain that keeps per-sample white noise at the same level per Hz at every rate: sqrt(sr / ref). Multiply noise that goes to the output or through a filter of unit gain; divide noise that drives resonators whose input g...
+- `float fm_rate_pole(float a, float sample_rate)` — A per-sample pole (y = a y + ...) tuned at the reference rate, for the same decay in time at this rate.
 - `float fm_rate_coef(float k, float sample_rate)` — A per-step smoothing coefficient (y += k (x - y)) tuned at the reference rate, for the same time constant at this rate (or at this block rate).
 
 ## `dsp/core/fft.h`
@@ -171,6 +172,7 @@ the built-in wavetables, all generated from formulas (no sampled material): clas
 ## `dsp/filter/comb.h`
 feedback comb filter: y = x + g * damp(y delayed by sr / f), peaks at the multiples of f (g > 0) or at the odd multiples of f / 2 (g < 0: hollow). The delay is read with 4-point Hermite interpolation and glides over each block, so the comb can wander (modulated tuning) without zipper or clicks; a one-pole low-pass in the loop makes the high peaks decay faster. Output normalized so the peaks stay near unity. Delays longer than the buffer play an octave up (same harmonic series). Reference: J. O. Smith, "Physical Audio Signal Processing", feedback comb filters; Hermite interpolation after Niemitalo (2001).
 - types: `comb_t`
+- constants: `COMB_REF_LEN` = 512, `COMB_SIZE` = 2048
 - `void comb_init(comb_t *c, float sample_rate)`
 - `void comb_reset(comb_t *c)`
 - `void comb_set(comb_t *c, float freq_hz, float feedback, float damping)` — freq_hz: the comb's fundamental; feedback -0.98..0.98; damping 0..1 (0 = bright repeats).

@@ -85,11 +85,14 @@ void suite_aliasing(void)
     mono(), setp(MONO_P_MIX_DRIVE, 0.0f);
     CASE("mono saw, clean mixer", 96, hz(96), -50.0f);
     /* over the criterion, measured and held where they are (docs/decisions.md, "Aliasing found by the engine suite"):
-     * the mixer's saturation runs at the sample rate, whatever the ladder's oversampling */
+     * at 1x the saturation folds; from 2x (the default) what is left is the oscillator's own residue (-53 dB above),
+     * which the saturation brings 8 dB closer to a fundamental it compresses: 4x does not lower it */
     mono(), setp(MONO_P_MIX_DRIVE, 1.0f);
     CASE("mono saw, mixer overdriven", 96, hz(96), -42.0f);
-    mono(), setp(MONO_P_MIX_DRIVE, 1.0f), setp(MONO_P_OVERSAMPLE, 1.0f);
-    CASE("mono saw, overdriven, 2x", 96, hz(96), -42.0f);
+    mono(), setp(MONO_P_MIX_DRIVE, 1.0f), setp(MONO_P_OVERSAMPLE, 0.0f);
+    CASE("mono saw, overdriven, 1x", 96, hz(96), -20.0f);
+    mono(), setp(MONO_P_MIX_DRIVE, 1.0f), setp(MONO_P_OVERSAMPLE, 2.0f);
+    CASE("mono saw, overdriven, 4x", 96, hz(96), -42.0f);
 
     /* algorithm 1: operator 2 modulates operator 1 (its level is the index); 32: six carriers, feedback on the 6th */
     fm6();

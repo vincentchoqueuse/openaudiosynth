@@ -1064,7 +1064,7 @@ static DSP_FAST_CODE void voice_render(micro_t *e, int vi, const micro_block_t *
             c = v->click_imp;
             v->click_imp = 0.0f;
         } else if (v->click_amp > 1e-4f) {
-            c = v->click_amp * dsp_rand_bipolar(&v->noise);
+            c = v->click_amp * white_k * dsp_rand_bipolar(&v->noise);
             v->click_amp *= click_mul;
         }
         ck[i] = c;

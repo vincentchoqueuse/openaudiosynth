@@ -193,7 +193,7 @@ if(Python3_FOUND)
   add_test(NAME golden
            COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/golden.py
                    --render $<TARGET_FILE:synth_render>)
-  # the sound must not depend on the sample rate (the differences known and not fixed yet: tests/rates_known.txt);
+  # the sound must not depend on the sample rate (the differences accepted, each with its reason: tests/rates_known.txt);
   # 426 renders: on the optimised build only
   if(NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
     add_test(NAME rates

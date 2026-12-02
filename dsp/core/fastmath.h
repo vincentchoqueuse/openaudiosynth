@@ -121,7 +121,7 @@ static inline float fm_tanh(float x)
 }
 
 /* ---- what depends on the sample rate by nature ----
- * The sounds were tuned at DSP_REF_SR; at that rate the two functions below return their argument's own value, exactly. */
+ * The sounds were tuned at DSP_REF_SR; at that rate the functions below return their argument's own value, exactly. */
 #define DSP_REF_SR 48000.0f
 
 /* Gain that keeps per-sample white noise at the same level per Hz at every rate: sqrt(sr / ref). Multiply noise that
@@ -131,6 +131,13 @@ static inline float fm_rate_gain(float sample_rate)
 {
     const float r = sample_rate / DSP_REF_SR;
     return r == 1.0f ? 1.0f : fm_sqrt(r);
+}
+
+/* A per-sample pole (y = a y + ...) tuned at the reference rate, for the same decay in time at this rate. */
+static inline float fm_rate_pole(float a, float sample_rate)
+{
+    const float r = DSP_REF_SR / sample_rate;
+    return r == 1.0f ? a : fm_pow(a, r);
 }
 
 /* A per-step smoothing coefficient (y += k (x - y)) tuned at the reference rate, for the same time constant at this

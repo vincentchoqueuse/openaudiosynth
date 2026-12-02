@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """check_rates.py — the sound must not depend on the sample rate: renders every patch at several rates and
-compares each with the 48 kHz render: level, octave-band balance, loudness contour, pitch of the strongest partial.
+compares each with the 48 kHz render: level, octave-band balance, loudness contour, pitch. The analog drift of va
+and mono is switched off for the comparison (a random walk: another draw at every rate).
 A constant tuned by ear at 48 kHz and never scaled (a per-sample coefficient, a delay in samples) shows up here.
 
   python3 tools/check_rates.py --render build-host/host/synth_render                 # every patch, a report
   python3 tools/check_rates.py --render build-host/host/synth_render va_acid_bass    # some patches, with details
 Exit status 1 when a patch is out of tolerance (see TOL) and is not listed in tests/rates_known.txt, the
-differences found and not fixed yet (a list that may only shrink).
+differences accepted, each with its reason (random by nature, by design, not fixed yet).
 """
 import argparse
+import json
 import os
 import subprocess
 import sys
@@ -21,20 +23,37 @@ from scipy.signal import resample_poly
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REF = 48000
-KNOWN = os.path.join(ROOT, "tests", "rates_known.txt")  # "patch rate" lines: out of tolerance, not fixed yet
+KNOWN = os.path.join(ROOT, "tests", "rates_known.txt")  # "patch rate" lines: out of tolerance, accepted for a reason
 RATES = (44100, 96000)
 COMMON = 32000  # the rate the renders are compared at
 BANDS = [(31.5 * 2**k) for k in range(9)]  # octave centres, 31.5 Hz .. 8 kHz (the top octave is each rate's band limit)
 # tolerances: overall level (dB), a band that matters (dB), median contour error (dB), strongest partial (cents)
 TOL = {"level": 1.0, "band": 2.0, "contour": 1.5, "pitch": 5.0}
 CENTS_STEP, CENTS_SPAN = 5.0, 1835  # the log-frequency grid of the pitch comparison: 40 Hz .. 8 kHz
+ANALOG = ("va", "mono")  # engines with the analog imperfections of dsp/voice/analog.h: switched off for the comparison
 RANDOM = ("drone_",)  # engines whose partials wander at random: no two renders alike, twice the tolerance
 BAND_FLOOR = -30.0  # bands this far under the total are not compared (filter skirts, noise floors)
 
 
+def still(patch, tmp):
+    """The patch without its analog randomness (drift, tolerance, jitter: another draw at every rate, so two
+    detuned oscillators beat another way), in a temporary file; its demo clip."""
+    with open(patch) as fh:
+        p = json.load(fh)
+    name = p["name"]
+    if p.get("engine") in ANALOG:
+        p.setdefault("voice", {}).update({"drift": 0, "tolerance": 0, "jitter": 0})
+    out = os.path.join(tmp, name + ".json")
+    with open(out, "w") as fh:
+        json.dump(p, fh)
+    clip = os.path.join(ROOT, "clips", name + ".json")
+    return out, (["--clip", clip] if os.path.exists(clip) else [])
+
+
 def render(binary, patch, sr, tmp):
     wav = os.path.join(tmp, f"{os.path.basename(patch)[:-5]}_{sr}.wav")
-    r = subprocess.run([binary, "--patch", patch, "--out", wav, "--sr", str(sr)], capture_output=True, text=True, cwd=ROOT)
+    src, clip = still(patch, tmp)
+    r = subprocess.run([binary, "--patch", src, "--out", wav, "--sr", str(sr)] + clip, capture_output=True, text=True, cwd=ROOT)
     if r.returncode:
         sys.exit(f"{patch} at {sr} Hz: render failed\n{r.stdout}{r.stderr}")
     sr_read, x = wavfile.read(wav)
@@ -111,7 +130,7 @@ def main():
         results = list(pool.map(lambda p: check(binary, p), paths))
     try:
         with open(KNOWN) as fh:
-            known = {tuple(line.split()) for line in fh if line.strip()}
+            known = {tuple(line.split()) for line in fh if line.strip() and not line.startswith("#")}
     except FileNotFoundError:
         known = set()
     bad = waived = 0
@@ -131,7 +150,7 @@ def main():
                 if args.names:
                     print(f"     level {r['level_d']:+.1f} dB; bands re 48 kHz (dB): " + " ".join(f"{v:+.1f}" for v in r["band_d"]))
     print(f"{len(names)} patches at {', '.join(str(r) for r in RATES)} Hz against {REF} Hz: {bad} out of tolerance, "
-          f"{waived} known and not fixed yet")
+          f"{waived} known (tests/rates_known.txt says why)")
     return 1 if bad else 0
 
 

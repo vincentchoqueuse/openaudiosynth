@@ -15,17 +15,7 @@
 #define SR 48000.0f
 #define N_FFT 32768
 
-static void midi3(uint8_t a, uint8_t b, uint8_t c)
-{
-    const uint8_t m[3] = {a, b, c};
-    synth_midi(synth_default(), m, 3, 0);
-}
 
-static void render(float *L, float *R, int n)
-{
-    for (int i = 0; i < n; i += 256)
-        synth_render(synth_default(), L + i, R + i, n - i < 256 ? n - i : 256);
-}
 
 static void setp(int id, float v) { synth_set_param(synth_default(), id, param_to_norm(&wt_params[id], v)); }
 
@@ -97,8 +87,8 @@ static void wt_zone(void)
         wt();
         setp(WT_P_A_ZONE, 1.0f);
         setp(WT_P_A_ZONE + 2, 36.0f); /* highest: C2 */
-        midi3(0x90, k ? 60 : 30, 100);
-        render(L, R, 24000);
+        t_midi3(0x90, k ? 60 : 30, 100);
+        t_render(L, R, 24000);
         lv[k] = rms(L + 12000, 12000);
     }
     CHECK(lv[0] > 0.01f && lv[1] < 1e-6f, "wt: osc A zone up to C2: F#1 %.4f, C4 %.6f (silent expected)", (double)lv[0],
@@ -138,8 +128,8 @@ void suite_wt(void)
     /* sine frame (basic table, position 0): in tune and pure */
     wt();
     setp(WT_OSC(0, WT_O_POSITION), 0.0f);
-    midi3(0x90, 69, 127);
-    render(L, R, n);
+    t_midi3(0x90, 69, 127);
+    t_render(L, R, n);
     const float f = estimate_freq(L + 4800, n - 4800, SR);
     CHECK(fabsf(f - 440.0f) < 0.05f, "wt sine: %.4f Hz", (double)f);
     float a = inharmonic_db(L + 9600, 440.0f, db);
@@ -160,8 +150,8 @@ void suite_wt(void)
         setp(WT_OSC(0, WT_O_POSITION), alias[k].pos);
         setp(WT_OSC(0, WT_O_WARP_MODE), (float)alias[k].warp);
         setp(WT_OSC(0, WT_O_WARP), alias[k].amount);
-        midi3(0x90, (uint8_t)alias[k].note, 127);
-        render(L, R, n);
+        t_midi3(0x90, (uint8_t)alias[k].note, 127);
+        t_render(L, R, n);
         const float f0 = 440.0f * powf(2.0f, (float)(alias[k].note - 69) / 12.0f);
         a = inharmonic_db(L + 9600, f0, db);
         printf("  wt aliasing %-8s pos %.2f warp %d at %6.0f Hz: %.1f dB\n", wt_factory_names[alias[k].table],
@@ -174,8 +164,8 @@ void suite_wt(void)
     for (int k = 0; k < 2; k++) {
         wt();
         setp(WT_OSC(0, WT_O_POSITION), (float)k);
-        midi3(0x90, 57, 127);
-        render(L, R, n);
+        t_midi3(0x90, 57, 127);
+        t_render(L, R, n);
         c[k] = centroid(L + 9600, db);
     }
     CHECK(c[1] > 2.0f * c[0], "wt position morph: centroid %.0f -> %.0f Hz", (double)c[0], (double)c[1]);
@@ -186,8 +176,8 @@ void suite_wt(void)
         wt();
         setp(WT_OSC(0, WT_O_UNISON), k ? 8.0f : 1.0f);
         setp(WT_OSC(0, WT_O_DETUNE), 20.0f);
-        midi3(0x90, 45, 127);
-        render(L, R, n);
+        t_midi3(0x90, 45, 127);
+        t_render(L, R, n);
         lv[k] = rms(L + 9600, n - 9600);
     }
     const float ud = 20.0f * log10f(lv[1] / lv[0]);
@@ -217,8 +207,8 @@ void suite_wt(void)
                 setp(WT_MOD(1, WT_M_AMOUNT), 1.0f);
                 setp(WT_P_LFO1_RATE, 40.0f);
                 for (int k = 0; k < 8; k++)
-                    midi3(0x90, (uint8_t)(24 + 11 * k), 127);
-                render(run ? L2 : L, run ? R2 : R, 12000);
+                    t_midi3(0x90, (uint8_t)(24 + 11 * k), 127);
+                t_render(run ? L2 : L, run ? R2 : R, 12000);
             }
             CHECK(all_finite_bounded(L, 12000, 1.0f), "table %d warp %d: NaN or > 0 dBFS", t, w);
             CHECK(rms(L, 12000) > 1e-3f, "table %d warp %d: silent", t, w);
@@ -235,8 +225,8 @@ void suite_wt(void)
             setp(WT_P_FILTER_TYPE, 8.0f); /* formant */
             setp(WT_P_CUTOFF, 1000.0f);
             setp(WT_P_SUB_ROUTE, (float)direct);
-            midi3(0x90, 45, 127);
-            render(L, R, 24000);
+            t_midi3(0x90, 45, 127);
+            t_render(L, R, 24000);
             lvl[direct] = rms(L + 12000, 12000);
         }
         printf("  sub through a formant filter %.4f, direct %.4f\n", (double)lvl[0], (double)lvl[1]);
@@ -260,8 +250,8 @@ void suite_wt(void)
         setp(WT_MOD(0, WT_M_DST), WT_DST_A_POS);
         setp(WT_MOD(0, WT_M_AMOUNT), k ? 0.5f : 0.0f);
         setp(WT_P_LFO1_RATE, 1.0f);
-        midi3(0x90, 57, 127);
-        render(L, R, n);
+        t_midi3(0x90, 57, 127);
+        t_render(L, R, n);
         float lo = 1e9f, hi = 0.0f;
         for (int s = 0; s + 4096 <= n; s += 4096) {
             spectrum_db(L + s, 4096, db);
@@ -306,8 +296,8 @@ void suite_wt(void)
         setp(WT_MOD(0, WT_M_DST), WT_DST_PAN);
         setp(WT_MOD(0, WT_M_AMOUNT), 1.0f);
         setp(WT_P_LFO1_RATE, 8.0f);
-        midi3(0x90, 57, 127);
-        render(L, R, n);
+        t_midi3(0x90, 57, 127);
+        t_render(L, R, n);
         float worst = 0.0f, prev = -1.0f;
         for (int i = 4800; i < n; i++) {
             if (fabsf(L[i]) + fabsf(R[i]) < 0.02f) {

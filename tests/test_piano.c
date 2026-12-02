@@ -15,17 +15,7 @@
 
 static piano_t engine; /* for the tests that drive the engine directly */
 
-static void midi3(uint8_t a, uint8_t b, uint8_t c)
-{
-    const uint8_t m[3] = {a, b, c};
-    synth_midi(synth_default(), m, 3, 0);
-}
 static void set_p(int id, float physical) { synth_set_param(synth_default(), id, param_to_norm(&piano_params[id], physical)); }
-static void render(float *L, float *R, int n)
-{
-    for (int i = 0; i < n; i += 256)
-        synth_render(synth_default(), L + i, R + i, n - i < 256 ? n - i : 256);
-}
 static void start(void)
 {
     synth_init(synth_default(), SR);
@@ -73,8 +63,8 @@ static void in_tune(float *L, float *R)
     static const int notes[] = {21, 33, 48, 60, 72, 84, 96, 108};
     for (unsigned i = 0; i < sizeof notes / sizeof notes[0]; i++) {
         start();
-        midi3(0x90, (uint8_t)notes[i], 100);
-        render(L, R, 72000);
+        t_midi3(0x90, (uint8_t)notes[i], 100);
+        t_render(L, R, 72000);
         const float f0 = 440.0f * powf(2.0f, (float)(notes[i] - 69) / 12.0f);
         const float f = peak_between(L + 4800, notes[i] < 40 ? 67200 : 14400, f0 * 0.99f, f0 * 1.01f);
         CHECK(fabsf(f / f0 - 1.0f) < 1e-3f, "note %d: %.2f Hz, %.2f expected", notes[i], (double)f, (double)f0);
@@ -90,8 +80,8 @@ static void stiffness(float *L, float *R)
         start();
         set_p(PIANO_P_INHARMONICITY, k ? 4.0f : 0.0f);
         set_p(PIANO_P_UNISON, 0.0f);
-        midi3(0x90, 36, 110);
-        render(L, R, 48000);
+        t_midi3(0x90, 36, 110);
+        t_render(L, R, 48000);
         const float f0 = 65.406f, f8 = peak_between(L + 4800, 24000, 8.0f * f0 * 0.995f, 8.0f * f0 * 1.04f);
         cents[k] = 1200.0f * log2f(f8 / (8.0f * f0));
     }
@@ -111,8 +101,8 @@ static void hammer(float *L, float *R)
     static const int vel[3] = {20, 64, 127};
     for (int k = 0; k < 3; k++) {
         start();
-        midi3(0x90, 60, (uint8_t)vel[k]);
-        render(L, R, 9600);
+        t_midi3(0x90, 60, (uint8_t)vel[k]);
+        t_render(L, R, 9600);
         level[k] = rms(L, 9600);
         bright[k] = centroid(L, 4800);
     }
@@ -129,13 +119,13 @@ static void hammer(float *L, float *R)
     float soft, hard;
     start();
     set_p(PIANO_P_HARDNESS, 0.0f);
-    midi3(0x90, 60, 90);
-    render(L, R, 4800);
+    t_midi3(0x90, 60, 90);
+    t_render(L, R, 4800);
     soft = centroid(L, 4800);
     start();
     set_p(PIANO_P_HARDNESS, 1.0f);
-    midi3(0x90, 60, 90);
-    render(L, R, 4800);
+    t_midi3(0x90, 60, 90);
+    t_render(L, R, 4800);
     hard = centroid(L, 4800);
     CHECK(hard > 1.2f * soft, "hardness: centroid %.0f (soft) vs %.0f Hz (hard)", (double)soft, (double)hard);
 }
@@ -149,8 +139,8 @@ static void double_decay(float *L, float *R)
     for (int k = 0; k < 2; k++) {
         start();
         set_p(PIANO_P_AFTERSOUND, k ? 1.0f : 0.0f);
-        midi3(0x90, 60, 100);
-        render(L, R, n);
+        t_midi3(0x90, 60, 100);
+        t_render(L, R, n);
         const float a = rms(L + 2400, 4800), b = rms(L + 28800, 4800), c = rms(L + 172800, 4800);
         contrast[k] = (db(a, b) / 0.55f) / (db(b, c) / 3.0f);
     }
@@ -169,11 +159,11 @@ static void dampers(float *L, float *R)
         for (int held = 0; held < 2; held++) {
             start();
             set_p(PIANO_P_DAMPER, 0.2f);
-            midi3(0x90, (uint8_t)note[k], 100);
-            render(L, R, 24000);
+            t_midi3(0x90, (uint8_t)note[k], 100);
+            t_render(L, R, 24000);
             if (!held)
-                midi3(0x80, (uint8_t)note[k], 0);
-            render(L, R, 24000);
+                t_midi3(0x80, (uint8_t)note[k], 0);
+            t_render(L, R, 24000);
             after[held] = rms(L + 9600, 4800);
         }
         drop[k] = db(after[1], after[0]);
@@ -183,12 +173,12 @@ static void dampers(float *L, float *R)
     CHECK(fabsf(drop[1]) < 0.5f, "C7 without damper: %.1f dB down", (double)drop[1]);
     /* the sustain pedal holds the dampers off */
     start();
-    midi3(0xB0, 64, 127);
-    midi3(0x90, 60, 100);
-    render(L, R, 24000);
+    t_midi3(0xB0, 64, 127);
+    t_midi3(0x90, 60, 100);
+    t_render(L, R, 24000);
     const float before = rms(L + 19200, 4800);
-    midi3(0x80, 60, 0);
-    render(L, R, 24000);
+    t_midi3(0x80, 60, 0);
+    t_render(L, R, 24000);
     CHECK(db(before, rms(L + 9600, 4800)) < 10.0f, "pedal: the released note was damped");
 }
 
@@ -205,8 +195,8 @@ static void phantom(float *L, float *R)
         for (int on = 0; on < 2; on++) {
             start();
             set_p(PIANO_P_PHANTOM, on ? 1.0f : 0.0f);
-            midi3(0x90, 31, (uint8_t)vel[k]);
-            render(on ? L : off, R, n);
+            t_midi3(0x90, 31, (uint8_t)vel[k]);
+            t_render(on ? L : off, R, n);
         }
         for (int i = 0; i < n; i++)
             L[i] -= off[i];
@@ -237,10 +227,10 @@ static void soundboard(float *L, float *R)
         start();
         set_p(PIANO_P_SOUNDBOARD, on ? 1.0f : 0.0f);
         set_p(PIANO_P_DAMPER, 0.03f);
-        midi3(0x90, 60, 100);
-        render(L, R, 24000);
-        midi3(0x80, 60, 0);
-        render(L + 24000, R + 24000, 24000);
+        t_midi3(0x90, 60, 100);
+        t_render(L, R, 24000);
+        t_midi3(0x80, 60, 0);
+        t_render(L + 24000, R + 24000, 24000);
         lvl[on] = rms(L + 2400, 19200);
         cen[on] = centroid(L + 2400, 4800);
         tail[on] = rms(L + 24000 + 2400, 2400); /* 50 .. 100 ms after the release */
@@ -266,8 +256,8 @@ static void bass_double_decay(float *L, float *R)
 {
     start();
     set_p(PIANO_P_AFTERSOUND, 0.6f);
-    midi3(0x90, 36, 100);
-    render(L, R, 48000 * 7);
+    t_midi3(0x90, 36, 100);
+    t_render(L, R, 48000 * 7);
     const float a = rms(L + 2400, 4800), b = rms(L + 96000, 4800), c = rms(L + 312000, 4800);
     const float early = db(a, b) / 1.95f, late = db(b, c) / 4.5f, contrast = early / late;
     printf("  C2 early / late decay rate: %.2f (%.1f dB/s, then %.1f dB/s)\n", (double)contrast, (double)early,
@@ -284,8 +274,8 @@ static shot_t shot(float *L, float *R, int id, float value, int note, int vel, i
     if (board)
         set_p(PIANO_P_SOUNDBOARD, 0.8f);
     set_p(id, value);
-    midi3(0x90, (uint8_t)note, (uint8_t)vel);
-    render(L, R, 48000 * 3);
+    t_midi3(0x90, (uint8_t)note, (uint8_t)vel);
+    t_render(L, R, 48000 * 3);
     return (shot_t){rms(L + 2400, 4800), rms(L + 50400, 4800), centroid(L + 2400, 4800)};
 }
 static void voicing(float *L, float *R)
@@ -322,11 +312,11 @@ static void voicing(float *L, float *R)
         set_p(PIANO_P_SOUNDBOARD, 0.8f);
         set_p(PIANO_P_DAMPER, 0.03f);
         set_p(PIANO_P_BOARD_DAMPING, k ? 4.0f : 0.25f);
-        midi3(0x90, 48, 100);
-        render(L, R, 24000);
+        t_midi3(0x90, 48, 100);
+        t_render(L, R, 24000);
         const float on = rms(L + 19200, 4800);
-        midi3(0x80, 48, 0);
-        render(L, R, 4800);
+        t_midi3(0x80, 48, 0);
+        t_render(L, R, 4800);
         ring[k] = db(rms(L + 2400, 2400), on);
     }
     printf("  board_damping 0.25 / 4: %.1f / %.1f dB 50 ms after the dampers\n", (double)ring[0], (double)ring[1]);
@@ -352,8 +342,8 @@ static void tines_start(void)
 }
 static void tine_note(float *L, float *R, int note, int vel, int samples)
 {
-    midi3(0x90, (uint8_t)note, (uint8_t)vel);
-    render(L, R, samples);
+    t_midi3(0x90, (uint8_t)note, (uint8_t)vel);
+    t_render(L, R, samples);
 }
 
 /* in tune from C1 to C7, and the pitch is the tine's (the pickup adds harmonics, never another fundamental) */
@@ -421,8 +411,8 @@ static void tines_decay(float *L, float *R)
     set_p(PIANO_P_DAMPER, 0.1f);
     tine_note(L, R, 60, 100, 24000);
     const float on = rms(L + 19200, 4800);
-    midi3(0x80, 60, 0);
-    render(L, R, 9600);
+    t_midi3(0x80, 60, 0);
+    t_render(L, R, 9600);
     const float off = rms(L + 4800, 4800);
     printf("  tines damper: %.1f dB 0.1-0.2 s after the release\n", (double)db(off, on));
     CHECK(db(on, off) > 20.0f, "tines damper: only %.1f dB", (double)db(on, off));
@@ -507,11 +497,11 @@ static void macros(float *L, float *R)
         mset(PM_MAP(0, PM_M_FROM), param_to_norm(&piano_params[PIANO_P_DECAY], 1.0f));
         mset(PM_MAP(0, PM_M_TO), param_to_norm(&piano_params[PIANO_P_DECAY], 30.0f));
         mset(PM_MACRO(0), 1.0f);
-        render(L, R, 4800);
-        midi3(0x90, 48, 100);
-        render(L, R, 24000);
+        t_render(L, R, 4800);
+        t_midi3(0x90, 48, 100);
+        t_render(L, R, 24000);
         mset(PM_MACRO(0), (float)k); /* while the note rings: stays long, or turned down to 1 s */
-        render(L, R, 48000);
+        t_render(L, R, 48000);
         rate[k] = db(rms(L + 9600, 4800), rms(L + 38400, 4800)) / 0.6f;
     }
     printf("  macro on the decay of a held C3: %.1f dB/s at 1 s, %.1f dB/s at 30 s\n", (double)rate[0], (double)rate[1]);
@@ -535,12 +525,12 @@ static void bounded_and_deterministic(float *L, float *R)
                 synth_set_param(synth_default(), i, set[i]);
             float *l = pass ? L2 : L, *r = pass ? R2 : R;
             for (int k = 0; k < 6; k++)
-                midi3(0x90, (uint8_t)(24 + 13 * k), (uint8_t)(40 + 17 * k));
-            render(l, r, n / 2);
+                t_midi3(0x90, (uint8_t)(24 + 13 * k), (uint8_t)(40 + 17 * k));
+            t_render(l, r, n / 2);
             const uint8_t bend[3] = {0xE0, 0x00, 0x60};
             synth_midi(synth_default(), bend, 3, 0);
-            midi3(0x90, 24, 127); /* restrike a sounding string */
-            render(l + n / 2, r + n / 2, n / 2);
+            t_midi3(0x90, 24, 127); /* restrike a sounding string */
+            t_render(l + n / 2, r + n / 2, n / 2);
         }
         CHECK(all_finite_bounded(L, n, 1.0f) && all_finite_bounded(R, n, 1.0f), "trial %d: NaN or > 0 dBFS", trial);
         CHECK(!memcmp(L, L2, sizeof(float) * (size_t)n) && !memcmp(R, R2, sizeof(float) * (size_t)n), "trial %d: not deterministic",
@@ -617,8 +607,8 @@ static void measured(float *L, float *R)
     start();
     set_p(PIANO_P_MODEL, (float)PIANO_MODEL_MEASURED);
     tine_note(L, R, 64, 100, 4800);
-    midi3(0x80, 64, 0);
-    render(L, R, 48000);
+    t_midi3(0x80, 64, 0);
+    t_render(L, R, 48000);
     CHECK(max_abs(L + 24000, 24000) < 1e-3f * max_abs(L, 4800), "measured: the damper does not stop the note");
 }
 
@@ -646,8 +636,8 @@ static void irregular(float *L, float *R)
     for (int g = 0; g < 2; g++) {
         start();
         set_p(PIANO_P_BOARD_GRAIN, g ? 1.0f : 0.0f);
-        midi3(0x90, 60, 90);
-        render(L, R, 48000);
+        t_midi3(0x90, 60, 90);
+        t_render(L, R, 48000);
         float r[8], mean = 0.0f, var = 0.0f;
         for (int k = 0; k < 8; k++) {
             const float fk = f0 * (float)(k + 1);
@@ -667,18 +657,18 @@ static void irregular(float *L, float *R)
     for (int var = 0; var < 2; var++) {
         start();
         set_p(PIANO_P_VARIATION, (float)var);
-        render(L, R, 4800); /* the settings have reached their values */
-        midi3(0x90, 60, 90);
-        render(L, R, n);
-        midi3(0x80, 60, 0);
-        render(L, R, 48000); /* the damper stops it */
-        midi3(0x90, 60, 90);
-        render(R, L + n, n); /* the second blow into R (L + n: its other channel, unused) */
+        t_render(L, R, 4800); /* the settings have reached their values */
+        t_midi3(0x90, 60, 90);
+        t_render(L, R, n);
+        t_midi3(0x80, 60, 0);
+        t_render(L, R, 48000); /* the damper stops it */
+        t_midi3(0x90, 60, 90);
+        t_render(R, L + n, n); /* the second blow into R (L + n: its other channel, unused) */
         start();                /* the first blow again, into L */
         set_p(PIANO_P_VARIATION, (float)var);
-        render(L, L + n, 4800);
-        midi3(0x90, 60, 90);
-        render(L, L + n, n);
+        t_render(L, L + n, 4800);
+        t_midi3(0x90, 60, 90);
+        t_render(L, L + n, n);
         float d = 0.0f;
         for (int i = 0; i < n; i++)
             d = fmaxf(d, fabsf(L[i] - R[i]));
@@ -732,9 +722,9 @@ static void instrument(float *L, float *R)
             set_p(PIANO_P_KEY_SCATTER, 1.0f);
             set_p(PIANO_P_SEED, seed[i]);
             set_p(PIANO_P_DEVIATION, 0.6f);
-            render(dst[i], R, 4800); /* the settings in place, the instrument built */
-            midi3(0x90, 60, 90);
-            render(dst[i], R, n);
+            t_render(dst[i], R, 4800); /* the settings in place, the instrument built */
+            t_midi3(0x90, 60, 90);
+            t_render(dst[i], R, n);
         }
         float d12 = 0.0f, d22 = 0.0f;
         for (int i = 0; i < n; i++)
@@ -762,11 +752,11 @@ static void sympathy(float *L, float *R)
             start();
             set_p(PIANO_P_SYMPATHY, on ? 1.0f : 0.0f);
             if (pedal)
-                midi3(0xB0, 64, 127);
-            midi3(0x90, 48, 100);
-            render(on ? L : off, R, 24000);
-            midi3(0x80, 48, 0);
-            render((on ? L : off) + 24000, R, n - 24000);
+                t_midi3(0xB0, 64, 127);
+            t_midi3(0x90, 48, 100);
+            t_render(on ? L : off, R, 24000);
+            t_midi3(0x80, 48, 0);
+            t_render((on ? L : off) + 24000, R, n - 24000);
         }
         for (int i = 0; i < n; i++)
             L[i] -= off[i];

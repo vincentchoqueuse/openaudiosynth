@@ -15,16 +15,10 @@
 
 static float L[N], R[N], L2[N], R2[N], db[NFFT / 2 + 1];
 
-static void midi3(uint8_t a, uint8_t b, uint8_t c)
-{
-    const uint8_t m[3] = {a, b, c};
-    synth_midi(synth_default(), m, 3, 0);
-}
 
 static void render(float *l, float *r)
 {
-    for (int i = 0; i < N; i += 256)
-        synth_render(synth_default(), l + i, r + i, N - i < 256 ? N - i : 256);
+    t_render(l, r, N);
 }
 
 static void part_set(int part, int id, float physical)
@@ -60,9 +54,9 @@ void suite_parts(void)
 {
     /* channels: each part hears only its own */
     two_parts();
-    midi3(0x90, 69, 100); /* channel 1 -> part 0, 440 Hz */
-    midi3(0x91, 81, 100); /* channel 2 -> part 1, 880 Hz */
-    midi3(0x92, 57, 100); /* channel 3 -> nobody (220 Hz must stay silent) */
+    t_midi3(0x90, 69, 100); /* channel 1 -> part 0, 440 Hz */
+    t_midi3(0x91, 81, 100); /* channel 2 -> part 1, 880 Hz */
+    t_midi3(0x92, 57, 100); /* channel 3 -> nobody (220 Hz must stay silent) */
     render(L, R);
     const float a440 = level_at(L, 440.0f), a880 = level_at(L, 880.0f), a220 = level_at(L, 220.0f);
     CHECK(a440 > -60.0f && a880 > -60.0f, "parts: 440 Hz %.1f dB, 880 Hz %.1f dB", (double)a440, (double)a880);
@@ -75,7 +69,7 @@ void suite_parts(void)
     part_set(0, SYNTH_PART_KEY_HI, 59.0f);
     part_set(1, SYNTH_PART_KEY_LO, 60.0f);
     part_set(1, SYNTH_PART_TRANSPOSE, 12.0f);
-    midi3(0x90, 69, 100); /* A4: part 1 only, an octave up -> 880 Hz, no 440 Hz */
+    t_midi3(0x90, 69, 100); /* A4: part 1 only, an octave up -> 880 Hz, no 440 Hz */
     render(L, R);
     CHECK(level_at(L, 880.0f) > level_at(L, 440.0f) + 80.0f, "split: 440 %.1f dB, 880 %.1f dB",
           (double)level_at(L, 440.0f), (double)level_at(L, 880.0f));
@@ -85,10 +79,10 @@ void suite_parts(void)
     synth_part_engine(synth_default(), 0, SYNTH_ENGINE_MICRO);
     part_set(0, MICRO_P_SUSTAIN, 1.0f);
     part_set(0, MICRO_P_RELEASE, 0.05f);
-    midi3(0x90, 69, 100);
+    t_midi3(0x90, 69, 100);
     render(L, R);
     part_set(0, SYNTH_PART_TRANSPOSE, 5.0f);
-    midi3(0x80, 69, 0);
+    t_midi3(0x80, 69, 0);
     render(L, R);
     render(L, R);
     CHECK(max_abs(L + N / 2, N / 2) < 1e-5f, "transpose while held: stuck note (%g)", (double)max_abs(L + N / 2, N / 2));
@@ -105,7 +99,7 @@ void suite_parts(void)
             part_set(0, SYNTH_PART_MUTE, 1.0f);
         if (k == 3)
             synth_part_engine(synth_default(), 0, SYNTH_ENGINE_NONE);
-        midi3(0x90, 69, 100);
+        t_midi3(0x90, 69, 100);
         render(L, R);
         const float r = rms(L + N / 2, N / 2);
         if (k == 0)
@@ -121,7 +115,7 @@ void suite_parts(void)
     synth_part_engine(synth_default(), 0, SYNTH_ENGINE_MICRO);
     part_set(0, MICRO_P_SUSTAIN, 1.0f);
     part_set(0, SYNTH_PART_PAN, 1.0f);
-    midi3(0x90, 69, 100);
+    t_midi3(0x90, 69, 100);
     render(L, R);
     CHECK(rms(L + N / 2, N / 2) < 1e-6f && rms(R + N / 2, N / 2) > 0.5f * ref, "pan right: L %g R %g",
           (double)rms(L + N / 2, N / 2), (double)rms(R + N / 2, N / 2));
@@ -135,7 +129,7 @@ void suite_parts(void)
             synth_set_param(synth_default(), SYNTH_PARAM_REVERB_MIX, 0.8f);
             part_set(0, SYNTH_PART_FX_SEND, 0.0f);
         }
-        midi3(0x90, 69, 100);
+        t_midi3(0x90, 69, 100);
         render(k ? L2 : L, k ? R2 : R);
     }
     float diff = 0.0f;
@@ -151,7 +145,7 @@ void suite_parts(void)
         part_set(k, SYNTH_PART_LEVEL, -12.0f);
     }
     for (int note = 36; note < 84; note += 7)
-        midi3(0x90, (uint8_t)note, 120);
+        t_midi3(0x90, (uint8_t)note, 120);
     render(L, R);
     CHECK(all_finite_bounded(L, N, 1.0f), "8 parts: NaN or > 0 dBFS");
     CHECK(rms(L, N) > 1e-3f, "8 parts: silent");

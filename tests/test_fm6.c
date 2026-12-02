@@ -11,17 +11,7 @@
 
 #define SR 48000.0f
 
-static void midi3(uint8_t a, uint8_t b, uint8_t c)
-{
-    const uint8_t m[3] = {a, b, c};
-    synth_midi(synth_default(), m, 3, 0);
-}
 
-static void render(float *L, float *R, int n)
-{
-    for (int i = 0; i < n; i += 256)
-        synth_render(synth_default(), L + i, R + i, n - i < 256 ? n - i : 256);
-}
 
 static void setp(int id, float v) { synth_set_param(synth_default(), id, param_to_norm(&fm6_params[id], v)); }
 
@@ -52,8 +42,8 @@ void suite_fm6(void)
 
     /* init voice (op 1 alone): an exact sine at the note */
     fm();
-    midi3(0x90, 69, 100);
-    render(L, R, n);
+    t_midi3(0x90, 69, 100);
+    t_render(L, R, n);
     float f = estimate_freq(L + 4800, n - 4800, SR);
     CHECK(fabsf(f - 440.0f) < 0.05f, "fm6 init voice: %.4f Hz", (double)f);
     CHECK(rms(L + 4800, 9600) > 0.03f, "fm6 init voice too quiet");
@@ -62,16 +52,16 @@ void suite_fm6(void)
     fm();
     setp(FM6_OP(0, FM6_MODE), 1.0f);
     setp(FM6_OP(0, FM6_COARSE), 2.0f);
-    midi3(0x90, 84, 100);
-    render(L, R, n);
+    t_midi3(0x90, 84, 100);
+    t_render(L, R, n);
     f = estimate_freq(L + 4800, n - 4800, SR);
     CHECK(fabsf(f - 100.0f) < 0.1f, "fm6 fixed 100 Hz: %.3f Hz", (double)f);
 
     /* op 2 (ratio 1) modulating op 1: harmonics appear, the fundamental stays */
     fm();
     setp(FM6_OP(1, FM6_LEVEL), 85.0f);
-    midi3(0x90, 57, 100);
-    render(L, R, n);
+    t_midi3(0x90, 57, 100);
+    t_render(L, R, n);
     {
         const int N = 32768;
         float *db = malloc(sizeof(float) * (size_t)(N / 2 + 1));
@@ -98,8 +88,8 @@ void suite_fm6(void)
                 setp(FM6_OP(k, FM6_AMP_SENS), 3.0f);
             }
             for (int c = 0; c < 6; c++)
-                midi3(0x90, (uint8_t)(36 + 7 * c), 127);
-            render(run ? L2 : L, run ? R2 : R, 24000);
+                t_midi3(0x90, (uint8_t)(36 + 7 * c), 127);
+            t_render(run ? L2 : L, run ? R2 : R, 24000);
         }
         CHECK(all_finite_bounded(L, 24000, 1.0f), "algorithm %d: NaN or > 0 dBFS", a);
         CHECK(rms(L, 24000) > 1e-3f, "algorithm %d: silent", a);
@@ -111,10 +101,10 @@ void suite_fm6(void)
     for (int r = 0; r < 2; r++) {
         fm();
         setp(FM6_OP(0, FM6_R4), r ? 40.0f : 70.0f);
-        midi3(0x90, 69, 100);
-        render(L, R, 4800);
-        midi3(0x80, 69, 0);
-        render(L, R, n);
+        t_midi3(0x90, 69, 100);
+        t_render(L, R, 4800);
+        t_midi3(0x80, 69, 0);
+        t_render(L, R, n);
         t[r] = len40(L, n);
     }
     printf("  fm6 release to -40 dB: rate 70 %.3f s, rate 40 %.3f s\n", (double)t[0], (double)t[1]);

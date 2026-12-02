@@ -20,15 +20,9 @@
 
 static float L[N], R[N], X[N], db[NFFT / 2 + 1];
 
-static void midi3(uint8_t a, uint8_t b, uint8_t c)
-{
-    const uint8_t m[3] = {a, b, c};
-    synth_midi(synth_default(), m, 3, 0);
-}
 static void render(int n)
 {
-    for (int i = 0; i < n; i += 256)
-        synth_render(synth_default(), L + i, R + i, n - i < 256 ? n - i : 256);
+    t_render(L, R, n);
 }
 static void setg(int id, float v) { synth_set_param(synth_default(), id, param_to_norm(synth_global_param(id - SYNTH_PARAM_GLOBAL), v)); }
 static void setpart(int id, float v) { synth_set_param(synth_default(), id, param_to_norm(synth_part_param_info(id - SYNTH_PART_PARAM), v)); }
@@ -139,7 +133,7 @@ void suite_voicemod(void)
     /* just intonation from C: E4 is exactly 5/4 of C4 */
     sine_sustain();
     setg(SYNTH_PARAM_TUNING, 1.0f); /* just */
-    midi3(0x90, 64, 100);
+    t_midi3(0x90, 64, 100);
     render(N);
     float f = estimate_freq(L + 4800, N - 4800, SR);
     const float expect = 261.6256f * 1.25f;
@@ -150,7 +144,7 @@ void suite_voicemod(void)
         sine_sustain();
         setg(SYNTH_PARAM_A4_HZ, 432.0f);
         setg(SYNTH_PARAM_TUNING, (float)just);
-        midi3(0x90, just ? 64 : 69, 100);
+        t_midi3(0x90, just ? 64 : 69, 100);
         render(N);
         f = estimate_freq(L + 4800, N - 4800, SR);
         const float want = just ? 261.6256f * (432.0f / 440.0f) * 1.25f : 432.0f;
@@ -174,12 +168,12 @@ void suite_voicemod(void)
                 setmod(PM_MAP(0, PM_M_TO), param_to_norm(synth_global_param(SYNTH_PARAM_OUT_CUTOFF - SYNTH_PARAM_GLOBAL), 200.0f));
                 setmod(PM_MACRO(0), 1.0f);
             }
-            midi3(0x90, k == 2 ? 57 : 81, 100);
+            t_midi3(0x90, k == 2 ? 57 : 81, 100);
             render(24000);
             lvl[k] = rms(L + 12000, 12000);
         }
         sine_sustain();
-        midi3(0x90, 57, 100);
+        t_midi3(0x90, 57, 100);
         render(24000);
         const float a3 = rms(L + 12000, 12000);
         CHECK(lvl[1] < 0.1f * lvl[0] && lvl[2] < 0.1f * a3 && lvl[3] < 0.1f * lvl[0],
@@ -203,7 +197,7 @@ void suite_voicemod(void)
             setmod(PM_ROUTE(0, PM_R_FROM), b - 0.5f);
             setmod(PM_ROUTE_TO(0), b + 0.5f);
         }
-        midi3(0x90, 81, 100);
+        t_midi3(0x90, 81, 100);
         render(N);
         float lo = 1e9f, hi = 0.0f;
         for (int w = 4800; w + 2400 <= N; w += 2400) {
@@ -223,7 +217,7 @@ void suite_voicemod(void)
         for (int k = 0; k < 2; k++) {
             sine_sustain();
             if (k) setg(SYNTH_PARAM_CRUSH_RATE, 2000.0f);
-            midi3(0x90, 81, 100);
+            t_midi3(0x90, 81, 100);
             render(N);
             spectrum_db(L + 9600, NFFT, db);
             img[k] = level_at(L, 1120.0f);
@@ -231,7 +225,7 @@ void suite_voicemod(void)
         for (int k = 0; k < 2; k++) {
             sine_sustain();
             if (k) setg(SYNTH_PARAM_CRUSH_BITS, 3.0f);
-            midi3(0x90, 81, 100);
+            t_midi3(0x90, 81, 100);
             render(N);
             spectrum_db(L + 9600, NFFT, db);
             h3[k] = level_at(L, 2640.0f);
@@ -244,9 +238,9 @@ void suite_voicemod(void)
     sine_sustain();
     setpart(SYNTH_PART_MPE, 1.0f);
     setpart(SYNTH_PART_MPE_BEND, 2.0f);
-    midi3(0x91, 69, 100);       /* A4 on channel 2 */
-    midi3(0x92, 76, 100);       /* E5 on channel 3 */
-    midi3(0xE1, 0x00, 0x60);    /* channel 2: bend +0.5 */
+    t_midi3(0x91, 69, 100);       /* A4 on channel 2 */
+    t_midi3(0x92, 76, 100);       /* E5 on channel 3 */
+    t_midi3(0xE1, 0x00, 0x60);    /* channel 2: bend +0.5 */
     render(N);
     spectrum_db(L + 9600, NFFT, db);
     const float a_bent = level_at(L, 466.16f), a_plain = level_at(L, 440.0f), e5 = level_at(L, 659.26f);
@@ -256,14 +250,14 @@ void suite_voicemod(void)
     /* MPE, two fingers on the same key (channels 2 and 3): lifting the first leaves the second sounding */
     sine_sustain();
     setpart(SYNTH_PART_MPE, 1.0f);
-    midi3(0x91, 69, 100);
-    midi3(0x92, 69, 100);
+    t_midi3(0x91, 69, 100);
+    t_midi3(0x92, 69, 100);
     render(N / 2);
     const float both = rms(L + N / 4, N / 4);
-    midi3(0x81, 69, 0);
+    t_midi3(0x81, 69, 0);
     render(N / 2);
     const float one = rms(L + N / 4, N / 4);
-    midi3(0x82, 69, 0);
+    t_midi3(0x82, 69, 0);
     render(N);
     const float none = rms(L + N / 2, N / 2);
     CHECK(one > 0.5f * both && none < 0.01f * both, "MPE same key: %.4f with both, %.4f after the first lifts, %.5f after both",
@@ -273,11 +267,11 @@ void suite_voicemod(void)
     sine_sustain();
     setpart(SYNTH_PART_ARP, 1.0f);
     setpart(SYNTH_PART_ARP_HOLD, 1.0f);
-    midi3(0x90, 60, 100);
-    midi3(0x90, 64, 100);
+    t_midi3(0x90, 60, 100);
+    t_midi3(0x90, 64, 100);
     render(N / 2);
     const float arp = rms(L, N / 2);
-    midi3(0xB0, 120, 0);
+    t_midi3(0xB0, 120, 0);
     render(N);
     const float after = rms(L + N / 4, N - N / 4);
     CHECK(arp > 0.01f && after < 1e-4f, "CC 120: a latched arpeggio goes on (%.5f, was %.4f)", (double)after, (double)arp);
@@ -325,7 +319,7 @@ void suite_voicemod(void)
     setmod(PM_VROUTE(0, PM_VR_DST), (float)VM_PITCH);
     setmod(PM_VROUTE(0, PM_VR_FROM), -0.01f);
     setmod(PM_VROUTE_TO(0), 0.01f);
-    midi3(0x90, 69, 100);
+    t_midi3(0x90, 69, 100);
     render(N);
     float lo = 1e9f, hi = 0.0f;
     for (int i = 4800; i + 1920 <= N; i += 960) {
@@ -342,7 +336,7 @@ void suite_voicemod(void)
     setmod(PM_VROUTE(0, PM_VR_DST), (float)VM_PAN);
     setmod(PM_VROUTE(0, PM_VR_FROM), -1.0f);
     setmod(PM_VROUTE_TO(0), 1.0f);
-    midi3(0x90, 69, 100);
+    t_midi3(0x90, 69, 100);
     render(N);
     {
         float worst = 0.0f, prev = -1.0f;
@@ -373,7 +367,7 @@ void suite_voicemod(void)
     setmod(PM_VROUTE_TO(0), 1.0f);
     setmod(PM_VROUTE(1, PM_VR_SRC), (float)VM_SRC_NONE);
     synth_set_param(synth_default(), MICRO_P_VOLUME, param_to_norm(&micro_params[MICRO_P_VOLUME], -24.0f));
-    midi3(0x90, 69, 100);
+    t_midi3(0x90, 69, 100);
     render(N);
     const float early = rms(L + 2400, 2400), late = rms(L + N - 2400, 2400);
     CHECK(late > 8.0f * early, "per-voice MSEG level: %.4f -> %.4f", (double)early, (double)late);
@@ -389,7 +383,7 @@ void suite_voicemod(void)
     setmod(PM_VROUTE(0, PM_VR_FROM), 0.0f);
     setmod(PM_VROUTE_TO(0), 0.5f);
     const float idle = synth_probe_mseg(synth_default(), 0, 0);
-    midi3(0x90, 69, 100);
+    t_midi3(0x90, 69, 100);
     render(24000);
     const float half = synth_probe_mseg(synth_default(), 0, 2);
     render(N);

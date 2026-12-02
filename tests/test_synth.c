@@ -16,11 +16,6 @@
 
 #define SR 48000.0f
 
-static void midi3(uint8_t a, uint8_t b, uint8_t c)
-{
-    const uint8_t m[3] = {a, b, c};
-    synth_midi(synth_default(), m, 3, 0);
-}
 
 static void render(float *L, float *R, int n, int chunk)
 {
@@ -45,10 +40,10 @@ static void storm(float *L, float *R, int n, int chunk)
             const uint32_t x = dsp_rand_u32(&r);
             const uint8_t note = (uint8_t)(24 + (x >> 8) % 80), val = (uint8_t)((x >> 16) & 0x7F);
             switch (x % 6) {
-            case 0: case 1: midi3(0x90, note, (uint8_t)(val | 1)); break;
-            case 2: midi3(0x80, note, 0); break;
-            case 3: midi3(0xB0, (uint8_t)(74 + (x >> 24) % 4), val); break;
-            case 4: midi3(0xE0, val, (uint8_t)((x >> 24) & 0x7F)); break;
+            case 0: case 1: t_midi3(0x90, note, (uint8_t)(val | 1)); break;
+            case 2: t_midi3(0x80, note, 0); break;
+            case 3: t_midi3(0xB0, (uint8_t)(74 + (x >> 24) % 4), val); break;
+            case 4: t_midi3(0xE0, val, (uint8_t)((x >> 24) & 0x7F)); break;
             default: { /* any parameter but the levels: the storm tests stability, it must not mute itself */
                 const int id = (int)((x >> 4) % VA_P_COUNT);
                 if (id != VA_P_VOLUME && id != VA_P_OSC1_LEVEL && id != VA_P_OSC2_LEVEL)
@@ -131,11 +126,11 @@ static void queue_full_note_off(void)
     synth_init(synth_default(), 48000.0f);
     synth_set_engine(synth_default(), SYNTH_ENGINE_MICRO);
     synth_set_param(synth_default(), MICRO_P_SUSTAIN, 0.7f); /* held notes */
-    midi3(0x90, 60, 100);
+    t_midi3(0x90, 60, 100);
     render(qL, qR, 4800, 256);
     for (int i = 0; i < 2000; i++) /* more than the queue holds */
         synth_set_param(synth_default(), MICRO_P_SUSTAIN, 0.7f);
-    midi3(0x80, 60, 0);
+    t_midi3(0x80, 60, 0);
     render(qL, qR, 48000, 256);
     CHECK(rms(qL + 43200, 4800) < 1e-4f, "note-off dropped by a full queue (rms %g)", (double)rms(qL + 43200, 4800));
 }
@@ -151,7 +146,7 @@ static void nan_recovery(void)
     synth_set_engine(s, SYNTH_ENGINE_MICRO);
     synth_set_param(s, MICRO_P_SUSTAIN, 0.7f); /* held notes */
     synth_set_param(s, SYNTH_PARAM_REVERB_MIX, 0.5f); /* a feedback path a NaN would poison for good */
-    midi3(0x90, 60, 100);
+    t_midi3(0x90, 60, 100);
     render(qL, qR, 4800, 256);
     micro_t *e = synth_debug_engine_state(s, 0);
     for (int i = 0; i < MICRO_VOICES; i++)
@@ -159,7 +154,7 @@ static void nan_recovery(void)
     render(qL, qR, 9600, 256);
     CHECK(all_finite_bounded(qL, 9600, 1.0f) && all_finite_bounded(qR, 9600, 1.0f), "NaN reached the output");
     CHECK(synth_debug_nan_count(s) >= 1, "NaN not detected");
-    midi3(0x90, 64, 100);
+    t_midi3(0x90, 64, 100);
     render(qL, qR, 9600, 256);
     CHECK(all_finite_bounded(qL, 9600, 1.0f) && rms(qL + 4800, 4800) > 0.01f, "the part did not play again (rms %g)",
           (double)rms(qL + 4800, 4800));
@@ -175,7 +170,7 @@ static void engine_switch_fade(void)
     synth_init(synth_default(), 48000.0f);
     synth_set_engine(synth_default(), SYNTH_ENGINE_VA);
     set_va(VA_P_AMP_S, 1.0f);
-    midi3(0x90, 57, 100);
+    t_midi3(0x90, 57, 100);
     render(L, R, AT, 256);
     synth_set_engine(synth_default(), SYNTH_ENGINE_MICRO);
     render(L + AT, R + AT, N - AT, 256);
@@ -210,7 +205,7 @@ void suite_synth(void)
     synth_init(synth_default(), SR);
     synth_set_engine(synth_default(), SYNTH_ENGINE_MICRO);
     synth_set_param(synth_default(), MICRO_P_SUSTAIN, 0.7f); /* held notes */
-    midi3(0x90, 69, 100);
+    t_midi3(0x90, 69, 100);
     render(L, R, n, 128);
     float f = estimate_freq(L + 4800, n - 4800, SR);
     CHECK(fabsf(f - 440.0f) < 0.05f, "sine A4: %.4f Hz", (double)f);
@@ -224,11 +219,11 @@ void suite_synth(void)
     set_va(VA_P_TOLERANCE, 0.0f);
     set_va(VA_P_JITTER, 0.0f);
     set_va(VA_P_CUTOFF, 20000.0f);
-    midi3(0x90, 72, 127);
+    t_midi3(0x90, 72, 127);
     render(L, R, n, 256);
     f = estimate_freq(L + 4800, n - 4800, SR);
     CHECK(fabsf(f - 523.2511f) < 0.05f, "va C5: %.4f Hz", (double)f);
-    midi3(0xE0, 0x7F, 0x7F); /* max bend = +8191/8192 x 2 st */
+    t_midi3(0xE0, 0x7F, 0x7F); /* max bend = +8191/8192 x 2 st */
     render(L, R, n, 256);
     f = estimate_freq(L + 4800, n - 4800, SR);
     const float expect = 523.2511f * powf(2.0f, 2.0f * 8191.0f / 8192.0f / 12.0f);
@@ -249,9 +244,9 @@ void suite_synth(void)
     for (int pass = 0; pass < 2; pass++) {
         synth_init(synth_default(), SR);
         set_va(VA_P_DRIFT, 5.0f);
-        midi3(0x90, 60, 100);
-        midi3(0x90, 64, 80);
-        midi3(0x90, 67, 90);
+        t_midi3(0x90, 60, 100);
+        t_midi3(0x90, 64, 80);
+        t_midi3(0x90, 67, 90);
         render(pass ? L2 : L, pass ? R2 : R, n, pass ? 37 : 512);
     }
     CHECK(memcmp(L, L2, sizeof(float) * (size_t)n) == 0, "output depends on the callback size");
@@ -263,9 +258,9 @@ void suite_synth(void)
         synth_set_engine(synth_default(), SYNTH_ENGINE_MICRO);
         synth_set_param(synth_default(), MICRO_P_SUSTAIN, 1.0f);
         for (int k = 0; k < MICRO_VOICES; k++)
-            midi3(0x90, (uint8_t)(36 + k), 127); /* distinct notes: every voice is taken */
+            t_midi3(0x90, (uint8_t)(36 + k), 127); /* distinct notes: every voice is taken */
         render(L, R, 9600, 64);
-        midi3(0x90, (uint8_t)(36 + MICRO_VOICES), 127); /* one more: a voice must be stolen */
+        t_midi3(0x90, (uint8_t)(36 + MICRO_VOICES), 127); /* one more: a voice must be stolen */
         render(L, R, n, 64);
         float maxd = 0.0f;
         for (int i = 1; i < n; i++)
@@ -278,11 +273,11 @@ void suite_synth(void)
         synth_init(synth_default(), SR);
         set_va(VA_P_OSC1_WAVE, (float)OSC_SINE);
         set_va(VA_P_OSC2_LEVEL, 0.0f);
-        midi3(0x90, 36, 127);
+        t_midi3(0x90, 36, 127);
         render(L, R, 4800, 64);
         synth_set_engine(synth_default(), SYNTH_ENGINE_MICRO);
         synth_set_param(synth_default(), MICRO_P_SUSTAIN, 0.7f); /* held notes */
-        midi3(0x90, 36, 127);
+        t_midi3(0x90, 36, 127);
         render(L + 4800, R + 4800, n - 4800, 64);
         float maxd = 0.0f;
         for (int i = 1; i < n; i++)
@@ -296,13 +291,13 @@ void suite_synth(void)
         synth_init(synth_default(), SR);
         synth_set_engine(synth_default(), SYNTH_ENGINE_MICRO);
         synth_set_param(synth_default(), MICRO_P_SUSTAIN, 0.7f); /* held notes */
-        midi3(0xB0, 64, 127);
-        midi3(0x90, 69, 100);
+        t_midi3(0xB0, 64, 127);
+        t_midi3(0x90, 69, 100);
         render(L, R, 4800, 64);
-        midi3(0x80, 69, 0);
+        t_midi3(0x80, 69, 0);
         render(L, R, 48000, 64);
         CHECK(rms(L + 38400, 9600) > 0.02f, "sustain: note stopped under the pedal");
-        midi3(0xB0, 64, 0);
+        t_midi3(0xB0, 64, 0);
         render(L, R, 48000, 64);
         CHECK(rms(L + 38400, 9600) < 1e-4f, "sustain: note still sounding after pedal up");
     }
@@ -318,7 +313,7 @@ void suite_synth(void)
         set_va(VA_P_CUTOFF, 20000.0f);
         set_va(VA_P_PENV_AMT, 12.0f);
         set_va(VA_P_PENV_DECAY, 0.1f); /* e^-10 left after 1 s */
-        midi3(0x90, 57, 127); /* A3 = 220 Hz */
+        t_midi3(0x90, 57, 127); /* A3 = 220 Hz */
         render(L, R, n, 64);
         const float f_early = estimate_freq(L + 240, 1200, SR), f_late = estimate_freq(L + 48000, 24000, SR);
         CHECK(f_early > 350.0f && f_early < 445.0f, "pitch env: %.1f Hz at the attack (expected ~390)", (double)f_early);
@@ -337,15 +332,15 @@ void suite_synth(void)
         set_va(VA_P_JITTER, 0.0f);
         set_va(VA_P_CUTOFF, 20000.0f);
         set_va(VA_P_VOICE_MODE, 2.0f);
-        midi3(0x90, 57, 100); /* A3 */
+        t_midi3(0x90, 57, 100); /* A3 */
         render(L, R, 2 * b, 64);
-        midi3(0x90, 60, 100); /* C4 while A3 held */
+        t_midi3(0x90, 60, 100); /* C4 while A3 held */
         render(L, R, 4 * b, 64);
         const float f_top = estimate_freq(L + b, 3 * b, SR);
-        midi3(0x80, 60, 0); /* release C4: back to A3 */
+        t_midi3(0x80, 60, 0); /* release C4: back to A3 */
         render(L, R, 4 * b, 64);
         const float f_back = estimate_freq(L + b, 3 * b, SR);
-        midi3(0x80, 57, 0);
+        t_midi3(0x80, 57, 0);
         render(L, R, n, 64);
         CHECK(fabsf(f_top - 261.63f) < 0.3f, "legato: %.2f Hz instead of C4", (double)f_top);
         CHECK(fabsf(f_back - 220.0f) < 0.3f, "legato: back to %.2f Hz instead of A3", (double)f_back);
@@ -361,10 +356,10 @@ void suite_synth(void)
             set_va(VA_P_AMP_D, 0.1f);
             set_va(VA_P_AMP_S, 0.3f);
             set_va(VA_P_VOICE_MODE, (float)mode);
-            midi3(0x90, 57, 127);
+            t_midi3(0x90, 57, 127);
             render(L, R, 10 * b, 64);
             const float before = rms(L + 8 * b, b);
-            midi3(0x90, 60, 127);
+            t_midi3(0x90, 60, 127);
             render(L, R, b / 2, 64);
             lvl[mode - 1] = rms(L, b / 2) / before;
         }
@@ -381,9 +376,9 @@ void suite_synth(void)
         set_va(VA_P_CUTOFF, 20000.0f);
         set_va(VA_P_VOICE_MODE, 2.0f);
         set_va(VA_P_GLIDE, 0.3f);
-        midi3(0x90, 57, 100);
+        t_midi3(0x90, 57, 100);
         render(L, R, 4 * b, 64);
-        midi3(0x90, 69, 100); /* A4: an octave up, gliding */
+        t_midi3(0x90, 69, 100); /* A4: an octave up, gliding */
         render(L, R, 12 * b, 64);
         const float f_mid = estimate_freq(L + 480, 1440, SR), f_end = estimate_freq(L + 8 * b, 3 * b, SR);
         CHECK(f_mid > 250.0f && f_mid < 420.0f, "glide: %.1f Hz 10-40 ms after the change", (double)f_mid);
@@ -396,12 +391,12 @@ void suite_synth(void)
         synth_set_engine(synth_default(), SYNTH_ENGINE_VA);
         set_va(VA_P_VOICE_MODE, to_mono ? 0.0f : 1.0f);
         render(L, R, 4800, 64);
-        midi3(0x90, 60, 100), midi3(0x90, 64, 100), midi3(0x90, 67, 100);
+        t_midi3(0x90, 60, 100), t_midi3(0x90, 64, 100), t_midi3(0x90, 67, 100);
         render(L, R, 4800, 64);
         set_va(VA_P_VOICE_MODE, to_mono ? 1.0f : 0.0f); /* poly -> mono, then mono -> poly */
         render(L, R, 4800, 64);
         set_va(VA_P_VOICE_MODE, to_mono ? 1.0f : 0.0f); /* the same mode again */
-        midi3(0x80, 60, 0), midi3(0x80, 64, 0), midi3(0x80, 67, 0);
+        t_midi3(0x80, 60, 0), t_midi3(0x80, 64, 0), t_midi3(0x80, 67, 0);
         for (int k = 0; k < 3; k++) /* 3 s; the last second stays in L */
             render(L, R, 48000, 64);
         CHECK(rms(L, 48000) < 1e-5f, "voice mode change (%s): a note is stuck (rms %.2e)",
@@ -412,11 +407,11 @@ void suite_synth(void)
         synth_set_engine(synth_default(), SYNTH_ENGINE_VA);
         set_va(VA_P_VOICE_MODE, 1.0f);
         render(L, R, 4800, 64);
-        midi3(0x90, 60, 100);
+        t_midi3(0x90, 60, 100);
         render(L, R, 4800, 64);
         set_va(VA_P_VOICE_MODE, 1.0f);
         render(L, R, 4800, 64);
-        midi3(0x80, 60, 0);
+        t_midi3(0x80, 60, 0);
         for (int k = 0; k < 3; k++) /* 3 s; the last second stays in L */
             render(L, R, 48000, 64);
         CHECK(rms(L, 48000) < 1e-5f, "mode re-sent while a note is held: stuck (rms %.2e)",
@@ -431,11 +426,11 @@ void suite_synth(void)
         synth_set_param(synth_default(), SYNTH_PARAM_TUNING, NAN);
         synth_set_param(synth_default(), 65536 + VA_P_OSC1_LEVEL, 0.0f); /* would alias osc1_level if truncated */
         synth_set_param(synth_default(), -1, 0.5f);
-        midi3(0x90, 57, 100);
+        t_midi3(0x90, 57, 100);
         render(L, R, 9600, 64);
         CHECK(all_finite_bounded(L, 9600, 1.0f) && rms(L + 4800, 4800) > 1e-3f, "NaN / unknown parameter ids not ignored");
         synth_init(synth_default(), SR);
-        midi3(0x90, 57, 100);
+        t_midi3(0x90, 57, 100);
         render(L2, R2, 9600, 64);
         CHECK(memcmp(L, L2, sizeof(float) * 9600) == 0, "ignored parameter values changed the sound");
     }
@@ -448,7 +443,7 @@ void suite_synth(void)
             set_va(VA_P_CUTOFF, 2000.0f);
         set_va(VA_P_OSC1_LEVEL, 0.0f);
         set_va(VA_P_OSC2_LEVEL, 0.0f);
-        midi3(0x90, 57, 100);
+        t_midi3(0x90, 57, 100);
         render(L, R, 9600, 64);
         CHECK(rms(L + 4800, 4800) < 1e-6f, "events dropped: both oscillators should be silent (rms %.2e)",
               (double)rms(L + 4800, 4800));
@@ -490,7 +485,7 @@ void suite_synth(void)
             }
             CHECK(rms(L2, 24000) > 1e-4f, "second instance silent");
             synth_init(synth_default(), SR);
-            midi3(0x90, 57, 100);
+            t_midi3(0x90, 57, 100);
             render(L2, R2, 24000, 64);
             CHECK(memcmp(L, L2, sizeof(float) * 24000) == 0 && memcmp(R, R2, sizeof(float) * 24000) == 0,
                   "an instance next to another differs from the default instance alone");

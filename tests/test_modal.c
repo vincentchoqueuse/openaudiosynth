@@ -11,11 +11,6 @@
 
 #define SR 48000.0f
 
-static void midi3(uint8_t a, uint8_t b, uint8_t c)
-{
-    const uint8_t m[3] = {a, b, c};
-    synth_midi(synth_default(), m, 3, 0);
-}
 
 static void set_m(int id, float physical) { synth_set_param(synth_default(), id, param_to_norm(&modal_params[id], physical)); }
 static void set_g(int id, float physical)
@@ -23,11 +18,6 @@ static void set_g(int id, float physical)
     synth_set_param(synth_default(), id, param_to_norm(synth_global_param(id - SYNTH_PARAM_GLOBAL), physical));
 }
 
-static void render(float *L, float *R, int n)
-{
-    for (int i = 0; i < n; i += 256)
-        synth_render(synth_default(), L + i, R + i, n - i < 256 ? n - i : 256);
-}
 
 /* RMS in 10 ms windows; returns the time (s) at which it first falls below `ratio` x its maximum. */
 static float time_below(const float *x, int n, float ratio)
@@ -95,8 +85,8 @@ static void piano_keyboard(float *L, float *R)
         set_m(MODAL_P_DECAY, 4.0f);
         set_m(MODAL_P_INHARMONICITY, 4e-4f);
         set_m(MODAL_P_INHARM_KEYTRACK, (float)k);
-        midi3(0x90, 84, 100);
-        render(L, R, 24000);
+        t_midi3(0x90, 84, 100);
+        t_render(L, R, 24000);
         const float f1 = peak_between(L + 4800, 9600, 1035.0f, 1060.0f), f3 = peak_between(L + 4800, 9600, 3120.0f, 3240.0f);
         cents[k] = 1200.0f * log2f(f3 / (3.0f * f1));
     }
@@ -121,8 +111,8 @@ static void piano_keyboard(float *L, float *R)
         set_m(MODAL_P_UNISON, k ? 1.5f : 0.0f);
         set_m(MODAL_P_STRINGS, 3.0f);
         set_m(MODAL_P_AFTERSOUND, 1.0f);
-        midi3(0x90, 60, 100);
-        render(L, R, 48000 * 3);
+        t_midi3(0x90, 60, 100);
+        t_render(L, R, 48000 * 3);
         CHECK(all_finite_bounded(L, 48000 * 3, 1.0f), "piano strings: NaN or > 0 dBFS");
         const float a = rms(L + 2400, 4800), b = rms(L + 24000, 4800), c = rms(L + 120000, 4800);
         contrast[k] = (20.0f * log10f(a / b) / 0.45f) / (20.0f * log10f(b / c) / 2.0f); /* early over late, dB/s */
@@ -166,8 +156,8 @@ static void piano_body(float *L, float *R)
             set_m(MODAL_P_BRIGHTNESS, 0.9f);
             set_m(MODAL_P_HARDNESS, 0.3f);
             set_m(MODAL_P_HAMMER, (float)h);
-            midi3(0x90, 48, k ? 127 : 30);
-            render(L, R, 4800);
+            t_midi3(0x90, 48, k ? 127 : 30);
+            t_render(L, R, 4800);
             c[k] = centroid(L, 2400);
         }
         ratio[h] = c[1] / c[0];
@@ -183,8 +173,8 @@ static void piano_body(float *L, float *R)
         set_m(MODAL_P_MODEL, 1.0f);
         set_m(MODAL_P_SPREAD, 0.0f);
         set_m(MODAL_P_SOUNDBOARD, b ? 0.5f : 0.0f);
-        midi3(0x90, 48, 110);
-        render(L, R, 24000);
+        t_midi3(0x90, 48, 110);
+        t_render(L, R, 24000);
         double d = 0.0, t = 0.0;
         for (int i = 0; i < 24000; i++)
             d += (double)(L[i] - R[i]) * (double)(L[i] - R[i]), t += (double)(L[i] + R[i]) * (double)(L[i] + R[i]);
@@ -206,8 +196,8 @@ void suite_modal(void)
 
     /* pitch of a single mode = note frequency */
     single_mode(3.0f);
-    midi3(0x90, 69, 100);
-    render(L, R, n);
+    t_midi3(0x90, 69, 100);
+    t_render(L, R, n);
     float f = estimate_freq(L + 2400, 48000, SR);
     CHECK(fabsf(f - 440.0f) < 0.05f, "modal A4: %.4f Hz", (double)f);
 
@@ -223,8 +213,8 @@ void suite_modal(void)
         set_m(MODAL_P_MODES, 2.0f);
         set_m(MODAL_P_INHARMONICITY, 0.01f);
         set_m(MODAL_P_BRIGHTNESS, 1.0f);
-        midi3(0x90, 57, 100);
-        render(L, R, n);
+        t_midi3(0x90, 57, 100);
+        t_render(L, R, n);
         const int N = 65536;
         float *db = malloc(sizeof(float) * (size_t)(N / 2 + 1));
         spectrum_db(L + 2400, N, db);
@@ -246,8 +236,8 @@ void suite_modal(void)
         for (int o = 0; o < 2; o++) {
             single_mode(2.0f);
             set_m(MODAL_P_DECAY_KEYTRACK, 1.0f);
-            midi3(0x90, (uint8_t)(60 + 12 * o), 100);
-            render(L, R, n);
+            t_midi3(0x90, (uint8_t)(60 + 12 * o), 100);
+            t_render(L, R, n);
             t[o] = time_below(L, n, 0.001f);
         }
         CHECK(fabsf(t[1] / t[0] - 0.5f) < 0.06f, "decay keytrack: T60 %.2f s -> %.2f s (ratio should be 0.5)",
@@ -257,10 +247,10 @@ void suite_modal(void)
     /* release: note-off after 0.2 s with release 0.3 s damps the 3 s ring */
     single_mode(3.0f);
     set_m(MODAL_P_RELEASE, 0.3f);
-    midi3(0x90, 69, 100);
-    render(L, R, 9600);
-    midi3(0x80, 69, 0);
-    render(L + 9600, R + 9600, n - 9600);
+    t_midi3(0x90, 69, 100);
+    t_render(L, R, 9600);
+    t_midi3(0x80, 69, 0);
+    t_render(L + 9600, R + 9600, n - 9600);
     const float t_rel = time_below(L, n, 0.001f);
     CHECK(t_rel < 0.2f + 0.3f + 0.15f, "release does not damp: -60 dB at %.2f s", (double)t_rel);
 
@@ -271,13 +261,13 @@ void suite_modal(void)
     set_m(MODAL_P_BOW, 1.0f);
     set_m(MODAL_P_BOW_ATTACK, 0.2f);
     set_m(MODAL_P_RELEASE, 0.5f);
-    midi3(0x90, 60, 100);
-    render(L, R, n);
+    t_midi3(0x90, 60, 100);
+    t_render(L, R, n);
     const float held_early = rms(L + 24000, 9600), held_late = rms(L + n - 9600, 9600);
     CHECK(held_late > 0.5f * held_early && held_late > 1e-3f, "bowing does not sustain (%.4f -> %.4f)",
           (double)held_early, (double)held_late);
-    midi3(0x80, 60, 0);
-    render(L, R, n);
+    t_midi3(0x80, 60, 0);
+    t_render(L, R, n);
     CHECK(rms(L + n - 9600, 9600) < 1e-4f, "bowed note does not stop after release");
 
     /* random parameters, many notes, all models: bounded and deterministic */
@@ -290,13 +280,13 @@ void suite_modal(void)
                 const uint32_t x = dsp_rand_u32(&r);
                 const uint8_t note = (uint8_t)(24 + (x >> 8) % 90);
                 if (x % 4 < 2)
-                    midi3(0x90, note, (uint8_t)(1 + ((x >> 16) & 0x7E)));
+                    t_midi3(0x90, note, (uint8_t)(1 + ((x >> 16) & 0x7E)));
                 else if (x % 4 == 2)
-                    midi3(0x80, note, 0);
+                    t_midi3(0x80, note, 0);
                 else
                     synth_set_param(synth_default(), (int)((x >> 4) % MODAL_P_COUNT), dsp_rand_unipolar(&r));
             }
-            render((run ? L2 : L) + i, (run ? R2 : R) + i, n - i < 480 ? n - i : 480);
+            t_render((run ? L2 : L) + i, (run ? R2 : R) + i, n - i < 480 ? n - i : 480);
         }
     }
     CHECK(all_finite_bounded(L, n, 1.0f) && all_finite_bounded(R, n, 1.0f), "modal storm: NaN or |x| > 1");
@@ -308,8 +298,8 @@ void suite_modal(void)
     single_mode(0.2f);
     set_g(SYNTH_PARAM_REVERB_MIX, 0.6f);
     set_g(SYNTH_PARAM_REVERB_DECAY, 0.9f);
-    midi3(0x90, 69, 110);
-    render(L, R, n);
+    t_midi3(0x90, 69, 110);
+    t_render(L, R, n);
     const float t_rev = time_below(L, n, 0.001f);
     printf("  bus reverb: -60 dB after %.2f s (dry note rings 0.2 s)\n", (double)t_rev);
     CHECK(t_rev > 2.0f, "bus reverb tail too short: %.2f s", (double)t_rev);
@@ -317,10 +307,10 @@ void suite_modal(void)
     single_mode(0.2f);
     set_g(SYNTH_PARAM_REVERB_MIX, 0.6f);
     set_g(SYNTH_PARAM_REVERB_DECAY, 0.5f);
-    midi3(0x90, 69, 110);
-    render(L, R, 12000);
-    midi3(0xB0, 69, 127); /* freeze */
-    render(L, R, n);
+    t_midi3(0x90, 69, 110);
+    t_render(L, R, 12000);
+    t_midi3(0xB0, 69, 127); /* freeze */
+    t_render(L, R, n);
     CHECK(rms(L + n - 4800, 4800) > 1e-3f, "freeze (CC 69) does not hold the tail");
 
     /* delay: the echo arrives delay_time later */
@@ -329,8 +319,8 @@ void suite_modal(void)
     set_g(SYNTH_PARAM_DELAY_TIME, 0.5f);
     set_g(SYNTH_PARAM_DELAY_WOW, 0.0f);
     set_g(SYNTH_PARAM_DELAY_FEEDBACK, 0.0f);
-    midi3(0x90, 81, 120);
-    render(L, R, n);
+    t_midi3(0x90, 81, 120);
+    t_render(L, R, n);
     const float dry = rms(L, 4800), echo = rms(L + 24000, 4800), gap = rms(L + 12000, 4800);
     CHECK(echo > 0.3f * dry && gap < 0.05f * dry, "bus delay: dry %.4f, gap %.4f, echo at 0.5 s %.4f",
           (double)dry, (double)gap, (double)echo);
@@ -339,8 +329,8 @@ void suite_modal(void)
     single_mode(3.0f);
     set_g(SYNTH_PARAM_CHORUS_MODE, 4.0f); /* ensemble */
     set_g(SYNTH_PARAM_CHORUS_MIX, 1.0f);
-    midi3(0x90, 57, 100);
-    render(L, R, n);
+    t_midi3(0x90, 57, 100);
+    t_render(L, R, n);
     double lr = 0, ll = 0, rr = 0;
     for (int i = 4800; i < n; i++) {
         lr += (double)L[i] * (double)R[i];

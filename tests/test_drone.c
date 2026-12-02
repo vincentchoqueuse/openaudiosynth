@@ -16,16 +16,6 @@ static float L[N], R[N], L2[N], db[16385];
 
 static void setp(int id, float v) { synth_set_param(synth_default(), id, param_to_norm(&drone_params[id], v)); }
 static void setg(int id, float v) { synth_set_param(synth_default(), id, param_to_norm(synth_global_param(id - SYNTH_PARAM_GLOBAL), v)); }
-static void midi3(uint8_t a, uint8_t b, uint8_t c)
-{
-    const uint8_t m[3] = {a, b, c};
-    synth_midi(synth_default(), m, 3, 0);
-}
-static void render(float *l, float *r, int n)
-{
-    for (int i = 0; i < n; i += 256)
-        synth_render(synth_default(), l + i, r + i, n - i < 256 ? n - i : 256);
-}
 static void fresh(void)
 {
     synth_init(synth_default(), SR);
@@ -63,8 +53,8 @@ void suite_drone(void)
         lone();
         if (a432)
             setg(SYNTH_PARAM_A4_HZ, 432.0f);
-        midi3(0x90, 69, 100);
-        render(L, R, 2 * 48000);
+        t_midi3(0x90, 69, 100);
+        t_render(L, R, 2 * 48000);
         const float f = estimate_freq(L + 24000, 48000, SR), want = a432 ? 432.0f : 440.0f;
         CHECK(fabsf(f - want) < 0.6f, "drone pitch: %.2f Hz, expected %.0f", (double)f, (double)want);
     }
@@ -72,12 +62,12 @@ void suite_drone(void)
     /* attack of 4 s: well below at 1 s, arrived at 4 s (within 1 dB); measured against the same drone with no
      * attack (same seeds: the same beating), so the twin's slow beat cancels out */
     lone();
-    midi3(0x90, 69, 100);
-    render(L2, R, 5 * 48000);
+    t_midi3(0x90, 69, 100);
+    t_render(L2, R, 5 * 48000);
     lone();
     setp(DRN_P_ATTACK, 4.0f);
-    midi3(0x90, 69, 100);
-    render(L, R, 5 * 48000);
+    t_midi3(0x90, 69, 100);
+    t_render(L, R, 5 * 48000);
     const float a1 = rms(L + 48000 - 4800, 9600) / rms(L2 + 48000 - 4800, 9600);
     const float a4 = rms(L + 4 * 48000 - 4800, 9600) / rms(L2 + 4 * 48000 - 4800, 9600);
     CHECK(a1 < 0.5f && a4 > 0.89f && a4 < 1.01f, "drone attack 4 s: %.3f of full at 1 s, %.3f at 4 s", (double)a1,
@@ -86,10 +76,10 @@ void suite_drone(void)
     /* release of 1 s: silent and the voice free 2 s after the key */
     lone();
     setp(DRN_P_RELEASE, 1.0f);
-    midi3(0x90, 69, 100);
-    render(L, R, 48000);
-    midi3(0x80, 69, 0);
-    render(L, R, 3 * 48000);
+    t_midi3(0x90, 69, 100);
+    t_render(L, R, 48000);
+    t_midi3(0x80, 69, 0);
+    t_render(L, R, 3 * 48000);
     CHECK(rms(L + 2 * 48000, 48000) < 1e-6f, "drone release: still sounding 2 s after a 1 s release (%g)",
           (double)rms(L + 2 * 48000, 48000));
 
@@ -98,8 +88,8 @@ void suite_drone(void)
         lone();
         setp(DRN_P_PARTIALS_LEVEL, -60.0f);
         setp(DRN_P_SPARKLE, on ? 1.0f : 0.0f);
-        midi3(0x90, 57, 100);
-        render(L, R, N);
+        t_midi3(0x90, 57, 100);
+        t_render(L, R, N);
         int rings = 0;
         for (int w = 0; w + 4800 <= N; w += 4800)
             rings += max_abs(L + w, 4800) > 1e-3f;
@@ -113,8 +103,8 @@ void suite_drone(void)
         setp(DRN_P_TEMPERATURE, warm ? 1.0f : 0.0f);
         setp(DRN_P_SPARKLE, 0.0f);
         setp(DRN_P_ATTACK, 0.05f);
-        midi3(0x90, 45, 100);
-        render(L, R, 3 * 48000);
+        t_midi3(0x90, 45, 100);
+        t_render(L, R, 3 * 48000);
         c[warm] = centroid(L + 48000);
     }
     printf("  drone centroid: glacial %.0f Hz, warm %.0f Hz\n", (double)c[0], (double)c[1]);
@@ -129,8 +119,8 @@ void suite_drone(void)
             setp(id, 6.0f);
         setp(DRN_P_ATTACK, 0.05f);
         for (int k = 0; k < 6; k++)
-            midi3(0x90, (uint8_t)(33 + 7 * k), 127);
-        render(run ? L2 : L, R, 8 * 48000);
+            t_midi3(0x90, (uint8_t)(33 + 7 * k), 127);
+        t_render(run ? L2 : L, R, 8 * 48000);
     }
     CHECK(all_finite_bounded(L, 8 * 48000, 1.0f), "drone extremes: NaN or > 0 dBFS (max %g)",
           (double)max_abs(L, 8 * 48000));

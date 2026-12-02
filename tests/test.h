@@ -1,10 +1,13 @@
 /* test.h — minimal test framework (no dependencies) and shared analysis helpers:
- * FFT, spectrum, frequency estimation, NaN/bounds checks. */
+ * the default synth driven by MIDI and rendered, FFT, spectrum, frequency estimation, NaN/bounds checks. */
 #ifndef TEST_H
 #define TEST_H
 
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+
+#include "synth.h"
 
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
@@ -28,6 +31,20 @@ extern int t_checks, t_fails;
 #include "suites.h"
 #undef TEST_SUITE
 void run_bench(void);
+
+/* ---- the default synth, as every engine suite drives it ---- */
+/* A 3-byte MIDI message, now. */
+static inline void t_midi3(uint8_t a, uint8_t b, uint8_t c)
+{
+    const uint8_t m[3] = {a, b, c};
+    synth_midi(synth_default(), m, 3, 0);
+}
+/* n frames, asked 256 at a time as an audio callback would. */
+static inline void t_render(float *L, float *R, int n)
+{
+    for (int i = 0; i < n; i += 256)
+        synth_render(synth_default(), L + i, R + i, n - i < 256 ? n - i : 256);
+}
 
 /* ---- helpers (fft.c) ---- */
 /* Power spectrum in dB (4-term Blackman-Harris window), n a power of 2.

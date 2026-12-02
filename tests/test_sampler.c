@@ -140,17 +140,7 @@ static void build_kit(void)
     kit_size = off;
 }
 
-static void midi3(uint8_t a, uint8_t b, uint8_t c)
-{
-    const uint8_t m[3] = {a, b, c};
-    synth_midi(synth_default(), m, 3, 0);
-}
 
-static void render(float *L, float *R, int n)
-{
-    for (int i = 0; i < n; i += 256)
-        synth_render(synth_default(), L + i, R + i, n - i < 256 ? n - i : 256);
-}
 
 static void set(int id, float value) { synth_set_param(synth_default(), id, param_to_norm(&sampler_params[id], value)); }
 
@@ -169,13 +159,13 @@ static void suite_engine(void)
 
     /* a note with a sample plays it; one without stays silent */
     start();
-    midi3(0x90, 36, 127);
-    render(L, R, N / 2);
+    t_midi3(0x90, 36, 127);
+    t_render(L, R, N / 2);
     CHECK(all_finite_bounded(L, N / 2, 1.0f) && rms(L + 4800, 9600) > 0.05f, "note 36 silent (%f)", (double)rms(L + 4800, 9600));
     CHECK(fabsf(estimate_freq(L + 4800, 8192, SR) - 1000.0f) < 2.0f, "note 36 not at 1 kHz");
     start();
-    midi3(0x90, 40, 127);
-    render(L, R, 4800);
+    t_midi3(0x90, 40, 127);
+    t_render(L, R, 4800);
     CHECK(max_abs(L, 4800) == 0.0f, "note without a sample sounds");
 
     /* each sampler's MIDI filter: the first one (the sine) filtered to notes 40..41 plays there, and its kit note 36
@@ -184,27 +174,27 @@ static void suite_engine(void)
     set(SAMPLER_P_ZONE(0, SAMPLER_Z_ON), 1.0f); /* its filter on notes 40..41 */
     set(SAMPLER_P_ZONE(0, SAMPLER_Z_LOW), 40.0f);
     set(SAMPLER_P_ZONE(0, SAMPLER_Z_HIGH), 41.0f);
-    midi3(0x90, 40, 127);
-    render(L, R, N / 2);
+    t_midi3(0x90, 40, 127);
+    t_render(L, R, N / 2);
     CHECK(rms(L + 4800, 9600) > 0.05f && fabsf(estimate_freq(L + 4800, 8192, SR) - 1000.0f) < 2.0f,
           "sampler 1 filtered to note 40 does not play there (%f)", (double)rms(L + 4800, 9600));
     start();
     set(SAMPLER_P_ZONE(0, SAMPLER_Z_ON), 1.0f);
     set(SAMPLER_P_ZONE(0, SAMPLER_Z_LOW), 40.0f);
     set(SAMPLER_P_ZONE(0, SAMPLER_Z_HIGH), 41.0f);
-    midi3(0x90, 36, 127);
-    render(L, R, 4800);
+    t_midi3(0x90, 36, 127);
+    t_render(L, R, 4800);
     CHECK(max_abs(L, 4800) == 0.0f, "sampler 1 moved to note 40 still plays on its kit note 36");
     set(SAMPLER_P_ZONE(0, SAMPLER_Z_ON), 0.0f); /* its filter off: its kit note */
-    midi3(0x90, 36, 127);
-    render(L, R, N / 2);
+    t_midi3(0x90, 36, 127);
+    t_render(L, R, N / 2);
     CHECK(rms(L + 4800, 9600) > 0.05f, "sampler 1 back on its kit note: silent");
 
     /* a pad's tune changes its speed: +7 semitones */
     start();
     set(SAMPLER_P(0, SAMPLER_TUNE), 7.0f);
-    midi3(0x90, 36, 127);
-    render(L, R, N / 2);
+    t_midi3(0x90, 36, 127);
+    t_render(L, R, N / 2);
     const float want = 1000.0f * powf(2.0f, 7.0f / 12.0f);
     CHECK(fabsf(estimate_freq(L + 4800, 8192, SR) - want) < 0.003f * want, "pad tune: %.1f Hz instead of %.1f",
           (double)estimate_freq(L + 4800, 8192, SR), (double)want);
@@ -216,8 +206,8 @@ static void suite_engine(void)
             synth_init(synth_default(), rates[k]);
             synth_set_engine(synth_default(), SYNTH_ENGINE_SAMPLER);
             synth_part_kit(synth_default(), 0, kit_mem, kit_size);
-            midi3(0x90, 36, 127);
-            render(L, R, N / 2);
+            t_midi3(0x90, 36, 127);
+            t_render(L, R, N / 2);
             const float f = estimate_freq(L + 4800, 8192, rates[k]);
             CHECK(fabsf(f - 1000.0f) < 2.0f, "at %.0f Hz the 1 kHz sample plays at %.1f Hz", (double)rates[k], (double)f);
         }
@@ -227,16 +217,16 @@ static void suite_engine(void)
     start();
     set(SAMPLER_P(1, SAMPLER_CHOKE), 1.0f);
     set(SAMPLER_P(2, SAMPLER_CHOKE), 1.0f);
-    midi3(0x90, 38, 100);
-    render(L, R, 4800);
-    midi3(0x90, 42, 100);
-    render(L, R, N / 2);
+    t_midi3(0x90, 38, 100);
+    t_render(L, R, 4800);
+    t_midi3(0x90, 42, 100);
+    t_render(L, R, N / 2);
     start();
     set(SAMPLER_P(1, SAMPLER_CHOKE), 1.0f);
     set(SAMPLER_P(2, SAMPLER_CHOKE), 1.0f);
-    render(L2, R2, 4800);
-    midi3(0x90, 42, 100);
-    render(L2, R2, N / 2);
+    t_render(L2, R2, 4800);
+    t_midi3(0x90, 42, 100);
+    t_render(L2, R2, N / 2);
     float diff = 0.0f;
     for (int i = 9600; i < N / 2; i++) /* after 200 ms: the master's DC blocker has let go of the cut noise */
         diff = fmaxf(diff, fabsf(L[i] - L2[i]));
@@ -247,8 +237,8 @@ static void suite_engine(void)
     start();
     float jump = 0.0f, prev = 0.0f;
     for (int k = 0; k < 37; k++) {
-        midi3(0x90, 36, 127);
-        render(L, R, 1013);
+        t_midi3(0x90, 36, 127);
+        t_render(L, R, 1013);
         for (int i = 0; i < 1013; i++) {
             jump = fmaxf(jump, fabsf(L[i] - prev));
             prev = L[i];
@@ -264,31 +254,31 @@ static void suite_engine(void)
     set(SAMPLER_P(1, SAMPLER_START), 0.2f);
     set(SAMPLER_P(1, SAMPLER_END), 0.3f);
     set(SAMPLER_P(1, SAMPLER_CUTOFF), 800.0f);
-    midi3(0x90, 38, 127);
-    render(L, R, N);
+    t_midi3(0x90, 38, 127);
+    t_render(L, R, N);
     CHECK(all_finite_bounded(L, N, 1.0f) && rms(L + N - 4800, 4800) > 0.01f, "looping pad stopped or unbounded");
-    midi3(0x80, 38, 0);
-    render(L, R, N);
+    t_midi3(0x80, 38, 0);
+    t_render(L, R, N);
     CHECK(rms(L + N - 4800, 4800) < 1e-4f, "looping pad not released");
 
     /* a kit sent again while a hit rings: the hit stops, and the note plays again afterwards (a voice that was
      * fading out must not stay stuck) */
     start();
-    midi3(0x90, 36, 127);
-    render(L, R, 2400);
-    midi3(0x80, 36, 0);
+    t_midi3(0x90, 36, 127);
+    t_render(L, R, 2400);
+    t_midi3(0x80, 36, 0);
     synth_part_kit(synth_default(), 0, kit_mem, kit_size);
-    render(L, R, N / 2);
-    midi3(0x90, 36, 127);
-    render(L, R, 9600);
+    t_render(L, R, N / 2);
+    t_midi3(0x90, 36, 127);
+    t_render(L, R, 9600);
     CHECK(rms(L + 2400, 4800) > 0.05f, "note 36 silent after a kit change (%f)", (double)rms(L + 2400, 4800));
 
     /* removing the kit silences at once */
     start();
-    midi3(0x90, 36, 127);
-    render(L, R, 4800);
+    t_midi3(0x90, 36, 127);
+    t_render(L, R, 4800);
     synth_part_kit(synth_default(), 0, NULL, 0);
-    render(L, R, 4800);
+    t_render(L, R, 4800);
     /* only the master's DC blocker letting go of the cut sine remains (it decays in ~16 ms) */
     CHECK(max_abs(L + 2400, 2400) < 3e-4f, "sound after the kit was removed (%f)", (double)max_abs(L + 2400, 2400));
     /* a damaged kit is refused (no samples) */
@@ -297,8 +287,8 @@ static void suite_engine(void)
     synth_init(synth_default(), SR);
     synth_set_engine(synth_default(), SYNTH_ENGINE_SAMPLER);
     synth_part_kit(synth_default(), 0, kit_mem, kit_size);
-    midi3(0x90, 36, 127);
-    render(L, R, 4800);
+    t_midi3(0x90, 36, 127);
+    t_render(L, R, 4800);
     CHECK(max_abs(L, 4800) == 0.0f, "damaged kit played");
     kit_mem[20 + KIT_HEADER] = 36;
 }

@@ -23,11 +23,6 @@ static limiter_t lim;
 
 static void setg(int id, float v) { synth_set_param(synth_default(), id, param_to_norm(synth_global_param(id - SYNTH_PARAM_GLOBAL), v)); }
 static void setpart(int id, float v) { synth_set_param(synth_default(), id, param_to_norm(synth_part_param_info(id - SYNTH_PART_PARAM), v)); }
-static void render(float *l, float *r, int n)
-{
-    for (int i = 0; i < n; i += 256)
-        synth_render(synth_default(), l + i, r + i, n - i < 256 ? n - i : 256);
-}
 static void sine_note(int note)
 {
     synth_init(synth_default(), SR);
@@ -114,21 +109,21 @@ static void test_saturation(void)
 {
     /* off: the mix untouched (a drive set, the mode off) */
     sine_note(57);
-    render(L2, R2, N);
+    t_render(L2, R2, N);
     sine_note(57);
     setg(SYNTH_PARAM_SATURATION_DRIVE, 18.0f);
-    render(L, R, N);
+    t_render(L, R, N);
     CHECK(memcmp(L, L2, sizeof L) == 0, "saturation off changes the mix");
 
     /* switched on and off while a sine plays: no step much larger than the sine's own */
     sine_note(45);
     setg(SYNTH_PARAM_SATURATION_DRIVE, 6.0f);
-    render(L, R, 4800);
+    t_render(L, R, 4800);
     float worst = 0.0f, prev = L[4799];
     const float amp = max_abs(L + 2400, 2400);
     for (int b = 0; b < 8; b++) {
         setg(SYNTH_PARAM_SATURATION, (float)((b + 1) & 1));
-        render(L, R, 4800);
+        t_render(L, R, 4800);
         for (int i = 0; i < 4800; i++)
             worst = fmaxf(worst, fabsf(L[i] - prev)), prev = L[i];
     }
@@ -138,7 +133,7 @@ static void test_saturation(void)
     const float master_db = 20.0f * log10f(0.25f / max_abs(L2 + N / 2, N / 2)) - 6.0f; /* the part's level: +6 dB */
     sine_note(57);
     setpart(SYNTH_PART_LEVEL, 6.0f + master_db);
-    render(L2, R2, N);
+    t_render(L2, R2, N);
     spectrum_db(L2 + N - NFFT, NFFT, db);
     const float h3_clean = level_at(660.0f) - level_at(220.0f);
 
@@ -148,7 +143,7 @@ static void test_saturation(void)
         setpart(SYNTH_PART_LEVEL, 6.0f + master_db); /* the saturation runs in the rack, before the master */
         setg(SYNTH_PARAM_SATURATION, (float)mode);
         setg(SYNTH_PARAM_SATURATION_DRIVE, 18.0f);
-        render(L, R, N);
+        t_render(L, R, N);
         spectrum_db(L + N - NFFT, NFFT, db);
         const float h1 = level_at(220.0f), h2 = level_at(440.0f) - h1, h3 = level_at(660.0f) - h1;
         const float lv = 20.0f * log10f(max_abs(L + N / 2, N / 2) / max_abs(L2 + N / 2, N / 2)); /* peak */
@@ -167,19 +162,19 @@ static void test_limiter_synth(void)
     setg(SYNTH_PARAM_LIMITER, 1.0f);
     setg(SYNTH_PARAM_LIMITER_GAIN, 18.0f);
     setg(SYNTH_PARAM_LIMITER_CEILING, -3.0f);
-    render(L, R, N);
+    t_render(L, R, N);
     const float peak = max_abs(L + 2400, N - 2400), ceil = powf(10.0f, -3.0f / 20.0f);
     CHECK(peak <= ceil * 1.0001f && peak > 0.9f * ceil, "limiter through the synth: peak %.4f, ceiling %.4f", (double)peak,
           (double)ceil);
 
     /* switched on and off while a sine plays: no step larger than the sine's own (110 Hz, slope 2 pi f A / sr) */
     sine_note(45);
-    render(L, R, 4800);
+    t_render(L, R, 4800);
     float worst = 0.0f, amp = max_abs(L + 2400, 2400);
     float prev = L[4799];
     for (int b = 0; b < 8; b++) {
         setg(SYNTH_PARAM_LIMITER, (float)((b + 1) & 1));
-        render(L, R, 4800);
+        t_render(L, R, 4800);
         for (int i = 0; i < 4800; i++)
             worst = fmaxf(worst, fabsf(L[i] - prev)), prev = L[i];
     }

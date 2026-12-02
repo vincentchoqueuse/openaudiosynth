@@ -44,16 +44,6 @@ static void unroute(int r)
     setmod(PM_ROUTE(r, PM_R_FROM), 0.0f);
     setmod(PM_ROUTE_TO(r), 0.0f);
 }
-static void midi3(uint8_t a, uint8_t b, uint8_t c)
-{
-    const uint8_t m[3] = {a, b, c};
-    synth_midi(synth_default(), m, 3, 0);
-}
-static void render(float *l, float *r, int n)
-{
-    for (int i = 0; i < n; i += 256)
-        synth_render(synth_default(), l + i, r + i, n - i < 256 ? n - i : 256);
-}
 
 static mseg_shape_t shape3(void)
 {
@@ -203,8 +193,8 @@ static void saturation_and_drive_macro(void)
     synth_set_param(synth_default(), MICRO_P_SUSTAIN, 0.7f);
     synth_set_param(synth_default(), SYNTH_PARAM_SATURATION, 1.0f / 3.0f); /* soft */
     synth_set_param(synth_default(), SYNTH_PARAM_SATURATION_DRIVE, 1.0f);
-    midi3(0x90, 57, 127);
-    render(L, R, 24000);
+    t_midi3(0x90, 57, 127);
+    t_render(L, R, 24000);
     const float driven = h3_db(L + 12000, 12000, 220.0f);
     const param_desc_t *mix = synth_global_param(SYNTH_PARAM_DRIVE_MIX - SYNTH_PARAM_GLOBAL);
     mset(PM_MAP(0, PM_M_MACRO), 1.0f); /* macro1 -> the distortion's mix */
@@ -212,9 +202,9 @@ static void saturation_and_drive_macro(void)
     mset(PM_MAP(0, PM_M_FROM), param_to_norm(mix, 0.0f));
     mset(PM_MAP(0, PM_M_TO), param_to_norm(mix, 1.0f));
     mset(PM_MACRO(0), 1.0f);
-    render(L, R, 9600);
+    t_render(L, R, 9600);
     mset(PM_MAP(0, PM_M_MACRO), 0.0f); /* the target taken away */
-    render(L, R, 24000);
+    t_render(L, R, 24000);
     const float after = h3_db(L + 12000, 12000, 220.0f);
     CHECK(after > driven - 3.0f, "saturation gone after a macro on the drive's mix let go: H3 %.1f dB, was %.1f dB",
           (double)after, (double)driven);
@@ -448,8 +438,8 @@ void suite_mod(void)
         synth_init(synth_default(), SR);
         route(0, PM_SRC_MACRO1, va_params, VA_P_CUTOFF, -1.0f);
         setmod(PM_MACRO(0), (float)k * 0.6f);
-        midi3(0x90, 45, 100);
-        render(L, R, N);
+        t_midi3(0x90, 45, 100);
+        t_render(L, R, N);
         c[k] = rms(L + N / 2, N / 2);
         (void)R;
     }
@@ -458,22 +448,22 @@ void suite_mod(void)
         synth_init(synth_default(), SR);
         if (k)
             route(0, PM_SRC_MACRO1, va_params, VA_P_CUTOFF, 0.0f);
-        midi3(0x90, 45, 100);
-        render(k ? L2 : L, k ? R2 : R, N);
+        t_midi3(0x90, 45, 100);
+        t_render(k ? L2 : L, k ? R2 : R, N);
     }
     CHECK(memcmp(L, L2, sizeof L) == 0, "route with an empty range changed the sound");
 
     /* removing a route restores the base value: sine volume pulled down by a macro, then released */
     sine_part();
-    midi3(0x90, 69, 100);
-    render(L, R, N / 4);
+    t_midi3(0x90, 69, 100);
+    t_render(L, R, N / 4);
     const float ref = rms(L + N / 8, N / 8);
     route(0, PM_SRC_MACRO1, micro_params, MICRO_P_VOLUME, -0.5f);
     setmod(PM_MACRO(0), 1.0f);
-    render(L, R, N / 4);
+    t_render(L, R, N / 4);
     const float down = rms(L + N / 8, N / 8);
     unroute(0);
-    render(L, R, N / 4);
+    t_render(L, R, N / 4);
     const float back = rms(L + N / 8, N / 8);
     CHECK(down < 0.5f * ref && fabsf(back / ref - 1.0f) < 0.01f, "route removed: %.4f -> %.4f -> %.4f", (double)ref,
           (double)down, (double)back);
@@ -485,9 +475,9 @@ void suite_mod(void)
             route(0, PM_SRC_MACRO1, va_params, VA_P_VOICE_MODE, 1.0f);
             setmod(PM_MACRO(0), 1.0f);
         }
-        midi3(0x90, 45, 100);
-        midi3(0x90, 52, 100);
-        render(k ? L2 : L, k ? R2 : R, N / 4);
+        t_midi3(0x90, 45, 100);
+        t_midi3(0x90, 52, 100);
+        t_render(k ? L2 : L, k ? R2 : R, N / 4);
     }
     CHECK(memcmp(L, L2, sizeof(float) * N / 4) == 0, "non-realtime destination was modulated");
 
@@ -496,8 +486,8 @@ void suite_mod(void)
     synth_set_param(synth_default(), SYNTH_PARAM_TEMPO, param_to_norm(synth_global_param(SYNTH_PARAM_TEMPO - SYNTH_PARAM_GLOBAL), 120.0f));
     setmod(PM_LFO(0, PM_LFO_SYNC), 9.0f); /* 1/4 */
     route(0, PM_SRC_LFO1, micro_params, MICRO_P_VOLUME, 0.3f);
-    midi3(0x90, 69, 100);
-    render(L, R, N);
+    t_midi3(0x90, 69, 100);
+    t_render(L, R, N);
     float env[100];
     for (int b = 0; b < 100; b++)
         env[b] = rms(L + b * 480, 480);
@@ -513,8 +503,8 @@ void suite_mod(void)
     setmod(PM_MSEG_PT(0, 1, PM_PT_TIME), 1.0f);
     synth_set_param(synth_default(), MICRO_P_VOLUME, param_to_norm(&micro_params[MICRO_P_VOLUME], -30.0f));
     route_at(0, PM_SRC_MSEG1, MICRO_P_VOLUME, param_to_norm(&micro_params[MICRO_P_VOLUME], -30.0f), 0.5f);
-    midi3(0x90, 69, 100);
-    render(L, R, N);
+    t_midi3(0x90, 69, 100);
+    t_render(L, R, N);
     CHECK(rms(L + N - 4800, 4800) > 3.0f * rms(L + 2400, 4800), "mseg -> volume: %.4f then %.4f",
           (double)rms(L + 2400, 4800), (double)rms(L + N - 4800, 4800));
 
@@ -522,10 +512,10 @@ void suite_mod(void)
      * smoothing of its own on operator levels */
     synth_init(synth_default(), SR);
     synth_set_engine(synth_default(), SYNTH_ENGINE_FM6);
-    midi3(0x90, 69, 100);
-    render(L, R, 4800);
+    t_midi3(0x90, 69, 100);
+    t_render(L, R, 4800);
     synth_set_param(synth_default(), FM6_OP(0, FM6_LEVEL), param_to_norm(&fm6_params[FM6_OP(0, FM6_LEVEL)], 59.0f)); /* -30 dB */
-    render(L, R, 4800);
+    t_render(L, R, 4800);
     const float r0 = rms(L, 32), r_settled = rms(L + 2400, 480);
     const float r_after = rms(L + 64, 64); /* 1.3..2.7 ms after the change */
     CHECK(r_settled < 0.05f * r0, "glide: level did not settle (%.4f -> %.4f)", (double)r0, (double)r_settled);

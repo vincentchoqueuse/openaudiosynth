@@ -155,6 +155,13 @@ Newest first. Each entry: what was decided, and why.
   least 8 dB better than naive over the whole band. Near Nyquist 2-point polyBLEP only gains ~9 dB
   (aliases around -30 dB for high notes, above 20 kHz). Improve later with a 4-point BLEP or 2×
   oversampling if needed.
+- **Aliasing found by the engine suite** (`tests/test_aliasing.c`, whole engines on C7, 2093 Hz, worst component
+  between the harmonics below 10 kHz): va saw, pulse, synced saw and resonant filter -53 to -56 dB, triangle
+  -80 dB, mono with a clean mixer -53 dB: within the target. Over it, held at their measured level until fixed:
+  mono with the mixer overdriven -45.5 dB (the mixer's saturation runs at the sample rate; the ladder's
+  oversampling does not cover it), fm6 with a modulator at 99 -41 dB and with feedback 7 -28 dB (phase
+  modulation is not band-limited and the operators run at the sample rate, as the original instrument's did;
+  the cure would be operators at 2x, about twice the engine's cost).
 
 ## 2026-11-18 — fm6 (6-operator FM)
 - Native 0..99 parameter scales, so imported sysex voices map 1:1 and the help text explains each scale.

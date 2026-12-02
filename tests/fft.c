@@ -96,3 +96,20 @@ float rms(const float *x, int n)
         s += x[i] * x[i];
     return sqrtf(s / (float)n);
 }
+
+float t_inharmonic_db(const float *x, int n, float f0, float sr, float fmax, float *db)
+{
+    spectrum_db(x, n, db);
+    float peak = -400.0f, worst = -400.0f;
+    int wk = 0;
+    for (int k = 20; k <= (int)(fmax * (float)n / sr); k++) {
+        peak = fmaxf(peak, db[k]);
+        const float h = (float)k * sr / (float)n / f0;
+        const float dist = fabsf(h - floorf(h + 0.5f)) * f0 * (float)n / sr; /* in bins */
+        if ((dist > 8.0f || h < 0.5f) && db[k] > worst)
+            worst = db[k], wk = k;
+    }
+    if (getenv("WT_DEBUG"))
+        printf("    worst at %.0f Hz\n", (double)((float)wk * sr / (float)n));
+    return worst - peak;
+}

@@ -27,23 +27,7 @@ static void wt(void)
     setp(WT_P_FILTER_TYPE, 0.0f);
 }
 
-/* strongest component away from the harmonics of f0 (+/- 8 bins), relative to the strongest peak (dB) */
-static float inharmonic_db(const float *x, float f0, float *db)
-{
-    spectrum_db(x, N_FFT, db);
-    float peak = -400.0f, worst = -400.0f;
-    int wk = 0;
-    for (int k = 20; k <= (int)(20000.0f * N_FFT / SR); k++) { /* audible band */
-        peak = fmaxf(peak, db[k]);
-        const float h = (float)k * SR / (float)N_FFT / f0;
-        const float dist = fabsf(h - floorf(h + 0.5f)) * f0 * (float)N_FFT / SR; /* in bins */
-        if ((dist > 8.0f || h < 0.5f) && db[k] > worst)
-            worst = db[k], wk = k;
-    }
-    if (getenv("WT_DEBUG"))
-        printf("    worst at %.0f Hz\n", (double)((float)wk * SR / (float)N_FFT));
-    return worst - peak;
-}
+static float inharmonic_db(const float *x, float f0, float *db) { return t_inharmonic_db(x, N_FFT, f0, SR, 20000.0f, db); }
 
 static float centroid(const float *x, float *db)
 {

@@ -50,6 +50,9 @@ static inline void t_render(float *L, float *R, int n)
 /* Power spectrum in dB (4-term Blackman-Harris window), n a power of 2.
  * db must hold n/2+1 values. */
 void spectrum_db(const float *x, int n, float *db);
+/* Strongest component away from the harmonics of f0 (+/- 8 bins) below fmax, relative to the strongest peak (dB):
+ * what a harmonic sound has there is aliasing (or noise). n a power of 2, db holds n/2+1 values. */
+float t_inharmonic_db(const float *x, int n, float f0, float sr, float fmax, float *db);
 /* Fundamental frequency from (interpolated) rising zero crossings, after removing the mean. */
 float estimate_freq(const float *x, int n, float sr);
 /* 1 if all samples are finite and |x| <= bound. */

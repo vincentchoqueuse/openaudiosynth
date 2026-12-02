@@ -584,7 +584,7 @@ static int patch_read(const json_t *root, patch_t *p, char *err, size_t errlen, 
         snprintf(err, errlen, "\"version\": %d is required", PATCH_VERSION);
         goto out;
     }
-    if (!eng || eng->type != JSON_STR || !(p->engine = catalog_engine(eng->str))) {
+    if (!eng || eng->type != JSON_STR || !(p->engine = engine_find(eng->str))) {
         snprintf(err, errlen, "\"engine\" must be one of:");
         for (int i = 0; i < SYNTH_ENGINE_COUNT; i++)
             appendf(err, errlen, " %s", engine_registry[i]->name);

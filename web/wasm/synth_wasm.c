@@ -108,34 +108,6 @@ EMSCRIPTEN_KEEPALIVE void w_render(int n)
     synth_render(synth_default(), g_L, g_R, n);
 }
 
-/* ---------------- descriptors ---------------- */
-
-static const param_desc_t *desc_of(int id)
-{
-    const engine_ops_t *e = engine_registry[g_engine];
-    if (id >= 0 && id < e->param_count)
-        return &e->params[id];
-    for (int k = 0; k < catalog_shared_count(); k++) {
-        int sid;
-        const param_desc_t *d = catalog_shared(k, &sid);
-        if (sid == id)
-            return d;
-    }
-    return NULL;
-}
-
-/* Physical value <-> normalized value of parameter id of the current engine (or a shared one). */
-EMSCRIPTEN_KEEPALIVE float w_to_norm(int id, float value)
-{
-    const param_desc_t *d = desc_of(id);
-    return d ? param_to_norm(d, value) : 0.0f;
-}
-EMSCRIPTEN_KEEPALIVE float w_from_norm(int id, float norm)
-{
-    const param_desc_t *d = desc_of(id);
-    return d ? param_from_norm(d, norm) : 0.0f;
-}
-
 /* ---------------- catalog as JSON ---------------- */
 
 typedef struct {
@@ -325,7 +297,6 @@ EMSCRIPTEN_KEEPALIVE const char *w_patch_kit(void) { return g_have_patch ? g_pat
 EMSCRIPTEN_KEEPALIVE int w_patch_count(void) { return g_have_patch ? g_patch.n : 0; }
 EMSCRIPTEN_KEEPALIVE int w_patch_id(int i) { return g_patch.ids[i]; }
 EMSCRIPTEN_KEEPALIVE float w_patch_value(int i) { return g_patch.values[i]; }
-EMSCRIPTEN_KEEPALIVE const char *w_patch_name(void) { return g_patch.name; }
 
 static int cmp_ev(const void *a, const void *b)
 {

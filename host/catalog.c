@@ -1,10 +1,7 @@
 /* catalog.c — name resolution over the engine registry and the global parameters (see catalog.h). */
 #include "catalog.h"
 
-#include <stdio.h>
 #include <string.h>
-
-const engine_ops_t *catalog_engine(const char *name) { return engine_find(name); }
 
 /* The parameters shared by every engine, as one list: global (master, effects, tempo), part (mixer strip),
  * modulation (macros, LFOs, MSEGs, routes). Returns the descriptor of entry k and its synth id. */
@@ -73,20 +70,6 @@ int catalog_lookup(const engine_ops_t *e, const char *name, catalog_param_t *out
         }
     }
     return -1;
-}
-
-void catalog_list_names(const engine_ops_t *e, char *buf, size_t len)
-{
-    size_t used = 0;
-    buf[0] = 0;
-    for (int i = 0; i < e->param_count + catalog_shared_count() && used < len; i++) {
-        int id;
-        const param_desc_t *d = i < e->param_count ? &e->params[i] : catalog_shared(i - e->param_count, &id);
-        const int w = snprintf(buf + used, len - used, "%s%s", used ? " " : "", d->name);
-        if (w < 0)
-            break;
-        used += (size_t)w;
-    }
 }
 
 /* FNV-1a, fed field by field */

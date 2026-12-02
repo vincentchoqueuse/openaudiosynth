@@ -39,7 +39,6 @@
 #include "global_params.h"
 #include "mod/partmod.h"
 #include "kitfile.h"
-#include "mod/partmod.h"
 #include "patch.h"
 #include "synth.h"
 

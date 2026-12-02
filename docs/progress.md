@@ -393,3 +393,4 @@ Kept in French, as written with the owner. Newest work at the end of each list.
 - 2026-12-01: va_pumped_bass: the user's final riff (32 beats).
 - 2026-12-01: mono_acid_slides' cutoff at the top by default (18 kHz); fm6_epiano: the user's version (a 1/16 delay ready on its macro).
 - 2026-12-01: piano_melancholic and piano_tines_rhoads: the user's versions.
+- 2026-12-02: a fuller piano bass, chosen by ear among four versions: the soundboard radiates down to 50 Hz (was 120) with a +6 dB boom below 150 Hz, the bass hammers heavier (8 g at C2, was 4.9: a longer contact, the energy back in partials 1-3), the phantom partials trimmed 0.5 -> 0.4 so the bass does not turn metallic (ff G1 at +1.1 dB re the note). Against Salamander (velocity 90, 0.03-1 s): the 80-160 Hz octave of piano_grand from -14.7 to about -10 dB re total (the recording: -4.1).

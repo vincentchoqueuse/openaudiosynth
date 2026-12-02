@@ -10,6 +10,9 @@
 #include "../osc/tines_measured.h"
 #include "../core/fastmath.h"
 
+#define PIANO_BOARD_HP 50.0f      /* the board radiates little below (Hz): the bass's fundamentals still come through */
+#define PIANO_BOARD_SHELF 150.0f   /* the body's low boom below this (Hz), as heard on a recorded grand's bass */
+#define PIANO_BOARD_BASS 2.0f      /* its gain (x2, +6 dB): the 80-160 Hz octave of the bass as on a recording */
 #define PIANO_GAIN 0.018f          /* bridge force (N) to output: about -18 dBFS for a forte C4 */
 #define PIANO_FMAX 14000.0f        /* no mode above (and never above 0.45 SR) */
 #define PIANO_SILENT 1e-12f        /* a mode's |z|^2 under this no longer counts (-120 dB) */
@@ -21,7 +24,9 @@
 /* what the deviation draws (dsp_deviate), one id each */
 enum { DEV_STIFF_LAW = 1, DEV_LOSS_LAW, DEV_FELT_P, DEV_STRIKE, DEV_BOARD_SIZE, DEV_BOARD_TONE, DEV_TINE_BELL,
        DEV_TINE_BEAT = DEV_TINE_BELL + 3, DEV_TINE_PICKUP, DEV_PARTIAL = 64 };
-#define PIANO_PHANTOM_TRIM 0.5f    /* the longitudinal part's level: ff G1 at full coupling near the note's level */
+#define PIANO_PHANTOM_TRIM 0.4f    /* the longitudinal part's level: ff G1 at full coupling near the note's level (0.4 since
+                                      * the heavier bass hammers: they move the strings more, and the bass must not
+                                      * turn metallic) */
 /* optimized: what the ear cannot tell apart is not computed */
 #define PIANO_OPT_REL 1e-7f        /* a partial 70 dB under the note's energy after the blow (masked by the others) */
 #define PIANO_OPT_LON 1e-2f        /* the longitudinal part stops 20 dB down instead of 30 (it is then 40 dB down) */
@@ -161,7 +166,7 @@ static float along_keys(const key_point_t *t, int n, float note)
 /* linear mass of the strings (kg/m): copper-wound in the bass, plain steel above (Chaigne & Askenfelt; Conklin) */
 static const key_point_t MASS[] = {{21.0f, 0.06f}, {40.0f, 0.012f}, {52.0f, 0.0045f}, {108.0f, 0.0039f}};
 /* hammer mass (kg) and felt stiffness K (N/m^p): heavy, soft hammers in the bass, light and hard in the treble */
-static const key_point_t HAMMER_M[] = {{21.0f, 0.011f}, {36.0f, 0.0049f}, {60.0f, 0.00297f}, {96.0f, 0.0022f}, {108.0f, 0.002f}};
+static const key_point_t HAMMER_M[] = {{21.0f, 0.011f}, {36.0f, 0.008f}, {60.0f, 0.00297f}, {96.0f, 0.0022f}, {108.0f, 0.002f}};
 static const key_point_t FELT_K[] = {{21.0f, 1.5e8f}, {36.0f, 4e8f}, {60.0f, 4.5e9f}, {96.0f, 1e11f}, {108.0f, 2e11f}};
 static const key_point_t FELT_P[] = {{21.0f, 2.2f}, {36.0f, 2.3f}, {60.0f, 2.5f}, {96.0f, 3.0f}, {108.0f, 3.0f}};
 #define KEYS(t) t, (int)(sizeof t / sizeof t[0])
@@ -418,8 +423,9 @@ static float note_f0(const piano_t *e, int note, float vm_pitch)
 
 /* the board's resonances: PIANO_BOARD per channel on a log scale from 45 Hz to 11 kHz (times the size's inverse), each
  * moved at random within its step; their bandwidth f / Q with Q 9 in the middle, up to x2.5 below 300 Hz (the first
- * modes ring longer); peaks of random sign and size (0.4 .. 1.4) on a tilt (little radiated below ~120 Hz, falling
- * above 6 kHz): a resonance peaks at g / (1 - r), so g is set from the peak wanted, which keeps the board flat on
+ * modes ring longer); peaks of random sign and size (0.4 .. 1.4) on a tilt (little radiated below ~50 Hz, a low boom
+ * below 150 Hz, falling above 6 kHz): a resonance peaks at g / (1 - r), so g is set from the peak wanted, which keeps
+ * the board flat on
  * average instead of falling as 1/f^2; normalized so that white noise keeps its power. The random draws are fixed (the same board every
  * time); a new size rebuilds the frequencies and keeps the states. */
 static void board_build(piano_t *e)
@@ -441,8 +447,9 @@ static void board_build(piano_t *e)
             const float q = 9.0f * dsp_clampf(fm_exp2(0.4f * fm_log2(300.0f / f)), 0.7f, 2.5f) / damping;
             const float r = radius_of(3.14159265f * f / q, sr);
             mode_set(&e->board[ch][k], dsp_minf(f, 0.45f * sr), r, inv_sr);
-            const float x = f / 120.0f, y = f / 6000.0f;
-            float tilt = (x / (1.0f + x)) * fm_exp2(-0.5f * fm_log2(1.0f + y * y));
+            const float x = f / PIANO_BOARD_HP, y = f / 6000.0f, z = f / PIANO_BOARD_SHELF;
+            float tilt = (x / (1.0f + x)) * fm_exp2(-0.5f * fm_log2(1.0f + y * y)) *
+                         (1.0f + (PIANO_BOARD_BASS - 1.0f) / (1.0f + z * z * z * z));
             if (tone != 0.0f)
                 tilt *= fm_exp2(tone * fm_log2(f * (1.0f / 1000.0f)));
             const float sign = dsp_rand_unipolar(&rng) < 0.5f ? -1.0f : 1.0f;

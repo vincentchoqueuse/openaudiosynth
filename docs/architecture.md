@@ -7,7 +7,7 @@ host (UI / keyboard)   ──SPSC ring──┤
 synth_midi / synth_set_param / synth_set_engine ──► event queue (time-stamped, applied per block)
 synth_render(s, L, R, n) ── split into blocks of 32 ──► render_block():
     events → engine->render (voices summed into L/R) → engine-switch fade
-    → the rack, six effects in the order of its places (fx_slot1..6; by default: phaser → flanger (inserts, off at mix 0)
+    → the rack, its effects in the order of its 15 places (fx_slot1..15; by default: phaser → flanger (inserts, off at mix 0)
       → chorus (insert) → tape delay (wet added) → plate reverb (wet added, fed by what reaches it: the echoes too when it follows the delay; shimmer: its tail back in, transposed)
       → tape (wow, flutter, saturation, loss of highs, hiss; off by default))
     → master gain → saturation (2x oversampled, off by default) → DC blocker
@@ -22,7 +22,7 @@ synth_render(s, L, R, n) ── split into blocks of 32 ──► render_block()
 | `dsp/osc`, `filter`, `env`, `mod`, `fx` | DSP building blocks, each `x_init / x_reset / x_set / x_process` in physical units | core |
 | `dsp/voice` | `voice_alloc` (who gets the note), `vpoly` (stealing fade, sustain, voice lifetime), `analog` (drift, tolerance, jitter of an oscillator), `voicemod` (per-note modulation) | core |
 | `dsp/engines` | engines implementing `engine_ops_t` + `registry.c` | building blocks, voice |
-| `dsp/fx/rack` | the effect rack: six effects, their order, their parameter table | fx |
+| `dsp/fx/rack` | the effect rack: its effects, their order (15 places), their parameter table | fx |
 | `dsp/synth.c` | public API, event queue, dispatch, master — **no engine-specific code** | engines (via registry), rack |
 | `host/` | macOS players/renderers, JSON patches and songs, catalog | dsp |
 

@@ -4,6 +4,7 @@
 # Ethernet with the LAN8742 PHY driver, the board link and the small UDP stack of midi/ (net.c), and the USB
 # host for a MIDI controller (usbh_midi.c: the HAL's host controller driver, midi/usbdesc.c).
 set(H745_APP ${CMAKE_CURRENT_LIST_DIR})
+set(SYNTH_ROOT ${CMAKE_CURRENT_LIST_DIR}/../../..) # as in app_cm7.cmake
 set(H745_DRIVERS ${CMAKE_CURRENT_SOURCE_DIR}/../Drivers) # same spelling as mx-generated.cmake (no duplicates)
 set(BSP ${H745_DRIVERS}/BSP/STM32H745I-DISCO)
 set(HAL ${H745_DRIVERS}/STM32H7xx_HAL_Driver/Src)
@@ -50,15 +51,15 @@ target_link_libraries(h745_bsp_m4 PUBLIC stm32cubemx)
 target_compile_options(h745_bsp_m4 PRIVATE -O2)
 
 target_sources(${CMAKE_PROJECT_NAME} PRIVATE ${H745_APP}/m4/app_m4.c ${H745_APP}/m4/gfx.c ${H745_APP}/m4/fonts_gen.c
-    ${H745_APP}/m4/scope_view.c ${CMAKE_CURRENT_SOURCE_DIR}/../../../dsp/core/fft.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/../../../dsp/core/sin_table.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/../../../dsp/core/kit.c
+    ${H745_APP}/m4/scope_view.c ${SYNTH_ROOT}/dsp/core/fft.c
+    ${SYNTH_ROOT}/dsp/core/sin_table.c
+    ${SYNTH_ROOT}/dsp/core/kit.c
     ${H745_APP}/presets_gen.c ${H745_APP}/m4/net.c ${H745_APP}/m4/usbh_midi.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/../../../midi/link.c ${CMAKE_CURRENT_SOURCE_DIR}/../../../midi/udpip.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/../../../midi/midi.c ${CMAKE_CURRENT_SOURCE_DIR}/../../../midi/usbdesc.c)
+    ${SYNTH_ROOT}/midi/link.c ${SYNTH_ROOT}/midi/udpip.c
+    ${SYNTH_ROOT}/midi/midi.c ${SYNTH_ROOT}/midi/usbdesc.c)
 set_source_files_properties(${H745_APP}/m4/gfx.c ${H745_APP}/m4/scope_view.c ${H745_APP}/m4/net.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/../../../midi/link.c ${CMAKE_CURRENT_SOURCE_DIR}/../../../midi/udpip.c PROPERTIES COMPILE_OPTIONS "-O2")
+    ${SYNTH_ROOT}/midi/link.c ${SYNTH_ROOT}/midi/udpip.c PROPERTIES COMPILE_OPTIONS "-O2")
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${H745_APP} ${H745_APP}/m4
-    ${CMAKE_CURRENT_SOURCE_DIR}/../../../dsp ${CMAKE_CURRENT_SOURCE_DIR}/../../../midi)
+    ${SYNTH_ROOT}/dsp ${SYNTH_ROOT}/midi)
 target_link_libraries(${CMAKE_PROJECT_NAME} h745_bsp_m4)
 

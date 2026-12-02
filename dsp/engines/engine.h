@@ -1,6 +1,7 @@
 /* engine.h — the interface every synthesis engine implements, and the engine registry.
- * synth.c only talks to engines through this table: adding an engine = one source file exporting an
- * engine_ops_t + one line in registry.c + one value in synth_engine_t.
+ * synth.c only talks to engines through this table. Adding an engine (docs/adding_an_engine.md) = one source
+ * file exporting an engine_ops_t, its entry in registry.c, its state in registry.h's union, one value in
+ * synth_engine_t and its line in cmake/synth_sources.cmake.
  * Notes, sustain and all-notes/sound-off go through the engine's shared polyphony manager (vpoly). */
 #ifndef ENGINE_H
 #define ENGINE_H

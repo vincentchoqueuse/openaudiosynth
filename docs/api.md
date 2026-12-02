@@ -592,7 +592,7 @@ drum machine engine: 12 instruments on General-MIDI note numbers, four kits: "an
 - `int drums_instrument_for_note(int note)` — Instrument for a MIDI note (GM drum map), or -1.
 
 ## `dsp/engines/engine.h`
-the interface every synthesis engine implements, and the engine registry. synth.c only talks to engines through this table: adding an engine = one source file exporting an engine_ops_t + one line in registry.c + one value in synth_engine_t. Notes, sustain and all-notes/sound-off go through the engine's shared polyphony manager (vpoly).
+the interface every synthesis engine implements, and the engine registry. synth.c only talks to engines through this table. Adding an engine (docs/adding_an_engine.md) = one source file exporting an engine_ops_t, its entry in registry.c, its state in registry.h's union, one value in synth_engine_t and its line in cmake/synth_sources.cmake. Notes, sustain and all-notes/sound-off go through the engine's shared polyphony manager (vpoly).
 - types: `engine_cc_t`, `engine_note_t`, `engine_stage_t`, `engine_ops_t`
 - data: `const engine_ops_t *const engine_registry[SYNTH_ENGINE_COUNT]`
 - `const engine_ops_t *engine_find(const char *name)` — Engine by name, or NULL.

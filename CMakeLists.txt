@@ -59,12 +59,10 @@ target_link_libraries(synth_host_util PUBLIC synth_host_core)
 
 add_executable(synth_link host/synth_link.c) # drives the boards over Ethernet (midi/link.h)
 target_link_libraries(synth_link PRIVATE synth_host_util synth_midi)
-set_target_properties(synth_link PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/host)
 
 # demo sample kits recorded from the drums engine (build-host/kits/synth_*), played by the sampler's patches
 add_executable(kit_demo host/kit_demo.c)
 target_link_libraries(kit_demo PRIVATE synth_host_util)
-set_target_properties(kit_demo PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/host)
 add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/kits/synth_analog.oidk
   COMMAND kit_demo ${CMAKE_BINARY_DIR}/kits DEPENDS kit_demo COMMENT "Recording the demo sample kits")
 add_custom_target(kits_demo ALL DEPENDS ${CMAKE_BINARY_DIR}/kits/synth_analog.oidk)
@@ -73,10 +71,8 @@ add_executable(synth_render host/synth_render.c)
 target_link_libraries(synth_render PRIVATE synth_host_util)
 add_executable(fm6_import host/fm6_import.c)
 target_link_libraries(fm6_import PRIVATE synth_host_util)
-set_target_properties(fm6_import PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/host)
 add_executable(synth_catalog host/synth_catalog.c)
 target_link_libraries(synth_catalog PRIVATE synth_host_util)
-set_target_properties(synth_catalog PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/host)
 
 if(APPLE)
   add_executable(synth_play host/synth_play.c)
@@ -84,7 +80,6 @@ if(APPLE)
     "-framework CoreAudio" "-framework AudioToolbox" "-framework CoreMIDI" "-framework CoreFoundation")
   set_target_properties(synth_play PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/host)
 endif()
-set_target_properties(synth_render PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/host)
 
 # ---- generated documentation, refreshed by every host build: docs/catalog.md and docs/catalog.json (from the
 # descriptor tables, through synth_catalog) and docs/api.md (from the headers, tools/gen_api.py) ----
@@ -108,7 +103,8 @@ add_custom_target(docs ALL DEPENDS ${CMAKE_BINARY_DIR}/docs.stamp)
 # ---- board presets: patches/*.json as a constant table for the STM32 boards (target/h745/app/presets_gen.c) ----
 add_executable(board_presets host/board_presets.c)
 target_link_libraries(board_presets PRIVATE synth_host_util)
-set_target_properties(board_presets PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/host)
+set_target_properties(synth_link kit_demo synth_render fm6_import synth_catalog board_presets
+  PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/host)
 file(GLOB SYNTH_PATCHES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/patches/*.json)
 add_custom_command(
   OUTPUT ${CMAKE_BINARY_DIR}/board_presets.stamp
@@ -127,11 +123,11 @@ foreach(ex minimal automation)
   set_target_properties(example_${ex} PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/examples)
 endforeach()
 
-# ---- tests ----
-enable_testing()
-
 # ---- CLAP plugin (plugin/, SDK headers in third_party/clap) and its test host ----
+enable_testing() # before the plugin: its test host registers a test
 add_subdirectory(plugin)
+
+# ---- tests ----
 file(GLOB TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tests/*.c)
 add_executable(synth_tests ${TEST_SOURCES})
 target_link_libraries(synth_tests PRIVATE synth_host_util synth_midi m)
@@ -142,15 +138,11 @@ foreach(suite ${SUITES})
   add_test(NAME ${suite} COMMAND synth_tests ${suite})
 endforeach()
 
-add_executable(delay_measure tests/tools/delay_measure.c)
-target_link_libraries(delay_measure PRIVATE synth_host_util m)
-set_target_properties(delay_measure PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tests)
-add_executable(drive_measure tests/tools/drive_measure.c)
-target_link_libraries(drive_measure PRIVATE synth_host_util m)
-set_target_properties(drive_measure PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tests)
-add_executable(eq_measure tests/tools/eq_measure.c)
-target_link_libraries(eq_measure PRIVATE synth_host_util m)
-set_target_properties(eq_measure PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tests)
+foreach(tool delay drive eq) # what the web panels draw, measured on the DSP (the web tests below)
+  add_executable(${tool}_measure tests/tools/${tool}_measure.c)
+  target_link_libraries(${tool}_measure PRIVATE synth_host_util m)
+  set_target_properties(${tool}_measure PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tests)
+endforeach()
 
 # Open format: every patch and song validates against spec/schemas and the instrument description
 find_package(Python3 COMPONENTS Interpreter)

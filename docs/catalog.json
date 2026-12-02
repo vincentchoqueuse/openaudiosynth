@@ -4,7 +4,7 @@
   "patch_version": 2,
   "midi": {"pitch_bend": "each engine's bend_range", "cc": {"1": "mod_wheel", "64": "sustain", "120": "all_sound_off", "123": "all_notes_off"}},
   "global": {
-    "description": "master and effect bus, shared by every engine: engine -> chorus -> tape delay -> plate reverb -> master",
+    "description": "master and effect bus, shared by every engine: engine -> the effect rack, in the order of its places (fx_slot1..) -> master",
     "params": {
         "master": {"type": "float", "range": [-60, 6], "default": 0, "unit": "dB", "realtime": false, "role": "master.level", "help": "master output level (after the effects, before the soft clipper)"},
         "chorus_mode": {"type": "enum", "choices": ["off", "I", "II", "I+II", "ensemble"], "default": "off", "realtime": false, "role": "fx.chorus.mode", "help": "chorus: I = slow and deep, II = faster, I+II = both, ensemble = 3-phase string-machine shimmer"},

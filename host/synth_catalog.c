@@ -93,7 +93,7 @@ static void print_json(void)
             first = 0;
         }
     printf("}},\n  \"global\": {\n    \"description\": \"master and effect bus, shared by every engine: "
-           "engine -> chorus -> tape delay -> plate reverb -> master\",\n    \"params\": {\n");
+           "engine -> the effect rack, in the order of its places (fx_slot1..) -> master\",\n    \"params\": {\n");
     for (int g = 0; g < SYNTH_GLOBAL_COUNT; g++) {
         const param_desc_t *d = synth_global_param(g);
         json_param(d, global_cc_for(d), g + 1 == SYNTH_GLOBAL_COUNT);

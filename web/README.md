@@ -65,7 +65,7 @@ node web/test_wasm.mjs                      # smoke test: every patch loads and 
   (one shot, loop held, loop free), seconds or beats, starting shapes. Under it, the routes that envelope drives;
   then every route as a readable row (source → parameter by name, amount shown in the destination's units, via).
 - **Layout**: the sound library on the left (it also picks the instrument); one top bar, read from the left: the Menu (Save, Export sound, Export
-  song, Revert, Share (QR code), Undo / Redo, Shortcuts, Report a bug), a rule, the three views, pills of one width (**Sequence**, **Synth**, **Code**), a rule
+  song, Revert, Share (QR code), Undo / Redo, Shortcuts, Report a bug), a rule, the three views, pills of one width (**Sequence**, **Synth**, **Analyse**), a rule
   and Preset with the sound's name; on the right the
   CPU load (time spent rendering over the audio's time, measured in the worklet) and the output level as meters,
   the volume and Sequencer ▶, each set apart by a rule (play / stop). **Sequence**: Live, wave or spectrum, then the sequencer
@@ -163,7 +163,7 @@ node web/test_wasm.mjs                      # smoke test: every patch loads and 
 | `ui/public/synth-worklet.js` | AudioWorkletProcessor: instantiates the module, handles port messages, renders each quantum |
 | `ui/src/lib/synth.js` | AudioContext, loading, normalized/physical conversions, Web MIDI |
 | `ui/vite.config.js` | serves `synth.wasm` from `build-wasm` and the sounds from `patches/` (index generated), no copies; `POST /api/patches` saves a sound (dev only) |
-| `ui/src/App.svelte` | the page: `Sidebar` + `Library`, `TopBar`, the views `ClipTab` (SequenceTab + PianoRoll), `SynthTab` (InfoPanel, GraphView: the signal on one line; SynthTable on `DataTable`; the `SidePanel` and its bodies StagePanel, ModulatorPanel (MsegEditor, LfoView, RouteList), MacroPanel, KitPanel, AboutPanel; `lib/stages.js`, `lib/routes.js`, `lib/about.js`), `CodeView`, `Analyse` (waveform, spectrum and RMS; `lib/meter.js` for the top bar's meter); `Keyboard` at the bottom; the dialogs |
+| `ui/src/App.svelte` | the page: `Sidebar` + `Library`, `TopBar`, the views `ClipTab` (SequenceTab + PianoRoll), `SynthTab` (GraphView: the signal on one line; SynthTable on `DataTable`; the `SidePanel` and its bodies StagePanel, ModulatorPanel (MsegEditor, LfoView, RouteList), MacroPanel, KitPanel, AboutPanel; `lib/stages.js`, `lib/routes.js`, `lib/about.js`), `CodeView`, `Analyse` (waveform, spectrum and RMS; `lib/meter.js` for the top bar's meter); `Keyboard` at the bottom; the dialogs |
 | `ui/src/lib/*.svelte.js`, `*.js` | state (`session`, `sequence`, `history`, `theme`), data (`engines`, `icons`, `waves`, `mseg`, `kit`, `naming`, `seqExport`), browser storage (`prefs`) |
 
 - The main thread compiles the module and hands it to the worklet. Every API call goes through the worklet's

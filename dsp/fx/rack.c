@@ -449,7 +449,7 @@ static DSP_FAST_CODE void stage_chorus(rack_t *f, float *L, float *R, int n)
     chorus_process(&f->chorus, L, R, L, R, n);
 }
 
-/* delay: parallel send, its wet left pending (added by the reverb after it or by fxbus_flush) */
+/* delay: parallel send, its wet left pending (added by the reverb after it or by flush) */
 static DSP_FAST_CODE void stage_delay(rack_t *f, float *L, float *R, int n)
 {
     float wl[SYNTH_BLOCK], wr[SYNTH_BLOCK];

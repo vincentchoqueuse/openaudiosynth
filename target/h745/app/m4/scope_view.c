@@ -58,7 +58,7 @@ static void draw_wave(int x, int y, int w, int h, uint32_t rgb)
     gfx_fill(x + 8, y + h / 2, w - 16, 1, C_GRID);
     /* trigger: the last rising zero crossing that still leaves SCOPE_SPAN samples after it */
     int start = SCOPE_LEN - SCOPE_SPAN - 1;
-    for (int k = SCOPE_LEN - SCOPE_SPAN - 1; k > SCOPE_LEN / 2; k--)
+    for (int k = SCOPE_LEN - SCOPE_SPAN - 1; k > (int)(SCOPE_LEN / 2); k--)
         if (snap[k - 1] < 0 && snap[k] >= 0) {
             start = k;
             break;

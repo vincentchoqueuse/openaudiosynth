@@ -149,6 +149,17 @@ target_link_libraries(synth_lean_test PRIVATE synth_dsp_lean m)
 set_target_properties(synth_lean_test PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tests)
 add_test(NAME lean COMMAND synth_lean_test)
 
+# the board's screen on the host (target/h745/sim): the M4's screen application as it is, against a made-up M7,
+# saving each screen as an image (tools/board_screens.py, `just screens`); its run is a test that it still draws
+add_executable(h745_screen target/h745/sim/sim.c target/h745/app/m4/app_m4.c target/h745/app/m4/gfx.c
+  target/h745/app/m4/scope_view.c target/h745/app/m4/fonts_gen.c target/h745/app/presets_gen.c)
+target_include_directories(h745_screen PRIVATE target/h745/sim target/h745/app target/h745/app/m4 midi)
+target_compile_options(h745_screen PRIVATE -include ${CMAKE_CURRENT_SOURCE_DIR}/target/h745/sim/sim_mem.h)
+target_compile_definitions(h745_screen PRIVATE GFX_HOST)
+target_link_libraries(h745_screen PRIVATE synth_dsp m)
+set_target_properties(h745_screen PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tests)
+add_test(NAME board_screens COMMAND h745_screen ${CMAKE_BINARY_DIR})
+
 foreach(tool delay drive eq) # what the web panels draw, measured on the DSP (the web tests below)
   add_executable(${tool}_measure tests/tools/${tool}_measure.c)
   target_link_libraries(${tool}_measure PRIVATE synth_host_util m)

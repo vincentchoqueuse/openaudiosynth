@@ -71,6 +71,11 @@ void gfx_fill(int x, int y, int w, int h, uint32_t rgb)
     int x1 = x + w > cx1 ? cx1 : x + w, y1 = y + h > cy1 ? cy1 : y + h;
     if (x0 >= x1 || y0 >= y1)
         return;
+#ifdef GFX_HOST /* the simulator (target/h745/sim): the fill by the CPU */
+    for (int yy = y0; yy < y1; yy++)
+        for (int xx = x0; xx < x1; xx++)
+            frames[back][yy * GFX_W + xx] = rgb565(rgb);
+#else
     __DSB(); /* the CPU's pixels are written before the DMA2D runs */
     DMA2D->CR = DMA2D_R2M;
     DMA2D->OPFCCR = DMA2D_OUTPUT_RGB565;
@@ -81,6 +86,7 @@ void gfx_fill(int x, int y, int w, int h, uint32_t rgb)
     DMA2D->CR |= DMA2D_CR_START;
     for (uint32_t guard = 0; (DMA2D->CR & DMA2D_CR_START) && guard < 1000000u; guard++) {
     }
+#endif
 }
 
 void gfx_round_rect(int x, int y, int w, int h, int r, uint32_t rgb)
@@ -162,6 +168,9 @@ int gfx_text(const font_t *f, int x, int y, const char *s, uint32_t rgb, int max
 
 void gfx_present(void)
 {
+#ifdef GFX_HOST
+    sim_show(frames[back]);
+#else
     __DSB(); /* the whole frame is in the SDRAM before the display reads it */
     for (uint32_t guard = 0; (DMA2D->CR & DMA2D_CR_START) && guard < 1000000u; guard++) {
     }
@@ -169,5 +178,6 @@ void gfx_present(void)
     LTDC->SRCR = LTDC_SRCR_VBR; /* take the new address at the next vertical blanking */
     for (uint32_t t0 = HAL_GetTick(); (LTDC->SRCR & LTDC_SRCR_VBR) && HAL_GetTick() - t0 < 50;) {
     }
+#endif
     back ^= 1;
 }

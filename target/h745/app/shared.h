@@ -14,7 +14,9 @@
 
 #define SHARED_MAGIC_M4 0x4D345359u /* "M4SY" */
 #define SHARED_MAGIC_M7 0x4D375359u /* "M7SY" */
+#ifndef SHARED_ADDR /* (the host simulator of the screen, target/h745/sim, puts it in its own memory) */
 #define SHARED_ADDR 0x38000000u
+#endif
 #define SHARED_SIZE 1024u /* room of the mailbox; the scope follows it */
 #define BENCH_FX_OFF 1u   /* bench_cmd options: chorus, delay and reverb off */
 #define BENCH_OS_1X 2u    /* nonlinear filters without oversampling */
@@ -106,12 +108,14 @@ typedef struct {
 
 /* MIDI and parameter values from the network, pushed by the M4's Ethernet interrupt, popped by the M7 at the
  * start of each audio buffer (midi/linkq.h). */
-#define LINKQ_ADDR (SHARED_ADDR + 0x2800u)
+#define LINKQ_OFFSET 0x2800u
+#define LINKQ_ADDR (SHARED_ADDR + LINKQ_OFFSET)
 #define LINKQ ((linkq_t *)LINKQ_ADDR)
 
 /* A preset received over the network, written by the M4 while no request is pending, read by the M7 when it
  * takes the request req_preset = SHARED_PRESET_NET. Same layout as presets.h's parameters. */
-#define NET_PRESET_ADDR (SHARED_ADDR + 0x3500u)
+#define NET_PRESET_OFFSET 0x3500u
+#define NET_PRESET_ADDR (SHARED_ADDR + NET_PRESET_OFFSET)
 typedef struct {
     uint32_t engine, count;
     char name[LINK_NAME];
@@ -123,8 +127,8 @@ typedef struct {
 #define NET_PRESET ((net_preset_t *)NET_PRESET_ADDR)
 
 #define SHARED_MPU_SIZE 16384u /* mailbox, scope, queue and network preset: the M7's non-cacheable region */
-_Static_assert(SHARED_SIZE + sizeof(scope_t) <= LINKQ_ADDR - SHARED_ADDR, "scope over the queue");
-_Static_assert(LINKQ_ADDR + sizeof(linkq_t) <= NET_PRESET_ADDR, "queue over the network preset");
-_Static_assert(NET_PRESET_ADDR + sizeof(net_preset_t) <= SHARED_ADDR + SHARED_MPU_SIZE, "network preset outside the MPU region");
+_Static_assert(SHARED_SIZE + sizeof(scope_t) <= LINKQ_OFFSET, "scope over the queue");
+_Static_assert(LINKQ_OFFSET + sizeof(linkq_t) <= NET_PRESET_OFFSET, "queue over the network preset");
+_Static_assert(NET_PRESET_OFFSET + sizeof(net_preset_t) <= SHARED_MPU_SIZE, "network preset outside the MPU region");
 
 #endif /* SHARED_H */

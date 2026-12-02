@@ -109,6 +109,37 @@ static uint32_t engine_color(const char *e)
     return 0x9AA5B1u;
 }
 
+/* What the screen calls an instrument (its engine's identifier is for patches and code). */
+static const char *inst_label(const char *e)
+{
+    static const struct {
+        const char *name, *label;
+    } map[] = {{"va", "Analog"},   {"mono", "Mono"},       {"fm6", "FM"},       {"modal", "Modal"}, {"piano", "Piano"},
+               {"drums", "Drums"}, {"sampler", "Sampler"}, {"drone", "Drone"}, {"micro", "Micro"}, {"wt", "Wavetable"}};
+    for (unsigned i = 0; i < sizeof map / sizeof map[0]; i++)
+        if (!strcmp(map[i].name, e))
+            return map[i].label;
+    return e;
+}
+
+/* A preset's name as the screen shows it: without its engine's prefix (the screen already says which instrument),
+ * spaces for underscores, a capital first: "mono_acid_climb" is "Acid climb". */
+static const char *preset_label(const preset_t *p)
+{
+    static char out[40];
+    const char *s = p->name;
+    const size_t el = strlen(p->engine);
+    if (!strncmp(s, p->engine, el) && s[el] == '_' && s[el + 1])
+        s += el + 1;
+    size_t i = 0;
+    for (; s[i] && i < sizeof out - 1; i++)
+        out[i] = s[i] == '_' ? ' ' : s[i];
+    out[i] = 0;
+    if (out[0] >= 'a' && out[0] <= 'z')
+        out[0] = (char)(out[0] - 'a' + 'A');
+    return out;
+}
+
 static void insts_build(void)
 {
     /* the usual families first (subtractive, then FM, physical, drums, the experimental ones), then any other
@@ -220,46 +251,33 @@ static void draw_bar(const status_t *st)
     gfx_fill(0, 0, GFX_W, BAR_H, C_BAR);
     gfx_fill(0, BAR_H, GFX_W, 1, C_LINE);
     if (ui.screen != SCREEN_INSTRUMENTS) {
-        const char *title = ui.screen == SCREEN_SCOPE   ? "signal"
-                            : ui.screen == SCREEN_KNOBS ? "controls"
-                                                        : ui.insts[ui.inst].name;
+        const char *title = ui.screen == SCREEN_SCOPE   ? "Signal"
+                            : ui.screen == SCREEN_KNOBS ? "Controls"
+                                                        : inst_label(ui.insts[ui.inst].name);
         const uint32_t c = ui.screen == SCREEN_PRESETS ? engine_color(ui.insts[ui.inst].name) : C_TEXT;
         int x = gfx_text(&font_big, 12, 12, "<", c, 0);
         gfx_text(&font_title, x + 8, 14, title, C_TEXT, BACK_W - x - 16);
     } else {
-        const int tx = gfx_text(&font_big, 14, 6, "OASynth", C_TEXT, 0); /* x after the title */
-        const int demo = SHARED->demo_playing != 0; /* a tap on the title toggles it */
-        gfx_text(&font_small, 15, 31, demo ? "demo on" : "demo off", demo ? C_OK : C_FAINT, 0);
-        /* the network: cable state, then the sample kit received */
+        gfx_text(&font_title, 14, 6, "OASynth", C_TEXT, 0);
+        /* under the title, what is connected and the demo, each a dot and a word: the cable, the USB controller
+         * (red if it does not answer), the demo arpeggio (a tap on the title toggles it) */
         const net_status_t ns = net_status();
-        const int nx = tx + 10;
-        char line[40];
-        if (ns.kit_count)
-            snprintf(line, sizeof(line), "%s  kit %lu", ns.up ? "LAN" : "no LAN", (unsigned long)ns.kit_count);
-        else
-            snprintf(line, sizeof(line), "%s", ns.up ? "LAN" : "no LAN");
-        gfx_round_rect(nx, 10, 6, 6, 3, ns.up ? C_OK : C_FAINT);
-        gfx_text(&font_small, nx + 10, 7, line, ns.up ? C_DIM : C_FAINT, BACK_W - nx - 14);
-        /* the USB MIDI device: its name once it plays */
         const usbh_midi_status_t us = usbh_midi_status();
-        if (us.state != USBH_MIDI_OFF) {
-            const int on = us.state == USBH_MIDI_RUNNING;
-            const char *what = us.state == USBH_MIDI_EMPTY      ? "no USB"
-                               : us.state == USBH_MIDI_ENUM     ? "USB..."
-                               : us.state == USBH_MIDI_NOT_MIDI ? "USB: not MIDI"
-                               : us.state == USBH_MIDI_ERROR    ? "USB: error"
-                               : us.name[0]                     ? us.name
-                                                                : "USB MIDI";
-            char msg[48];
-            const uint8_t st0 = us.last[0], kind = st0 & 0xF0u;
-            if (on && kind == 0xB0u)
-                snprintf(msg, sizeof(msg), "%s  CC%u=%u ch%u", what, us.last[1], us.last[2], (st0 & 15u) + 1u);
-            else if (on && (kind == 0x90u || kind == 0x80u))
-                snprintf(msg, sizeof(msg), "%s  note %u ch%u", what, us.last[1], (st0 & 15u) + 1u);
-            else
-                snprintf(msg, sizeof(msg), "%s", what);
-            gfx_round_rect(nx, 29, 6, 6, 3, on ? C_OK : us.state == USBH_MIDI_ERROR ? C_ERR : C_FAINT);
-            gfx_text(&font_small, nx + 10, 26, msg, on ? C_DIM : C_FAINT, BACK_W - nx - 14);
+        const int usb_on = us.state == USBH_MIDI_RUNNING, usb_bad = us.state == USBH_MIDI_ERROR || us.state == USBH_MIDI_NOT_MIDI;
+        const int demo = SHARED->demo_playing != 0;
+        const struct {
+            const char *word;
+            int shown;
+            uint32_t dot, text;
+        } states[3] = {{"LAN", 1, ns.up ? C_OK : C_FAINT, ns.up ? C_DIM : C_FAINT},
+                       {"USB", us.state != USBH_MIDI_OFF, usb_on ? C_OK : usb_bad ? C_ERR : C_FAINT, usb_on ? C_DIM : C_FAINT},
+                       {"demo", 1, demo ? C_OK : C_FAINT, demo ? C_DIM : C_FAINT}};
+        int sx = 15;
+        for (int k = 0; k < 3; k++) {
+            if (!states[k].shown)
+                continue;
+            gfx_round_rect(sx, 33, 6, 6, 3, states[k].dot);
+            sx = gfx_text(&font_small, sx + 10, 29, states[k].word, states[k].text, 0) + 12;
         }
     }
 
@@ -269,12 +287,12 @@ static void draw_bar(const status_t *st)
     if (st->playing >= 0 && st->playing < preset_count) {
         const preset_t *p = &presets[st->playing];
         gfx_round_rect(px, 26, 6, 14, 3, engine_color(p->engine));
-        gfx_text(&font_body, px + 12, 24, p->name, C_TEXT, 330 - px);
+        gfx_text(&font_body, px + 12, 24, preset_label(p), C_TEXT, 330 - px);
     } else if (st->playing == SHARED_PLAYING_NET) { /* a preset sent over the network: not in presets[] */
         gfx_round_rect(px, 26, 6, 14, 3, C_TEXT);
         gfx_text(&font_body, px + 12, 24, NET_PRESET->name, C_TEXT, 330 - px);
     } else {
-        gfx_text(&font_body, px, 24, "-", C_DIM, 0);
+        gfx_text(&font_body, px, 24, "nothing yet", C_FAINT, 0);
     }
 
     /* the two views of the preset playing, as tabs: its name opens the controls, the meter the signal */
@@ -325,11 +343,11 @@ static void draw_grid(const status_t *st)
         const int on = j == playing_inst;
         gfx_round_rect(x, y, tw, th, 10, on ? gfx_mix(C_TILE, c, 40) : C_TILE);
         gfx_round_rect(x + 12, y + 14, 4, th - 28, 2, c);
-        gfx_text(&font_title, x + 26, y + th / 2 - 20, ui.insts[j].name, on ? c : C_TEXT, tw - 36);
+        gfx_text(&font_title, x + 26, y + th / 2 - 20, inst_label(ui.insts[j].name), on ? c : C_TEXT, tw - 36);
         char count[24];
         snprintf(count, sizeof(count), "%d preset%s", ui.insts[j].count, ui.insts[j].count > 1 ? "s" : "");
         if (on)
-            gfx_text(&font_small, x + 26, y + th / 2 + 4, presets[st->playing].name, C_TEXT, tw - 36);
+            gfx_text(&font_small, x + 26, y + th / 2 + 4, preset_label(&presets[st->playing]), C_TEXT, tw - 36);
         else
             gfx_text(&font_small, x + 26, y + th / 2 + 4, count, C_DIM, tw - 36);
     }
@@ -348,7 +366,7 @@ static void draw_list(const status_t *st)
         if (playing)
             gfx_round_rect(12, y + 12, 4, ROW_H - 24, 2, over ? C_ERR : c);
         const preset_t *p = &presets[index];
-        gfx_text(&font_body, 26, y + 7, p->name, over ? C_ERR : playing ? c : C_TEXT, 300);
+        gfx_text(&font_body, 26, y + 7, preset_label(p), over ? C_ERR : playing ? c : C_TEXT, 300);
         if (over)
             gfx_text(&font_small, 336, y + 9, "too heavy", C_ERR, 0);
         gfx_text(&font_small, 26, y + 28, p->description, C_DIM, GFX_W - 60);
@@ -391,12 +409,19 @@ static void draw_knobs(const status_t *st)
         const int x = GAP + (k % cols) * (tw + GAP), y = BAR_H + GAP + (k / cols) * (th + GAP);
         const int lit = knob_lit(k, now), named = SHARED->knob_name[k][0] != 0;
         gfx_round_rect(x, y, tw, th, 10, lit ? gfx_mix(C_TILE, c, 70) : C_TILE);
+        /* its number and CC, or, until the knob has reached the value (soft takeover), which way to turn it */
+        const float phys = SHARED->knob_phys[k];
+        float v = SHARED->knob_value[k];
+        v = v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v;
+        const int waiting = named && !SHARED->knob_caught[k] && phys >= 0.0f && phys <= 1.0f;
         char line[24];
-        if (SHARED->knob_cc[k])
+        if (waiting)
+            snprintf(line, sizeof(line), "%d   %s", k + 1, phys < v ? "turn up" : "turn down");
+        else if (SHARED->knob_cc[k])
             snprintf(line, sizeof(line), "%d   CC %u", k + 1, SHARED->knob_cc[k]);
         else
             snprintf(line, sizeof(line), "%d", k + 1);
-        gfx_text(&font_small, x + 10, y + 7, line, C_FAINT, tw - 20);
+        gfx_text(&font_small, x + 10, y + 7, line, waiting ? C_WARN : C_FAINT, tw - 20);
         char name[sizeof SHARED->knob_name[k]], text[sizeof SHARED->knob_text[k]];
         for (size_t i = 0; i < sizeof name; i++)
             name[i] = SHARED->knob_name[k][i];
@@ -407,19 +432,12 @@ static void draw_knobs(const status_t *st)
         if (!named)
             continue;
         gfx_text(&font_title, x + 10, y + 49, text, lit ? C_TEXT : c, tw - 20);
-        float v = SHARED->knob_value[k];
-        v = v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v;
         const int bw = tw - 20, fill = (int)((float)bw * v + 0.5f);
         gfx_round_rect(x + 10, y + th - 16, bw, 6, 3, C_LINE);
         if (fill >= 6)
             gfx_round_rect(x + 10, y + th - 16, fill, 6, 3, c);
-        /* soft takeover: until the knob reaches the value, where it is, and a hint */
-        const float phys = SHARED->knob_phys[k];
-        if (!SHARED->knob_caught[k] && phys >= 0.0f && phys <= 1.0f) {
+        if (waiting) /* where the controller's knob is */
             gfx_fill(x + 10 + (int)((float)(bw - 3) * phys), y + th - 21, 3, 16, C_TEXT);
-            gfx_text(&font_small, x + tw - 10 - gfx_text_width(&font_small, phys < v ? "turn up" : "turn down"), y + 7,
-                     phys < v ? "turn up" : "turn down", C_WARN, 0);
-        }
     }
 }
 
@@ -526,7 +544,7 @@ static void on_tap(int x, int y)
                 open_view(SCREEN_KNOBS);
         } else if (ui.screen == SCREEN_PRESETS && x < BACK_W) {
             show(SCREEN_INSTRUMENTS, 0);
-        } else if (ui.screen == SCREEN_INSTRUMENTS && x < 110) { /* the title: demo arpeggio on / off */
+        } else if (ui.screen == SCREEN_INSTRUMENTS && x < BACK_W) { /* the title and its line: demo arpeggio on / off */
             SHARED->demo_taps++;
             ui.dirty = 1;
         }

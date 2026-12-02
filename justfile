@@ -90,6 +90,10 @@ clean:
 clean-all:
     sh tools/clean.sh --all
 
+# the board's screens as PNG images in build-host/screens, without the board (the M4's application in a simulator)
+screens: build
+    .venv/bin/python tools/board_screens.py --sim build-host/tests/h745_screen
+
 # STM32H745I-DISCO firmware (both cores) in target/h745/build; restores the ST drivers first
 h745 type="Debug":
     sh tools/stm32_drivers.sh h745 >/dev/null

@@ -840,6 +840,145 @@ static DSP_FAST_CODE void voice_mix(micro_t *e, int vi, const micro_block_t *b, 
     }
 }
 
+/* ---------------- one sample of each layer (voice_render below) ---------------- */
+
+/* The pulses at sample i: each one's step on the beat or from the note, its pattern; its slewed gain into what its
+ * open steps open, its inverse's into what its closed steps open (m: main, second sine, noise, low, ortho; applied
+ * at the end of the sample). Returns what the new steps trigger on this very sample: a tick of the noise (its step
+ * envelope), a restart of the noise's own envelope, a hit of the low layer. */
+static inline unsigned pulses_step(micro_voice_t *v, const micro_block_t *blk, int i, float m[5])
+{
+    unsigned events = 0;
+    for (int k = 0; k < MICRO_PULSES; k++) {
+        const int mode = blk->pu_mode[k];
+        if (mode == 0)
+            continue;
+        int ps;
+        if (mode == 1) {
+            ps = blk->pu_step[k][i];
+        } else { /* free: steps of len samples from the note, counted in whole samples */
+            if (v->pu_n[k] >= v->pu_nb[k]) {
+                v->pu_q[k]++;
+                v->pu_nb[k] = pulse_boundary(v->pu_q[k] + 1, blk->pu_len[k]);
+            }
+            ps = (v->pu_q[k] + blk->pu_off[k]) % blk->pu_steps[k];
+            v->pu_n[k]++;
+        }
+        const int open = (int)((blk->pu_pat[k] >> ps) & 1u);
+        if (ps != v->pu_last[k])
+            events |= open ? blk->pu_open[k] : blk->pu_not[k];
+        v->pu_last[k] = (int8_t)ps;
+        const unsigned mo = blk->pu_open[k] & 31u, mn = blk->pu_not[k] & 31u;
+        if (mo) {
+            const float pg = v->pu_g[k] = gate_slew(v->pu_g[k], open ? 1.0f : blk->pu_floor[k], blk->pu_slew[k]);
+            for (int t = 0; t < 5; t++)
+                if (mo & (1u << t))
+                    m[t] *= pg;
+        }
+        if (mn) {
+            const float pg = v->pu_gn[k] = gate_slew(v->pu_gn[k], open ? blk->pu_floor[k] : 1.0f, blk->pu_slew[k]);
+            for (int t = 0; t < 5; t++)
+                if (mn & (1u << t))
+                    m[t] *= pg;
+        }
+    }
+    return events;
+}
+
+/* The noise layer: its generator, under the note's envelope (env) or its own (a tick or a restart on a pulse's
+ * step). */
+static inline float noise_step(micro_voice_t *v, const micro_block_t *blk, float white_k, unsigned events, float env)
+{
+    const int ntype = blk->ntype, nenv = blk->nenv;
+    const float nrate = blk->nrate, nmul = blk->nmul;
+    float x;
+    if (ntype == 0) {
+        x = white_k * dsp_rand_bipolar(&v->noise_rng);
+    } else {
+        v->noise_ph += nrate;
+        if (v->noise_ph >= 1.0f) {
+            v->noise_ph -= 1.0f;
+            if (ntype == 1) {
+                v->noise_hold = dsp_rand_bipolar(&v->noise_rng);
+            } else { /* x^7 + x^6 + 1: a maximal sequence of 127 */
+                const uint32_t bit = ((v->lfsr >> 6) ^ (v->lfsr >> 5)) & 1u;
+                v->lfsr = ((v->lfsr << 1) | bit) & 0x7Fu;
+                v->noise_hold = (v->lfsr & 1u) ? 1.0f : -1.0f;
+            }
+        }
+        x = v->noise_hold;
+    }
+    if ((((events & MICRO_M_NOISE) && nenv == 2) || ((events & MICRO_M_RESTART) && nenv > 0)) && v->gate)
+        v->noise_amp = 1.0f;
+    float ne;
+    if (nenv == 0) {
+        ne = env;
+    } else {
+        ne = v->noise_amp;
+        v->noise_amp *= nmul;
+    }
+    return x * ne;
+}
+
+/* The low layer: a hit on every step a pulse opens it on, then its sine under its own envelope. linc and lseen: its
+ * phase increment and the pitch it was computed for, kept by the caller over the block. */
+static inline float low_step(micro_t *e, micro_voice_t *v, const micro_block_t *blk, unsigned events, float *linc_io,
+                             float *lseen_io)
+{
+    const float inv_sr = blk->inv_sr, ll = blk->ll;
+    const float ldg = blk->ldg, lnorm = blk->lnorm, ldrop = blk->ldrop, lbeat = blk->lbeat, lmix = blk->lmix;
+    float linc = *linc_io, lseen = *lseen_io;
+    if ((events & MICRO_M_HIT) && ll > 0.0f && v->gate) { /* a pulse's step: a hit of the low layer */
+        low_hit(e, v);
+        linc = inc_of(v->low_semi + (v->low_pitch_on ? ldrop : 0.0f), inv_sr);
+    }
+    if (v->low_semi != lseen) { /* a hit moved it (also the note's own, a few lines up) */
+        lseen = v->low_semi;
+        linc = inc_of(lseen + (v->low_pitch_on ? ldrop * v->low_pitch.y : 0.0f), inv_sr);
+    }
+    float w = 0.0f;
+    if (v->low_stage != MICRO_ENV_IDLE) {
+        if (v->low_pitch_on) {
+            linc = inc_of(v->low_semi + ldrop * v->low_pitch.y, inv_sr);
+            if (seg_step(&v->low_pitch)) {
+                v->low_pitch_on = 0;
+                linc = inc_of(v->low_semi, inv_sr);
+            }
+        }
+        const int ended = seg_step(&v->low_amp); /* (first, as the main envelope: a hit sounds on its sample) */
+        float s = fm_sin_pos(v->low_ph);
+        if (lmix > 0.0f) { /* the second sine, an exact number of hertz away: the two interfere */
+            s += lmix * (fm_sin_pos(v->low_ph2) - s);
+            v->low_ph2 = wrap1(v->low_ph2 + dsp_clampf(linc + lbeat, 0.0f, 0.45f));
+        }
+        w = v->low_amp.y * lnorm * fm_tanh(ldg * s);
+        v->low_ph = wrap1(v->low_ph + linc);
+        if (ended)
+            low_next(e, v);
+    }
+    if (v->low_tail != 0.0f) { /* the hit this one cut */
+        w += v->low_tail;
+        const float t = v->low_tail - v->low_tail_d;
+        v->low_tail = t * v->low_tail <= 0.0f ? 0.0f : t;
+    }
+    *linc_io = linc, *lseen_io = lseen;
+    return w;
+}
+
+/* The click's input: an impulse or a decaying noise. */
+static inline float click_step(micro_voice_t *v, float white_k, float click_mul)
+{
+    float c = 0.0f;
+    if (v->click_imp != 0.0f) {
+        c = v->click_imp;
+        v->click_imp = 0.0f;
+    } else if (v->click_amp > 1e-4f) {
+        c = v->click_amp * white_k * dsp_rand_bipolar(&v->noise);
+        v->click_amp *= click_mul;
+    }
+    return c;
+}
+
 static DSP_FAST_CODE void voice_render(micro_t *e, int vi, const micro_block_t *blk, float *L, float *R)
 {
     const int n = SYNTH_BLOCK;
@@ -852,11 +991,10 @@ static DSP_FAST_CODE void voice_render(micro_t *e, int vi, const micro_block_t *
     const int cm = blk->cm, drive_on = blk->drive_on;
     const float click_g = blk->click_g, click_mul = blk->click_mul;
     const float ln = blk->ln;
-    const int ntype = blk->ntype, nfilt = blk->nfilt, nenv = blk->nenv;
+    const int nfilt = blk->nfilt, nenv = blk->nenv;
     const float white_k = fm_rate_gain(e->sr); /* white noise: the same level per Hz at every rate */
-    const float nrate = blk->nrate, nmul = blk->nmul;
     const float ll = blk->ll;
-    const float ldg = blk->ldg, lnorm = blk->lnorm, ldrop = blk->ldrop, lbeat = blk->lbeat, lmix = blk->lmix;
+    const float ldrop = blk->ldrop;
 
     micro_voice_t *v = &e->v[vi];
     const float *vm = vpoly_vmod(&e->poly, vi);
@@ -894,46 +1032,8 @@ static DSP_FAST_CODE void voice_render(micro_t *e, int vi, const micro_block_t *
             v->off_in--;
         }
 
-        /* pulses: each one's step on the beat or from the note, its pattern; its slewed gain into what its open
-         * steps open, its inverse's into what its closed steps open (m, applied at the end of the sample). A new step
-         * acts on this very sample on what it opens: a tick of the noise (its step envelope), a restart of the noise's
-         * own envelope, a hit of the low layer */
-        float m[5] = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f}; /* main, second sine, noise, low, ortho */
-        unsigned events = 0;
-        if (blk->pulses)
-            for (int k = 0; k < MICRO_PULSES; k++) {
-                const int mode = blk->pu_mode[k];
-                if (mode == 0)
-                    continue;
-                int ps;
-                if (mode == 1) {
-                    ps = blk->pu_step[k][i];
-                } else { /* free: steps of len samples from the note, counted in whole samples */
-                    if (v->pu_n[k] >= v->pu_nb[k]) {
-                        v->pu_q[k]++;
-                        v->pu_nb[k] = pulse_boundary(v->pu_q[k] + 1, blk->pu_len[k]);
-                    }
-                    ps = (v->pu_q[k] + blk->pu_off[k]) % blk->pu_steps[k];
-                    v->pu_n[k]++;
-                }
-                const int open = (int)((blk->pu_pat[k] >> ps) & 1u);
-                if (ps != v->pu_last[k])
-                    events |= open ? blk->pu_open[k] : blk->pu_not[k];
-                v->pu_last[k] = (int8_t)ps;
-                const unsigned mo = blk->pu_open[k] & 31u, mn = blk->pu_not[k] & 31u;
-                if (mo) {
-                    const float pg = v->pu_g[k] = gate_slew(v->pu_g[k], open ? 1.0f : blk->pu_floor[k], blk->pu_slew[k]);
-                    for (int t = 0; t < 5; t++)
-                        if (mo & (1u << t))
-                            m[t] *= pg;
-                }
-                if (mn) {
-                    const float pg = v->pu_gn[k] = gate_slew(v->pu_gn[k], open ? blk->pu_floor[k] : 1.0f, blk->pu_slew[k]);
-                    for (int t = 0; t < 5; t++)
-                        if (mn & (1u << t))
-                            m[t] *= pg;
-                }
-            }
+        float m[5] = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
+        const unsigned events = blk->pulses ? pulses_step(v, blk, i, m) : 0;
 
         /* amplitude envelope */
         if (v->stage == MICRO_ENV_ATTACK || v->stage == MICRO_ENV_HOLD || v->stage == MICRO_ENV_DECAY ||
@@ -989,84 +1089,13 @@ static DSP_FAST_CODE void voice_render(micro_t *e, int vi, const micro_block_t *
         xd[i] = od * g;
         xb[i] = b * g;
 
-        /* noise layer: generator, its envelope (a tick or a restart on a pulse's step) */
-        if (ln > 0.0f) {
-            float x;
-            if (ntype == 0) {
-                x = white_k * dsp_rand_bipolar(&v->noise_rng);
-            } else {
-                v->noise_ph += nrate;
-                if (v->noise_ph >= 1.0f) {
-                    v->noise_ph -= 1.0f;
-                    if (ntype == 1) {
-                        v->noise_hold = dsp_rand_bipolar(&v->noise_rng);
-                    } else { /* x^7 + x^6 + 1: a maximal sequence of 127 */
-                        const uint32_t bit = ((v->lfsr >> 6) ^ (v->lfsr >> 5)) & 1u;
-                        v->lfsr = ((v->lfsr << 1) | bit) & 0x7Fu;
-                        v->noise_hold = (v->lfsr & 1u) ? 1.0f : -1.0f;
-                    }
-                }
-                x = v->noise_hold;
-            }
-            if ((((events & MICRO_M_NOISE) && nenv == 2) || ((events & MICRO_M_RESTART) && nenv > 0)) && v->gate)
-                v->noise_amp = 1.0f;
-            float ne;
-            if (nenv == 0) {
-                ne = env;
-            } else {
-                ne = v->noise_amp;
-                v->noise_amp *= nmul;
-            }
-            xn[i] = x * ne;
-        }
+        if (ln > 0.0f)
+            xn[i] = noise_step(v, blk, white_k, events, env);
 
-        /* low layer: a hit on every step a pulse opens it on, then its sine under its own envelope */
-        if (low_live) {
-            if ((events & MICRO_M_HIT) && ll > 0.0f && v->gate) { /* a pulse's step: a hit of the low layer */
-                low_hit(e, v);
-                linc = inc_of(v->low_semi + (v->low_pitch_on ? ldrop : 0.0f), inv_sr);
-            }
-            if (v->low_semi != lseen) { /* a hit moved it (also the note's own, a few lines up) */
-                lseen = v->low_semi;
-                linc = inc_of(lseen + (v->low_pitch_on ? ldrop * v->low_pitch.y : 0.0f), inv_sr);
-            }
-            float w = 0.0f;
-            if (v->low_stage != MICRO_ENV_IDLE) {
-                if (v->low_pitch_on) {
-                    linc = inc_of(v->low_semi + ldrop * v->low_pitch.y, inv_sr);
-                    if (seg_step(&v->low_pitch)) {
-                        v->low_pitch_on = 0;
-                        linc = inc_of(v->low_semi, inv_sr);
-                    }
-                }
-                const int ended = seg_step(&v->low_amp); /* (first, as the main envelope: a hit sounds on its sample) */
-                float s = fm_sin_pos(v->low_ph);
-                if (lmix > 0.0f) { /* the second sine, an exact number of hertz away: the two interfere */
-                    s += lmix * (fm_sin_pos(v->low_ph2) - s);
-                    v->low_ph2 = wrap1(v->low_ph2 + dsp_clampf(linc + lbeat, 0.0f, 0.45f));
-                }
-                w = v->low_amp.y * lnorm * fm_tanh(ldg * s);
-                v->low_ph = wrap1(v->low_ph + linc);
-                if (ended)
-                    low_next(e, v);
-            }
-            if (v->low_tail != 0.0f) { /* the hit this one cut */
-                w += v->low_tail;
-                const float t = v->low_tail - v->low_tail_d;
-                v->low_tail = t * v->low_tail <= 0.0f ? 0.0f : t;
-            }
-            xw[i] = w;
-        }
+        if (low_live)
+            xw[i] = low_step(e, v, blk, events, &linc, &lseen);
 
-        /* click input: an impulse or a decaying noise */
-        float c = 0.0f;
-        if (v->click_imp != 0.0f) {
-            c = v->click_imp;
-            v->click_imp = 0.0f;
-        } else if (v->click_amp > 1e-4f) {
-            c = v->click_amp * white_k * dsp_rand_bipolar(&v->noise);
-            v->click_amp *= click_mul;
-        }
+        const float c = click_step(v, white_k, click_mul);
         ck[i] = c;
 
         /* pulses: their gains, computed at the top of the sample (above), applied to the layers they open */

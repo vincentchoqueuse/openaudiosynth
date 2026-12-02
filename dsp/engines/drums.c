@@ -664,148 +664,174 @@ static const vpoly_ops_t drums_poly_ops = {voice_start, voice_release, voice_lev
 
 /* ---------------- rendering ---------------- */
 
+/* tone: pitch envelopes per block, frequency interpolated per sample */
+static DSP_FAST_CODE void layer_tone(drums_t *e, drum_voice_t *v, float *y)
+{
+    const int n = SYNTH_BLOCK;
+    if (v->mix_tone > 0.0f && v->env_tone > 1e-5f) {
+        const float st0 = v->pe_a_st * v->pe_a + v->pe_b_st * v->pe_b;
+        v->pe_a *= v->pe_a_coef;
+        v->pe_b *= v->pe_b_coef;
+        const float st1 = v->pe_a_st * v->pe_a + v->pe_b_st * v->pe_b;
+        const float k0 = fm_exp2(st0 * (1.0f / 12.0f)) / e->sr, k1 = fm_exp2(st1 * (1.0f / 12.0f)) / e->sr;
+        if (v->ring) { /* osc 1 x osc 2 */
+            float inc0 = v->f[0] * k0, inc1 = v->f[1] * k0;
+            const float d0 = (v->f[0] * k1 - inc0) / (float)n, d1 = (v->f[1] * k1 - inc1) / (float)n;
+            for (int i = 0; i < n; i++) {
+                inc0 += d0, inc1 += d1;
+                v->ph[0] += inc0, v->ph[1] += inc1;
+                if (v->ph[0] >= 1.0f)
+                    v->ph[0] -= 1.0f;
+                if (v->ph[1] >= 1.0f)
+                    v->ph[1] -= 1.0f;
+                if (v->hold_tone > 0)
+                    v->hold_tone--;
+                else
+                    v->env_tone *= v->c_tone;
+                y[i] += fm_sin(v->ph[0]) * fm_sin(v->ph[1]) * v->env_tone * v->mix_tone;
+            }
+        } else {
+            const int hold0 = v->hold_tone;
+            for (int o = 0; o < 2; o++) {
+                if (v->f[o] <= 0.0f)
+                    continue;
+                const float w = o ? v->mix_tone2 : 1.0f;
+                float inc = v->f[o] * k0;
+                const float dinc = (v->f[o] * k1 - inc) / (float)n;
+                float ph = v->ph[o], env = v->env_tone;
+                int hold = hold0;
+                for (int i = 0; i < n; i++) {
+                    inc += dinc;
+                    ph += inc;
+                    if (ph >= 1.0f)
+                        ph -= 1.0f;
+                    float s = fm_sin(ph);
+                    if (v->shape > 0.0f)
+                        s = fm_tanh(s * v->shape) * v->shape_norm;
+                    if (hold > 0)
+                        hold--;
+                    else
+                        env *= v->c_tone;
+                    y[i] += s * env * v->mix_tone * w;
+                }
+                v->ph[o] = ph;
+                if (o == 1 || v->f[1] <= 0.0f) {
+                    v->env_tone = env;
+                    v->hold_tone = hold;
+                }
+            }
+        }
+    }
+}
+
+/* noise (snare wires, beater, clap bursts and tail) */
+static DSP_FAST_CODE void layer_noise(drums_t *e, drum_voice_t *v, float *y)
+{
+    const int n = SYNTH_BLOCK;
+    float t[SYNTH_BLOCK], g[SYNTH_BLOCK];
+    if (v->mix_noise > 0.0f && (v->env_noise > 1e-5f || v->burst_left > 0 || v->env_burst > 1e-5f)) {
+        for (int i = 0; i < n; i++) {
+            if (v->burst_left > 0 && --v->burst_timer <= 0) {
+                v->env_burst = 0.8f + 0.2f * dsp_rand_unipolar(&v->rng);
+                /* irregular spacing: hands never clap at exactly regular intervals */
+                v->burst_timer = (int)((float)v->burst_period * (0.7f + 0.6f * dsp_rand_unipolar(&v->rng)));
+                if (--v->burst_left == 0)
+                    v->env_noise = 0.7f; /* the tail starts with the last burst */
+            }
+            v->env_burst *= v->c_burst;
+            if (v->hold_noise > 0)
+                v->hold_noise--;
+            else
+                v->env_noise *= v->c_noise;
+            v->noise_att = dsp_minf(1.0f, v->noise_att + v->noise_att_step);
+            if (--v->sh_count <= 0) { /* sample-and-hold: sample-rate reduction */
+                v->sh_count = sh_samples(e, v->sh_period);
+                v->sh_val = dsp_rand_bipolar(&v->rng);
+                if (v->qsteps > 0.0f)
+                    v->sh_val = (float)(int32_t)(v->sh_val * v->qsteps + (v->sh_val >= 0.0f ? 0.5f : -0.5f)) / v->qsteps;
+            }
+            t[i] = v->sh_val;
+            g[i] = (v->env_noise + v->env_burst) * v->mix_noise * v->noise_att;
+        }
+        svf_process(&v->f1, t, t, n);
+        if (v->noise_f2)
+            svf_process(&v->f2, t, t, n);
+        for (int i = 0; i < n; i++)
+            y[i] += t[i] * g[i];
+    }
+}
+
+/* metal: detuned squares (+ noise), 6-bit grit, band-pass then high-pass */
+static DSP_FAST_CODE void layer_metal(drums_t *e, drum_voice_t *v, float *y)
+{
+    const int n = SYNTH_BLOCK;
+    float t[SYNTH_BLOCK], g[SYNTH_BLOCK];
+    if (v->mix_metal > 0.0f && v->env_metal + v->env_metal2 > 1e-5f) {
+        for (int i = 0; i < n; i++)
+            t[i] = 0.0f;
+        for (int k = 0; k < v->metal_n; k++) {
+            osc_process(&v->metal[k], g, n);
+            for (int i = 0; i < n; i++)
+                t[i] += g[i];
+        }
+        const float norm = 1.0f / (float)v->metal_n, metal_noise = v->metal_noise * fm_rate_gain(e->sr);
+        for (int i = 0; i < n; i++) {
+            float x = t[i] * norm;
+            if (v->metal_noise > 0.0f)
+                x = x * (1.0f - 0.5f * v->metal_noise) + metal_noise * dsp_rand_bipolar(&v->rng);
+            if (v->qsteps > 0.0f)
+                x = (float)(int32_t)(x * v->qsteps + (x >= 0.0f ? 0.5f : -0.5f)) / v->qsteps;
+            t[i] = x;
+        }
+        svf_process(&v->f1, t, t, n);
+        svf_process(&v->f2, t, t, n);
+        for (int i = 0; i < n; i++) {
+            v->env_metal *= v->c_metal;
+            v->env_metal2 *= v->c_metal2;
+            y[i] += t[i] * (v->env_metal + v->env_metal2) * v->mix_metal * 3.0f; /* filters remove a lot */
+        }
+    }
+}
+
+/* click and resonators */
+static DSP_FAST_CODE void layer_click(drums_t *e, drum_voice_t *v, float *y)
+{
+    const int n = SYNTH_BLOCK;
+    if (v->mix_click > 0.0f && v->env_click > 1e-5f) {
+        if (v->c_click == 0.0f) {
+            /* the shortest click: one sample at the reference rate, the same area at every rate (env_click is
+             * what is left of it) */
+            const float w = e->sr / DSP_REF_SR;
+            for (int i = 0; i < n && v->env_click > 0.0f; i++) {
+                const float left = v->env_click * w, now = dsp_minf(left, 1.0f);
+                y[i] += now * v->mix_click;
+                v->env_click = (left - now) / w;
+            }
+        } else {
+            for (int i = 0; i < n; i++) {
+                y[i] += v->env_click * v->mix_click;
+                v->env_click *= v->c_click;
+            }
+        }
+    }
+    for (int r = 0; r < 2; r++)
+        if (reso_energy(&v->reso[r]) >= 1e-10f)
+            reso_ring(&v->reso[r], y, n);
+}
+
 static DSP_FAST_CODE void voice_render(drums_t *e, int vi, float *L, float *R)
 {
     const int n = SYNTH_BLOCK;
     drum_voice_t *v = &e->v[vi];
-    float y[SYNTH_BLOCK], t[SYNTH_BLOCK], g[SYNTH_BLOCK];
+    float y[SYNTH_BLOCK];
     for (int i = 0; i < n; i++)
         y[i] = 0.0f;
 
     if (v->inst >= 0) {
-        /* tone: pitch envelopes per block, frequency interpolated per sample */
-        if (v->mix_tone > 0.0f && v->env_tone > 1e-5f) {
-            const float st0 = v->pe_a_st * v->pe_a + v->pe_b_st * v->pe_b;
-            v->pe_a *= v->pe_a_coef;
-            v->pe_b *= v->pe_b_coef;
-            const float st1 = v->pe_a_st * v->pe_a + v->pe_b_st * v->pe_b;
-            const float k0 = fm_exp2(st0 * (1.0f / 12.0f)) / e->sr, k1 = fm_exp2(st1 * (1.0f / 12.0f)) / e->sr;
-            if (v->ring) { /* osc 1 x osc 2 */
-                float inc0 = v->f[0] * k0, inc1 = v->f[1] * k0;
-                const float d0 = (v->f[0] * k1 - inc0) / (float)n, d1 = (v->f[1] * k1 - inc1) / (float)n;
-                for (int i = 0; i < n; i++) {
-                    inc0 += d0, inc1 += d1;
-                    v->ph[0] += inc0, v->ph[1] += inc1;
-                    if (v->ph[0] >= 1.0f)
-                        v->ph[0] -= 1.0f;
-                    if (v->ph[1] >= 1.0f)
-                        v->ph[1] -= 1.0f;
-                    if (v->hold_tone > 0)
-                        v->hold_tone--;
-                    else
-                        v->env_tone *= v->c_tone;
-                    y[i] += fm_sin(v->ph[0]) * fm_sin(v->ph[1]) * v->env_tone * v->mix_tone;
-                }
-            } else {
-                const int hold0 = v->hold_tone;
-                for (int o = 0; o < 2; o++) {
-                    if (v->f[o] <= 0.0f)
-                        continue;
-                    const float w = o ? v->mix_tone2 : 1.0f;
-                    float inc = v->f[o] * k0;
-                    const float dinc = (v->f[o] * k1 - inc) / (float)n;
-                    float ph = v->ph[o], env = v->env_tone;
-                    int hold = hold0;
-                    for (int i = 0; i < n; i++) {
-                        inc += dinc;
-                        ph += inc;
-                        if (ph >= 1.0f)
-                            ph -= 1.0f;
-                        float s = fm_sin(ph);
-                        if (v->shape > 0.0f)
-                            s = fm_tanh(s * v->shape) * v->shape_norm;
-                        if (hold > 0)
-                            hold--;
-                        else
-                            env *= v->c_tone;
-                        y[i] += s * env * v->mix_tone * w;
-                    }
-                    v->ph[o] = ph;
-                    if (o == 1 || v->f[1] <= 0.0f) {
-                        v->env_tone = env;
-                        v->hold_tone = hold;
-                    }
-                }
-            }
-        }
-        /* noise (snare wires, beater, clap bursts and tail) */
-        if (v->mix_noise > 0.0f && (v->env_noise > 1e-5f || v->burst_left > 0 || v->env_burst > 1e-5f)) {
-            for (int i = 0; i < n; i++) {
-                if (v->burst_left > 0 && --v->burst_timer <= 0) {
-                    v->env_burst = 0.8f + 0.2f * dsp_rand_unipolar(&v->rng);
-                    /* irregular spacing: hands never clap at exactly regular intervals */
-                    v->burst_timer = (int)((float)v->burst_period * (0.7f + 0.6f * dsp_rand_unipolar(&v->rng)));
-                    if (--v->burst_left == 0)
-                        v->env_noise = 0.7f; /* the tail starts with the last burst */
-                }
-                v->env_burst *= v->c_burst;
-                if (v->hold_noise > 0)
-                    v->hold_noise--;
-                else
-                    v->env_noise *= v->c_noise;
-                v->noise_att = dsp_minf(1.0f, v->noise_att + v->noise_att_step);
-                if (--v->sh_count <= 0) { /* sample-and-hold: sample-rate reduction */
-                    v->sh_count = sh_samples(e, v->sh_period);
-                    v->sh_val = dsp_rand_bipolar(&v->rng);
-                    if (v->qsteps > 0.0f)
-                        v->sh_val = (float)(int32_t)(v->sh_val * v->qsteps + (v->sh_val >= 0.0f ? 0.5f : -0.5f)) / v->qsteps;
-                }
-                t[i] = v->sh_val;
-                g[i] = (v->env_noise + v->env_burst) * v->mix_noise * v->noise_att;
-            }
-            svf_process(&v->f1, t, t, n);
-            if (v->noise_f2)
-                svf_process(&v->f2, t, t, n);
-            for (int i = 0; i < n; i++)
-                y[i] += t[i] * g[i];
-        }
-        /* metal: detuned squares (+ noise), 6-bit grit, band-pass then high-pass */
-        if (v->mix_metal > 0.0f && v->env_metal + v->env_metal2 > 1e-5f) {
-            for (int i = 0; i < n; i++)
-                t[i] = 0.0f;
-            for (int k = 0; k < v->metal_n; k++) {
-                osc_process(&v->metal[k], g, n);
-                for (int i = 0; i < n; i++)
-                    t[i] += g[i];
-            }
-            const float norm = 1.0f / (float)v->metal_n, metal_noise = v->metal_noise * fm_rate_gain(e->sr);
-            for (int i = 0; i < n; i++) {
-                float x = t[i] * norm;
-                if (v->metal_noise > 0.0f)
-                    x = x * (1.0f - 0.5f * v->metal_noise) + metal_noise * dsp_rand_bipolar(&v->rng);
-                if (v->qsteps > 0.0f)
-                    x = (float)(int32_t)(x * v->qsteps + (x >= 0.0f ? 0.5f : -0.5f)) / v->qsteps;
-                t[i] = x;
-            }
-            svf_process(&v->f1, t, t, n);
-            svf_process(&v->f2, t, t, n);
-            for (int i = 0; i < n; i++) {
-                v->env_metal *= v->c_metal;
-                v->env_metal2 *= v->c_metal2;
-                y[i] += t[i] * (v->env_metal + v->env_metal2) * v->mix_metal * 3.0f; /* filters remove a lot */
-            }
-        }
-        /* click and resonators */
-        if (v->mix_click > 0.0f && v->env_click > 1e-5f) {
-            if (v->c_click == 0.0f) {
-                /* the shortest click: one sample at the reference rate, the same area at every rate (env_click is
-                 * what is left of it) */
-                const float w = e->sr / DSP_REF_SR;
-                for (int i = 0; i < n && v->env_click > 0.0f; i++) {
-                    const float left = v->env_click * w, now = dsp_minf(left, 1.0f);
-                    y[i] += now * v->mix_click;
-                    v->env_click = (left - now) / w;
-                }
-            } else {
-                for (int i = 0; i < n; i++) {
-                    y[i] += v->env_click * v->mix_click;
-                    v->env_click *= v->c_click;
-                }
-            }
-        }
-        for (int r = 0; r < 2; r++)
-            if (reso_energy(&v->reso[r]) >= 1e-10f)
-                reso_ring(&v->reso[r], y, n);
+        layer_tone(e, v, y);
+        layer_noise(e, v, y);
+        layer_metal(e, v, y);
+        layer_click(e, v, y);
     }
 
     voice_out(&e->poly, vi, y, n, v->gain * v->pan_l, v->gain * v->pan_r, L, R);

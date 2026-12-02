@@ -104,7 +104,7 @@ DSP_FAST_CODE void tape_process(tape_t *t, float *L, float *R, int n)
     const float inv_n = 1.0f / (float)n, dd = (d1 - d) * inv_n, dm = (m1 - m0) * inv_n;
     t->d_prev = d1;
     float m = m0;
-    const float g = t->gain, norm = t->norm, k = t->lp_k, hiss = t->hiss;
+    const float g = t->gain, norm = t->norm, k = t->lp_k, hiss = t->hiss * fm_rate_gain(t->sr);
     float *ch[2] = {L, R};
     for (int i = 0; i < n; i++) {
         d += dd;

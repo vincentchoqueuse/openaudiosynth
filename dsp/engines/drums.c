@@ -88,6 +88,14 @@ int drums_instrument_for_note(int note)
 
 /* ---------------- set-up helpers ---------------- */
 
+/* The noise's sample-and-hold period, given in samples at the reference rate: the same time at every rate (so a
+ * period of 1, white noise, keeps its level per Hz). */
+static inline int sh_samples(const drums_t *e, int at_ref)
+{
+    const int s = (int)((float)at_ref * e->sr / DSP_REF_SR + 0.5f);
+    return s < 1 ? 1 : s;
+}
+
 static float t60c(const drums_t *e, float t60) { return fm_exp2(-FM_LOG2_1000 / (dsp_maxf(t60, 0.0005f) * e->sr)); }
 static float t60c_block(const drums_t *e, float t60)
 {
@@ -737,7 +745,7 @@ static DSP_FAST_CODE void voice_render(drums_t *e, int vi, float *L, float *R)
                     v->env_noise *= v->c_noise;
                 v->noise_att = dsp_minf(1.0f, v->noise_att + v->noise_att_step);
                 if (--v->sh_count <= 0) { /* sample-and-hold: sample-rate reduction */
-                    v->sh_count = v->sh_period;
+                    v->sh_count = sh_samples(e, v->sh_period);
                     v->sh_val = dsp_rand_bipolar(&v->rng);
                     if (v->qsteps > 0.0f)
                         v->sh_val = (float)(int32_t)(v->sh_val * v->qsteps + (v->sh_val >= 0.0f ? 0.5f : -0.5f)) / v->qsteps;
@@ -760,11 +768,11 @@ static DSP_FAST_CODE void voice_render(drums_t *e, int vi, float *L, float *R)
                 for (int i = 0; i < n; i++)
                     t[i] += g[i];
             }
-            const float norm = 1.0f / (float)v->metal_n;
+            const float norm = 1.0f / (float)v->metal_n, metal_noise = v->metal_noise * fm_rate_gain(e->sr);
             for (int i = 0; i < n; i++) {
                 float x = t[i] * norm;
                 if (v->metal_noise > 0.0f)
-                    x = x * (1.0f - 0.5f * v->metal_noise) + v->metal_noise * dsp_rand_bipolar(&v->rng);
+                    x = x * (1.0f - 0.5f * v->metal_noise) + metal_noise * dsp_rand_bipolar(&v->rng);
                 if (v->qsteps > 0.0f)
                     x = (float)(int32_t)(x * v->qsteps + (x >= 0.0f ? 0.5f : -0.5f)) / v->qsteps;
                 t[i] = x;
@@ -778,11 +786,23 @@ static DSP_FAST_CODE void voice_render(drums_t *e, int vi, float *L, float *R)
             }
         }
         /* click and resonators */
-        if (v->mix_click > 0.0f && v->env_click > 1e-5f)
-            for (int i = 0; i < n; i++) {
-                y[i] += v->env_click * v->mix_click; /* add first: c_click = 0 gives a single-sample click */
-                v->env_click *= v->c_click;
+        if (v->mix_click > 0.0f && v->env_click > 1e-5f) {
+            if (v->c_click == 0.0f) {
+                /* the shortest click: one sample at the reference rate, the same area at every rate (env_click is
+                 * what is left of it) */
+                const float w = e->sr / DSP_REF_SR;
+                for (int i = 0; i < n && v->env_click > 0.0f; i++) {
+                    const float left = v->env_click * w, now = dsp_minf(left, 1.0f);
+                    y[i] += now * v->mix_click;
+                    v->env_click = (left - now) / w;
+                }
+            } else {
+                for (int i = 0; i < n; i++) {
+                    y[i] += v->env_click * v->mix_click;
+                    v->env_click *= v->c_click;
+                }
             }
+        }
         for (int r = 0; r < 2; r++)
             if (reso_energy(&v->reso[r]) >= 1e-10f)
                 reso_ring(&v->reso[r], y, n);

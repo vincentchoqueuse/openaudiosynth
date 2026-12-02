@@ -325,7 +325,8 @@ static DSP_FAST_CODE void voice_render(drone_t *e, int vi, float *L, float *R)
     if (g_air > 1e-5f) {
         const float q = dsp_lerp(1.0f, dsp_lerp(22.0f, 4.0f, t), p[DRN_P_AIR_RESO]);
         const float h_air[2] = {dsp_lerp(6.0f, 2.0f, t), dsp_lerp(11.0f, 3.0f, t)};
-        const float gq = g_air * 5.0f * fm_sqrt(q); /* sharper = narrower: same loudness */
+        /* sharper = narrower: same loudness; and the same noise per Hz at every rate */
+        const float gq = g_air * 5.0f * fm_sqrt(q) * fm_rate_gain(e->sr);
         const float air_shift = fm_exp2(p[DRN_P_AIR_TONE]);
         for (int i = 0; i < n; i++)
             tmp[i] = dsp_rand_bipolar(&v->noise);

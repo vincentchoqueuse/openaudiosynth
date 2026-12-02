@@ -358,11 +358,11 @@ static DSP_FAST_CODE void voice_render(wt_t *e, int vi, float *L, float *R)
         dsp_ramp_mac(x, oa, v->lvl_prev[0], lvl[0], n);
     }
     if (lvl[3] > 0.0f || v->lvl_prev[3] > 0.0f) {
-        const float d = (lvl[3] - v->lvl_prev[3]) / (float)n;
+        const float d = (lvl[3] - v->lvl_prev[3]) / (float)n, noise_k = fm_rate_gain(e->sr);
         float g = v->lvl_prev[3];
         for (int i = 0; i < n; i++) {
             g += d;
-            x[i] += g * dsp_rand_bipolar(&v->rng);
+            x[i] += g * noise_k * dsp_rand_bipolar(&v->rng);
         }
     }
     for (int k = 0; k < 4; k++)

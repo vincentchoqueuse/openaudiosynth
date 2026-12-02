@@ -431,7 +431,9 @@ static DSP_FAST_CODE void voice_render(modal_t *e, int vi, float vol0, float vol
     if (full || (pitch_moved && !retune_coeffs(e, v, vpoly_note(&e->poly, vi))))
         build_coeffs(e, v, vpoly_note(&e->poly, vi));
 
-    /* excitation: strike pulse + noise burst, and the bow */
+    /* excitation: strike pulse + noise burst, and the bow. The modes take the burst per sample, so it is divided by
+     * the rate gain to ring as loud at every rate (the bow's gains already hold its power: g_bow) */
+    const float noise_g = 0.25f / fm_rate_gain(e->sr), rosin_k = fm_rate_coef(0.3f, e->sr);
     int strike = 0;
     for (int i = 0; i < n; i++) {
         float x = 0.0f;
@@ -442,7 +444,7 @@ static DSP_FAST_CODE void voice_render(modal_t *e, int vi, float vol0, float vol
             strike = 1;
         }
         if (v->noise_env > 1e-5f) {
-            x += v->noise_env * dsp_rand_bipolar(&v->rng) * 0.25f;
+            x += v->noise_env * dsp_rand_bipolar(&v->rng) * noise_g;
             v->noise_env *= v->noise_decay;
             strike = 1;
         }
@@ -456,7 +458,7 @@ static DSP_FAST_CODE void voice_render(modal_t *e, int vi, float vol0, float vol
         const float b0 = v->bow_env, b1 = b0 + (bow_target - b0) * k;
         v->bow_env = b1;
         for (int i = 0; i < n; i++) {
-            v->lp += (dsp_rand_bipolar(&v->rng) - v->lp) * 0.3f; /* soft, rosin-like noise */
+            v->lp += (dsp_rand_bipolar(&v->rng) - v->lp) * rosin_k; /* soft, rosin-like noise */
             eb[i] = v->lp * (b0 + (b1 - b0) * (float)(i + 1) / (float)n) * 2.0f;
         }
     }

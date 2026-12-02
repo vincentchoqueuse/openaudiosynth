@@ -55,6 +55,10 @@ play engine="va": build
 golden: build
     .venv/bin/python tools/golden.py --render build-host/host/synth_render --update
 
+# the sound must not depend on the sample rate: every patch at 44.1 and 96 kHz against 48 kHz (`just rates va_air` for details)
+rates *names: build
+    .venv/bin/python tools/check_rates.py --render build-host/host/synth_render {{names}}
+
 # tag every sound from what it sounds like (tools/autotag.py): `just autotag` shows the changes, `just autotag --write` writes them
 autotag *args: build
     .venv/bin/python tools/autotag.py {{args}}

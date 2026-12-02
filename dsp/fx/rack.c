@@ -222,8 +222,11 @@ void rack_init(rack_t *f, float sr, float *mem, size_t mem_floats, float max_del
 
     /* the shimmer's line from the end of the arena */
     f->sh_buf = 0;
-    if (mem && mem_floats > RACK_SHIMMER_LEN) {
-        mem_floats -= RACK_SHIMMER_LEN;
+    f->sh_len = RACK_SHIMMER_LEN; /* the same window in time at higher rates: the next power of two */
+    while ((float)f->sh_len * DSP_REF_SR < (float)RACK_SHIMMER_LEN * sr && f->sh_len < RACK_SHIMMER_LEN * 4)
+        f->sh_len *= 2;
+    if (mem && mem_floats > (size_t)f->sh_len) {
+        mem_floats -= (size_t)f->sh_len;
         f->sh_buf = mem + mem_floats;
     }
     /* reverb first (it defines the sound most), shrinking its size if the arena is small */
@@ -257,7 +260,7 @@ void rack_init(rack_t *f, float sr, float *mem, size_t mem_floats, float max_del
     f->delay_idle_s = f->reverb_idle_s = IDLE_AFTER_S; /* idle until used */
     f->dirty = 1;
     f->pending = 0;
-    for (int i = 0; f->sh_buf && i < RACK_SHIMMER_LEN; i++)
+    for (int i = 0; f->sh_buf && i < f->sh_len; i++)
         f->sh_buf[i] = 0.0f;
     for (int i = 0; i < SYNTH_BLOCK; i++)
         f->sh_fb[i] = 0.0f;
@@ -272,7 +275,7 @@ static void set_shimmer(rack_t *f, float amount, float semitones)
 {
     f->sh_amount = dsp_clampf(amount, 0.0f, 1.0f);
     /* a tap whose delay shrinks by (ratio - 1) samples per sample reads the line `ratio` times faster */
-    f->sh_rate = (fm_exp2(semitones * (1.0f / 12.0f)) - 1.0f) * (1.0f / (float)(RACK_SHIMMER_LEN - 8));
+    f->sh_rate = (fm_exp2(semitones * (1.0f / 12.0f)) - 1.0f) * (1.0f / (float)(f->sh_len - 8));
 }
 
 static void set_tape(rack_t *f)
@@ -504,7 +507,7 @@ static DSP_FAST_CODE void stage_reverb(rack_t *f, float *L, float *R, int n)
     if (shimmer) {
         /* the gain of the loop follows the decay: a long tail returns less at each pass (its reverb gives more
          * back), so the amount means the same at every decay and the loop cannot run away */
-        const float dc = f->p[RACK_P_REVERB_DECAY], win = (float)(RACK_SHIMMER_LEN - 8);
+        const float dc = f->p[RACK_P_REVERB_DECAY], win = (float)(f->sh_len - 8);
         const float g = f->sh_amount * dsp_minf(SHIMMER_K * (1.0f - dc), 0.7f);
         for (int i = 0; i < n; i++) {
             f->sh_buf[f->sh_w] = 0.5f * (wl[i] + wr[i]);
@@ -513,10 +516,10 @@ static DSP_FAST_CODE void stage_reverb(rack_t *f, float *L, float *R, int n)
             for (int k = 0; k < 2; k++) {
                 const float ph = fm_frac(f->sh_ph + 0.5f * (float)k);
                 const float d = 2.0f + win * (1.0f - ph);
-                y += dsp_ring_lerp(f->sh_buf, RACK_SHIMMER_LEN - 1, f->sh_w, d) * (0.5f - 0.5f * fm_cos(ph));
+                y += dsp_ring_lerp(f->sh_buf, f->sh_len - 1, f->sh_w, d) * (0.5f - 0.5f * fm_cos(ph));
             }
             f->sh_fb[i] = fm_tanh(g * y);
-            f->sh_w = (f->sh_w + 1) & (RACK_SHIMMER_LEN - 1);
+            f->sh_w = (f->sh_w + 1) & (f->sh_len - 1);
         }
         f->sh_run = 1;
     } else

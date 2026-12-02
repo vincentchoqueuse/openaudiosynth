@@ -68,7 +68,7 @@ static inline int rack_slot_param(int k)
                                                                                            : RACK_P_SLOT_13 + k - 12;
 }
 
-#define RACK_SHIMMER_LEN 4096 /* a power of two: the transposer's window, in samples */
+#define RACK_SHIMMER_LEN 4096 /* a power of two: the transposer's window, in samples at 48 kHz (85 ms) */
 
 typedef struct {
     float sr;
@@ -98,7 +98,8 @@ typedef struct {
     int dirty;
     float pl[SYNTH_BLOCK], pr[SYNTH_BLOCK]; /* echoes of this block not added to the signal yet */
     /* shimmer: the reverb's own output, transposed, comes back into it (a block late) */
-    float *sh_buf, sh_fb[SYNTH_BLOCK]; /* the transposer's line: the last RACK_SHIMMER_LEN floats of the arena */
+    float *sh_buf, sh_fb[SYNTH_BLOCK]; /* the transposer's line: the last sh_len floats of the arena */
+    int sh_len;                        /* RACK_SHIMMER_LEN, doubled at 96 kHz and above */
     float sh_amount, sh_rate, sh_ph; /* 0..1; delay slope (ratio - 1) / window per sample; phase of the two taps */
     int sh_w, sh_run;
     int pending;

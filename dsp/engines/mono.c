@@ -190,6 +190,7 @@ static void mono_init(void *st, float sr)
         osc_reset(&e->osc_shark[k], 0.33f * (float)k);
     }
     noise_init(&e->noise, 0x5A5Au);
+    noise_set_rate(&e->noise, sr);
     e->pink[0] = e->pink[1] = e->pink[2] = 0.0f;
     e->mod_noise = e->lfo_phase = 0.0f;
     e->fb_state[0] = e->fb_state[1] = 0.0f;

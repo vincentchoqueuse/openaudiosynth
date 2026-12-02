@@ -457,7 +457,9 @@ static void board_build(piano_t *e)
             e->board_g[ch][k] = g;
             power += g * g / (2.0f * (1.0f - r * r)); /* the resonance's power gain on white noise */
         }
-        const float norm = fm_rsqrt(power);
+        /* (white noise spreads over the whole band, the strings do not: at another rate the same noise gain is another
+         * gain on the strings, so the noise gain is taken at the reference rate) */
+        const float norm = fm_rsqrt(power * (sr / DSP_REF_SR));
         for (int k = 0; k < PIANO_BOARD; k++)
             e->board_g[ch][k] *= norm;
     }

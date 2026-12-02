@@ -120,4 +120,25 @@ static inline float fm_tanh(float x)
     return dsp_clampf(x * (27.0f + x2) / (27.0f + 9.0f * x2), -1.0f, 1.0f);
 }
 
+/* ---- what depends on the sample rate by nature ----
+ * The sounds were tuned at DSP_REF_SR; at that rate the two functions below return their argument's own value, exactly. */
+#define DSP_REF_SR 48000.0f
+
+/* Gain that keeps per-sample white noise at the same level per Hz at every rate: sqrt(sr / ref). Multiply noise that
+ * goes to the output or through a filter of unit gain; divide noise that drives resonators whose input gain is per
+ * sample (their ringing grows with the number of samples). */
+static inline float fm_rate_gain(float sample_rate)
+{
+    const float r = sample_rate / DSP_REF_SR;
+    return r == 1.0f ? 1.0f : fm_sqrt(r);
+}
+
+/* A per-step smoothing coefficient (y += k (x - y)) tuned at the reference rate, for the same time constant at this
+ * rate (or at this block rate). */
+static inline float fm_rate_coef(float k, float sample_rate)
+{
+    const float r = DSP_REF_SR / sample_rate;
+    return r == 1.0f ? k : 1.0f - fm_pow(1.0f - k, r);
+}
+
 #endif /* FASTMATH_H */

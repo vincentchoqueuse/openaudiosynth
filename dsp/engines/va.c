@@ -170,6 +170,7 @@ static void va_init(void *st, float sample_rate)
         unison_init(&v->uni[1], sample_rate, 0x4001u + 2u * (uint32_t)i);
         v->stereo = 0;
         noise_init(&v->noise, 0x1000u + (uint32_t)i);
+        noise_set_rate(&v->noise, sample_rate);
         vfilter_init(&v->f1, sample_rate);
         vfilter_init(&v->f2, sample_rate);
 #if VA_STEREO

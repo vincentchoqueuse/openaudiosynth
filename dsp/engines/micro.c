@@ -853,6 +853,7 @@ static DSP_FAST_CODE void voice_render(micro_t *e, int vi, const micro_block_t *
     const float click_g = blk->click_g, click_mul = blk->click_mul;
     const float ln = blk->ln;
     const int ntype = blk->ntype, nfilt = blk->nfilt, nenv = blk->nenv;
+    const float white_k = fm_rate_gain(e->sr); /* white noise: the same level per Hz at every rate */
     const float nrate = blk->nrate, nmul = blk->nmul;
     const float ll = blk->ll;
     const float ldg = blk->ldg, lnorm = blk->lnorm, ldrop = blk->ldrop, lbeat = blk->lbeat, lmix = blk->lmix;
@@ -992,7 +993,7 @@ static DSP_FAST_CODE void voice_render(micro_t *e, int vi, const micro_block_t *
         if (ln > 0.0f) {
             float x;
             if (ntype == 0) {
-                x = dsp_rand_bipolar(&v->noise_rng);
+                x = white_k * dsp_rand_bipolar(&v->noise_rng);
             } else {
                 v->noise_ph += nrate;
                 if (v->noise_ph >= 1.0f) {

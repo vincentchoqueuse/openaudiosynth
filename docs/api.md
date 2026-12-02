@@ -47,7 +47,7 @@ definitions shared by the whole engine: block size, memory placement (DTCM/ITCM 
 
 ## `dsp/core/fastmath.h`
 fast math functions for the audio path, with no libm calls. Sine: 2048-point table + linear interpolation (error < 1.2e-6). exp2: rounding + 6th-order Taylor on [-0.5, 0.5] (relative error < 3e-7); log2: atanh series; tanh: (3,2) Pade approximant, clamped to +/-1 beyond |x| = 3.
-- constants: `FM_SIN_BITS` = 11, `FM_SIN_SIZE`, `FM_TWO_PI`, `FM_LN2`, `FM_LOG2E`
+- constants: `FM_SIN_BITS` = 11, `FM_SIN_SIZE`, `FM_TWO_PI`, `FM_LN2`, `FM_LOG2E`, `DSP_REF_SR` = 48000.0f
 - data: `const float fm_sin_table[FM_SIN_SIZE + 1]`
 - `float fm_frac(float x)` — Fractional part in [0, 1). Assumes |x| < 2^31.
 - `float fm_sin(float phase)` — sin(2*pi*phase), phase expressed in cycles (any value).
@@ -65,6 +65,8 @@ fast math functions for the audio path, with no libm calls. Sine: 2048-point tab
 - `float fm_lin2db(float g)`
 - `float fm_tan_pi(float x)` — tan(pi*x) for x in [0, 0.49] (prewarping for TPT filters).
 - `float fm_tanh(float x)` — tanh(x): (3,2) Pade, continuous and with zero derivative at |x| = 3.
+- `float fm_rate_gain(float sample_rate)` — Gain that keeps per-sample white noise at the same level per Hz at every rate: sqrt(sr / ref). Multiply noise that goes to the output or through a filter of unit gain; divide noise that drives resonators whose input g...
+- `float fm_rate_coef(float k, float sample_rate)` — A per-step smoothing coefficient (y += k (x - y)) tuned at the reference rate, for the same time constant at this rate (or at this block rate).
 
 ## `dsp/core/fft.h`
 in-place complex radix-2 FFT for init-time work (band-limiting wavetables). Not for the audio path. Twiddles come from the fastmath sine table (no libm), error ~1e-6. Reference: Cooley & Tukey (1965), iterative decimation in time with bit-reversal permutation.
@@ -95,9 +97,10 @@ one FM operator: sine oscillator with a phase-modulation input (phase modulation
 - `float fm_op_tick(fm_op_t *o, float pm)` — One sample with phase modulation pm (cycles).
 
 ## `dsp/osc/noise.h`
-uniform white noise in [-1, 1) via xorshift32 (Marsaglia 2003). Deterministic: same seed -> bit-identical sequence.
+uniform white noise in [-1, 1) (times its rate gain) via xorshift32 (Marsaglia 2003). Deterministic: same seed -> bit-identical sequence.
 - types: `noise_t`
 - `void noise_init(noise_t *z, uint32_t seed)`
+- `void noise_set_rate(noise_t *z, float sample_rate)` — The same level per Hz at every sample rate (fm_rate_gain): without it the same level per sample.
 - `void noise_process(noise_t *z, float *restrict out, int n)`
 
 ## `dsp/osc/ortho.h`

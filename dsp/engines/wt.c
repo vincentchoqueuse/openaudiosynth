@@ -275,24 +275,19 @@ static wt_osc_set_t osc_settings(const float *p, int o, float pitch, const float
     return s;
 }
 
-static DSP_FAST_CODE void voice_render(wt_t *e, int vi, float *L, float *R)
+/* The modulation matrix of a voice for the block: its sources (the envelopes' values at the block's end, the two
+ * LFOs, the note) into dst, in each destination's units. */
+static void matrix(wt_t *e, wt_voice_t *v, float amp_env, float env2, float dst[WT_DST_COUNT])
 {
     const int n = SYNTH_BLOCK;
     const float *p = e->p;
-    wt_voice_t *v = &e->v[vi];
-    float x[SYNTH_BLOCK], env[SYNTH_BLOCK], e2[SYNTH_BLOCK], sub[SYNTH_BLOCK], ob[SYNTH_BLOCK], oa[SYNTH_BLOCK];
-    const float inv_sr = 1.0f / e->sr;
-
-    /* control: envelopes, LFOs, matrix */
-    adsr_process(&v->amp, env, n);
-    adsr_process(&v->env2, e2, n);
     static const lfo_wave_t waves[5] = {LFO_SINE, LFO_TRI, LFO_SAW, LFO_SQUARE, LFO_SH};
     lfo_set(&v->lfo[0], p[WT_P_LFO1_RATE], waves[(int)p[WT_P_LFO1_WAVE]]);
     lfo_set(&v->lfo[1], p[WT_P_LFO2_RATE], waves[(int)p[WT_P_LFO2_WAVE]]);
-    float src[WT_SRC_COUNT], dst[WT_DST_COUNT];
+    float src[WT_SRC_COUNT];
     src[WT_SRC_NONE] = 0.0f;
-    src[WT_SRC_ENV2] = e2[n - 1];
-    src[WT_SRC_AMP_ENV] = env[n - 1];
+    src[WT_SRC_ENV2] = env2;
+    src[WT_SRC_AMP_ENV] = amp_env;
     src[WT_SRC_LFO1] = lfo_advance(&v->lfo[0], n);
     src[WT_SRC_LFO2] = lfo_advance(&v->lfo[1], n);
     src[WT_SRC_VELOCITY] = v->vel;
@@ -302,30 +297,24 @@ static DSP_FAST_CODE void voice_render(wt_t *e, int vi, float *L, float *R)
     modmatrix_eval(e->slots, WT_SLOTS, src, WT_SRC_COUNT, dst, WT_DST_COUNT);
     for (int d = 1; d < WT_DST_COUNT; d++)
         dst[d] *= dst_scale[d];
+}
 
-    /* pitch */
-    if (p[WT_P_GLIDE] > 0.0f)
-        v->pitch += ((float)v->note - v->pitch) * voice_glide_coef(p[WT_P_GLIDE], n, e->sr);
-    else
-        v->pitch = (float)v->note;
-    const float *vm = vpoly_vmod(&e->poly, vi); /* per-voice modulation, microtuning, MPE */
-    const float pitch = v->pitch + e->bend * p[WT_P_BEND_RANGE] + dst[WT_DST_PITCH] + vm[VM_PITCH];
-
-    /* mix levels for this block (ramped from the previous ones) */
-    float lvl[4] = {p[WT_OSC(0, WT_O_LEVEL)] + dst[WT_DST_A_LEVEL], p[WT_OSC(1, WT_O_LEVEL)] + dst[WT_DST_B_LEVEL],
-                    p[WT_P_SUB] + dst[WT_DST_SUB], p[WT_P_NOISE] + dst[WT_DST_NOISE]};
-    static const int zp[4] = {WT_P_A_ZONE, WT_P_B_ZONE, WT_P_SUB_ZONE, WT_P_NOISE_ZONE}; /* each one's MIDI filter */
-    for (int k = 0; k < 4; k++)
-        lvl[k] = dsp_clampf(lvl[k], 0.0f, 1.0f) *
-                 keyzone_weight((int)p[zp[k]], (float)v->note, p[zp[k] + 1], p[zp[k] + 2], p[zp[k] + 3]);
+/* The sources of a voice into x at their levels over the block (lvl: oscillator A, B, the sub, the noise, ramped
+ * from the previous block's): the sub (also what B may be warped by), B (also what A may be warped by), A, the
+ * noise. A sub routed after the filter is left in `sub` for the caller. Returns whether the sub ran. */
+static DSP_FAST_CODE int sources(wt_t *e, wt_voice_t *v, float pitch, const float *dst, float timbre, const float *lvl,
+                                 float *x, float *sub)
+{
+    const int n = SYNTH_BLOCK;
+    const float *p = e->p;
+    const float inv_sr = 1.0f / e->sr;
+    float ob[SYNTH_BLOCK], oa[SYNTH_BLOCK];
     const int a_mode = (int)p[WT_OSC(0, WT_O_WARP_MODE)], b_mode = (int)p[WT_OSC(1, WT_O_WARP_MODE)];
     const int a_uses_b = a_mode == WT_WARP_FM || a_mode == WT_WARP_RING;
     const int b_uses_sub = b_mode == WT_WARP_FM || b_mode == WT_WARP_RING;
     const int need_b = lvl[1] > 0.0f || v->lvl_prev[1] > 0.0f || a_uses_b;
     const int need_sub = lvl[2] > 0.0f || v->lvl_prev[2] > 0.0f || (need_b && b_uses_sub);
     const int sub_direct = (int)p[WT_P_SUB_ROUTE]; /* the sub joins after the filter */
-    const float sub_from = v->lvl_prev[2];
-
     for (int i = 0; i < n; i++)
         x[i] = 0.0f;
     if (need_sub) {
@@ -342,7 +331,7 @@ static DSP_FAST_CODE void voice_render(wt_t *e, int vi, float *L, float *R)
             dsp_ramp_mac(x, sub, v->lvl_prev[2], lvl[2], n);
     }
     if (need_b) {
-        const wt_osc_set_t s = osc_settings(p, 1, pitch, dst, WT_DST_B_POS, vm[VM_TIMBRE]);
+        const wt_osc_set_t s = osc_settings(p, 1, pitch, dst, WT_DST_B_POS, timbre);
         for (int i = 0; i < n; i++)
             ob[i] = 0.0f;
         wt_osc_process(&v->osc[1], wt_factory_table(e->bank, e->bank_count, (int)p[WT_OSC(1, WT_O_TABLE)]), &s, inv_sr,
@@ -350,7 +339,7 @@ static DSP_FAST_CODE void voice_render(wt_t *e, int vi, float *L, float *R)
         dsp_ramp_mac(x, ob, v->lvl_prev[1], lvl[1], n);
     }
     if (lvl[0] > 0.0f || v->lvl_prev[0] > 0.0f) {
-        const wt_osc_set_t s = osc_settings(p, 0, pitch, dst, WT_DST_A_POS, vm[VM_TIMBRE]);
+        const wt_osc_set_t s = osc_settings(p, 0, pitch, dst, WT_DST_A_POS, timbre);
         for (int i = 0; i < n; i++)
             oa[i] = 0.0f;
         wt_osc_process(&v->osc[0], wt_factory_table(e->bank, e->bank_count, (int)p[WT_OSC(0, WT_O_TABLE)]), &s, inv_sr,
@@ -365,15 +354,18 @@ static DSP_FAST_CODE void voice_render(wt_t *e, int vi, float *L, float *R)
             x[i] += g * noise_k * dsp_rand_bipolar(&v->rng);
         }
     }
-    for (int k = 0; k < 4; k++)
-        v->lvl_prev[k] = lvl[k];
+    return need_sub;
+}
 
-    /* filter */
+/* The filter of a voice, in place (pitch: for the key tracking). */
+static DSP_FAST_CODE void voice_filter(wt_voice_t *v, const float *p, float pitch, const float *dst, float bright, float *x)
+{
+    const int n = SYNTH_BLOCK;
     const int ftype = (int)p[WT_P_FILTER_TYPE];
     const int combing = ftype == 6 || ftype == 7;
     if (ftype > 0) {
         const float oct = fm_log2(p[WT_P_CUTOFF]) + p[WT_P_KEYTRACK] * (pitch - 60.0f) * (1.0f / 12.0f) + dst[WT_DST_CUTOFF] +
-                          vm[VM_BRIGHT];
+                          bright;
         const float cut = fm_exp2(dsp_clampf(oct, 4.3f, 14.3f));
         const float reso = dsp_clampf(p[WT_P_RESO] + dst[WT_DST_RESO], 0.0f, 1.0f);
         if (ftype == 5) {
@@ -395,6 +387,44 @@ static DSP_FAST_CODE void voice_render(wt_t *e, int vi, float *L, float *R)
         }
     }
     v->comb_on = combing;
+}
+
+static DSP_FAST_CODE void voice_render(wt_t *e, int vi, float *L, float *R)
+{
+    const int n = SYNTH_BLOCK;
+    const float *p = e->p;
+    wt_voice_t *v = &e->v[vi];
+    float x[SYNTH_BLOCK], env[SYNTH_BLOCK], e2[SYNTH_BLOCK], sub[SYNTH_BLOCK];
+
+    /* control: envelopes, LFOs, matrix */
+    adsr_process(&v->amp, env, n);
+    adsr_process(&v->env2, e2, n);
+    float dst[WT_DST_COUNT];
+    matrix(e, v, env[n - 1], e2[n - 1], dst);
+
+    /* pitch */
+    if (p[WT_P_GLIDE] > 0.0f)
+        v->pitch += ((float)v->note - v->pitch) * voice_glide_coef(p[WT_P_GLIDE], n, e->sr);
+    else
+        v->pitch = (float)v->note;
+    const float *vm = vpoly_vmod(&e->poly, vi); /* per-voice modulation, microtuning, MPE */
+    const float pitch = v->pitch + e->bend * p[WT_P_BEND_RANGE] + dst[WT_DST_PITCH] + vm[VM_PITCH];
+
+    /* mix levels for this block (ramped from the previous ones) */
+    float lvl[4] = {p[WT_OSC(0, WT_O_LEVEL)] + dst[WT_DST_A_LEVEL], p[WT_OSC(1, WT_O_LEVEL)] + dst[WT_DST_B_LEVEL],
+                    p[WT_P_SUB] + dst[WT_DST_SUB], p[WT_P_NOISE] + dst[WT_DST_NOISE]};
+    static const int zp[4] = {WT_P_A_ZONE, WT_P_B_ZONE, WT_P_SUB_ZONE, WT_P_NOISE_ZONE}; /* each one's MIDI filter */
+    for (int k = 0; k < 4; k++)
+        lvl[k] = dsp_clampf(lvl[k], 0.0f, 1.0f) *
+                 keyzone_weight((int)p[zp[k]], (float)v->note, p[zp[k] + 1], p[zp[k] + 2], p[zp[k] + 3]);
+    const int sub_direct = (int)p[WT_P_SUB_ROUTE]; /* the sub joins after the filter */
+    const float sub_from = v->lvl_prev[2];
+
+    const int need_sub = sources(e, v, pitch, dst, vm[VM_TIMBRE], lvl, x, sub);
+    for (int k = 0; k < 4; k++)
+        v->lvl_prev[k] = lvl[k];
+
+    voice_filter(v, p, pitch, dst, vm[VM_BRIGHT], x);
     if (sub_direct && need_sub)
         dsp_ramp_mac(x, sub, sub_from, lvl[2], n);
 

@@ -251,6 +251,64 @@ static void bridge_build(piano_t *e)
     }
 }
 
+/* The secondary bank of a note, on its k transverse modes built above: the strings out of phase (several strings:
+ * mistuned, no extra bridge loss) or the second polarization (one string: a hair apart, a little less lossy), driven
+ * quietly by the same hammer. b1, b2: the string's own losses. Returns its number of modes. */
+static int build_secondary(piano_t *e, piano_voice_t *v, int note, int k, float b1, float b2)
+{
+    const float *p = e->p, sr = e->sr, inv_sr = 1.0f / sr;
+    const float f0 = v->f0, as = p[PIANO_P_AFTERSOUND];
+    const int nstr = piano_strings(note);
+    const int ns = k < PIANO_SEC ? k : PIANO_SEC;
+    const float cents = nstr > 1 ? p[PIANO_P_UNISON] : 0.4f * p[PIANO_P_UNISON];
+    uint32_t tune = dsp_seed(0x7E11u + 977u * (uint32_t)note + dsp_seed_offset(p[PIANO_P_SEED])); /* a key's tuning: the same each time it is played */
+    const float level = nstr > 1 ? 0.03f + 0.12f * as : 0.04f;
+    const float loss = nstr > 1 ? 1.0f : 0.7f;
+    for (int j = 0; j < ns; j++) {
+        /* the strings' mistuning differs from partial to partial (their stiffness and terminations differ): the
+         * beats are irregular, not the even chorus of two detuned oscillators */
+        const float det = fm_exp2(cents * (1.0f + p[PIANO_P_UNISON_SCATTER] * dsp_rand_bipolar(&tune)) * (1.0f / 1200.0f));
+        const float f = f0 * v->ratio[j] * det;
+        v->ratio2[j] = v->ratio[j] * det;
+        v->radius2[j] = radius_of(loss * (b1 + b2 * f * f), sr);
+        mode_set(&v->sec[j], dsp_minf(f, 0.45f * sr), v->radius2[j], inv_sr);
+        v->g2[j] = v->g[j] * level;
+    }
+    return ns;
+}
+
+/* The longitudinal motion of a note (Sec. V): its first mode 15 times the note in the wound bass, c / 2L above (steel:
+ * c = 5.1 km/s), ES from it (eq. 21); the tension (eq. 26) and the dynamic forces (eq. 22b) over the transverse modes
+ * below fs/4 (no aliasing of their sums) and 8 kHz, with the states in bridge-force units (n y_n = z L / (pi T0));
+ * each longitudinal mode loses its static part (eq. 28), Q 300. L, mu, T0: the string's length, mass and tension. */
+static void build_longitudinal(piano_t *e, piano_voice_t *v, int note, int k, float L, float mu, float T0)
+{
+    const float sr = e->sr, inv_sr = 1.0f / sr, n = (float)note, f0 = v->f0;
+    const int nstr = piano_strings(note);
+    const float fl = n < 40.0f ? 15.0f * f0 : 2550.0f / L;
+    const float ES = mu * (2.0f * L * fl) * (2.0f * L * fl);
+    const float inv_t2 = 1.0f / (T0 * T0);
+    /* each of the nstr strings moves 1/nstr of the bank: the squares summed over the strings are 1/nstr of the bank's */
+    v->c_ten = 0.25f * ES * inv_t2 / (float)nstr;
+    v->c_dyn = -0.78539816f * ES * inv_t2 / (float)nstr; /* -ES pi / (4 T0^2), times the mode shift */
+    const float fexc = dsp_minf(8000.0f, 0.25f * sr);
+    int ne = 0;
+    while (ne < k && ne < PIANO_EXC && f0 * v->ratio[ne] < fexc)
+        ne++;
+    v->nexc = ne;
+    int nl = 0;
+    for (; nl < PIANO_LONG && (float)(nl + 1) * fl < 0.4f * sr; nl++) {
+        const float f = (float)(nl + 1) * fl, r = radius_of(3.14159265f * f / 300.0f, sr);
+        reso_t *m = &v->lon[nl];
+        mode_set(m, f, r, inv_sr);
+        v->lon_g[nl] = 1.0f / (3.14159265f * L * mu * f * sr);                 /* A / fs (eq. 20c) */
+        const float re = 1.0f - m->c, im = m->s;
+        v->lon_dc[nl] = v->lon_g[nl] * im / (re * re + im * im);               /* the filter's DC gain */
+        v->lon_w[nl] = ES * 3.14159265f * (float)(nl + 1) / L;                 /* eq. 27 */
+    }
+    v->nlon = nl;
+}
+
 /* the modes of a note struck at velocity vel (eqs. 4-7, 14-16): frequencies f_k = k f0 sqrt(1 + B k^2), losses
  * 1/tau_k = b1 + b2 f_k^2, the hammer's force reaching mode k as sin(k pi x_h) (eq. 14) and the mode reaching
  * the bridge as k pi T0 / L (eq. 16); the state of each mode is kept in bridge-force units */
@@ -327,51 +385,10 @@ static void build(piano_t *e, piano_voice_t *v, int note, int keep)
         v->radius[j] = radius_of(b2 * f * f * law + (b1 + extra) * qk[j], sr);
         mode_set(&v->mode[j], f, v->radius[j], inv_sr);
     }
-    /* the secondary bank: the strings out of phase (several strings: mistuned, no extra bridge loss) or the second
-     * polarization (one string: a hair apart, a little less lossy), driven quietly by the same hammer */
-    const int ns = k < PIANO_SEC ? k : PIANO_SEC;
-    const float cents = nstr > 1 ? p[PIANO_P_UNISON] : 0.4f * p[PIANO_P_UNISON];
-    uint32_t tune = dsp_seed(0x7E11u + 977u * (uint32_t)note + dsp_seed_offset(p[PIANO_P_SEED])); /* a key's tuning: the same each time it is played */
-    const float level = nstr > 1 ? 0.03f + 0.12f * as : 0.04f;
-    const float loss = nstr > 1 ? 1.0f : 0.7f;
-    for (int j = 0; j < ns; j++) {
-        /* the strings' mistuning differs from partial to partial (their stiffness and terminations differ): the
-         * beats are irregular, not the even chorus of two detuned oscillators */
-        const float det = fm_exp2(cents * (1.0f + p[PIANO_P_UNISON_SCATTER] * dsp_rand_bipolar(&tune)) * (1.0f / 1200.0f));
-        const float f = f0 * v->ratio[j] * det;
-        v->ratio2[j] = v->ratio[j] * det;
-        v->radius2[j] = radius_of(loss * (b1 + b2 * f * f), sr);
-        mode_set(&v->sec[j], dsp_minf(f, 0.45f * sr), v->radius2[j], inv_sr);
-        v->g2[j] = v->g[j] * level;
-    }
+    const int ns = build_secondary(e, v, note, k, b1, b2);
     v->nsec = ns;
 
-    /* the longitudinal motion (Sec. V): its first mode 15 times the note in the wound bass, c / 2L above (steel:
-     * c = 5.1 km/s), ES from it (eq. 21); the tension (eq. 26) and the dynamic forces (eq. 22b) over the transverse
-     * modes below fs/4 (no aliasing of their sums) and 8 kHz, with the states in bridge-force units (n y_n = z L / (pi
-     * T0)); each longitudinal mode loses its static part (eq. 28), Q 300 */
-    const float fl = n < 40.0f ? 15.0f * f0 : 2550.0f / L;
-    const float ES = mu * (2.0f * L * fl) * (2.0f * L * fl);
-    const float inv_t2 = 1.0f / (T0 * T0);
-    /* each of the nstr strings moves 1/nstr of the bank: the squares summed over the strings are 1/nstr of the bank's */
-    v->c_ten = 0.25f * ES * inv_t2 / (float)nstr;
-    v->c_dyn = -0.78539816f * ES * inv_t2 / (float)nstr; /* -ES pi / (4 T0^2), times the mode shift */
-    const float fexc = dsp_minf(8000.0f, 0.25f * sr);
-    int ne = 0;
-    while (ne < k && ne < PIANO_EXC && f0 * v->ratio[ne] < fexc)
-        ne++;
-    v->nexc = ne;
-    int nl = 0;
-    for (; nl < PIANO_LONG && (float)(nl + 1) * fl < 0.4f * sr; nl++) {
-        const float f = (float)(nl + 1) * fl, r = radius_of(3.14159265f * f / 300.0f, sr);
-        reso_t *m = &v->lon[nl];
-        mode_set(m, f, r, inv_sr);
-        v->lon_g[nl] = 1.0f / (3.14159265f * L * mu * f * sr);                 /* A / fs (eq. 20c) */
-        const float re = 1.0f - m->c, im = m->s;
-        v->lon_dc[nl] = v->lon_g[nl] * im / (re * re + im * im);               /* the filter's DC gain */
-        v->lon_w[nl] = ES * 3.14159265f * (float)(nl + 1) / L;                 /* eq. 27 */
-    }
-    v->nlon = nl;
+    build_longitudinal(e, v, note, k, L, mu, T0);
     for (int j = k; j < PIANO_MODES; j++)
         reso_clear(&v->mode[j]);
     for (int j = ns; j < PIANO_SEC; j++)

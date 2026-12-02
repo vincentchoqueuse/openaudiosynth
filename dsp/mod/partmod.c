@@ -406,17 +406,10 @@ static inline float macro_value(const partmod_t *m, int k)
     return m->wd[k] == 0.0f ? m->p[PM_MACRO(k)] : dsp_clampf(m->p[PM_MACRO(k)] + m->wd[k], 0.0f, 1.0f);
 }
 
-void partmod_block(partmod_t *m, const tempo_t *t, int n, const engine_ops_t *ops, void *eng)
+/* Wander: each walk goes from one random point to the next along a smooth step, at a rate a little apart from the
+ * others' (no common period); it adds to its macro in proportion to `wander`. */
+static void wander_step(partmod_t *m, float dt_s)
 {
-    if (m->shape_dirty)
-        build_shapes(m);
-    if (m->vcfg_dirty)
-        build_vcfg(m);
-    const float dt_s = (float)n / m->sr;
-    m->vcfg.dt = dt_s;
-    m->vcfg.beats_per_s = t->bpm * (1.0f / 60.0f);
-    /* wander: each walk goes from one random point to the next along a smooth step, at a rate a little apart
-     * from the others' (no common period); it adds to its macro in proportion to `wander` */
     const float wamt = m->p[PM_WANDER] * PM_WANDER_REACH, wrate = m->p[PM_WANDER_RATE] * dt_s;
     for (int k = 0; k < PM_MACROS; k++) {
         m->wd_ph[k] += wrate * (1.0f + 0.137f * (float)k);
@@ -431,7 +424,12 @@ void partmod_block(partmod_t *m, const tempo_t *t, int n, const engine_ops_t *op
         if (k == 0)
             m->src[PM_SRC_WANDER] = w;
     }
-    /* sources */
+}
+
+/* The block's value of every source: the macros, the LFOs, the MSEGs and the step sequencers (on the tempo grid: the
+ * step the beat is in, gliding into the next over its last part). */
+static void sources_step(partmod_t *m, const tempo_t *t, float dt_s)
+{
     for (int k = 0; k < PM_MACROS; k++)
         m->src[PM_SRC_MACRO1 + k] = macro_value(m, k);
     for (int k = 0; k < PM_LFOS; k++) {
@@ -458,7 +456,6 @@ void partmod_block(partmod_t *m, const tempo_t *t, int n, const engine_ops_t *op
         } else
             m->src[PM_SRC_MSEG1 + k] = mseg_advance(&m->mseg[k], &m->shape[k], sync ? dt_beats : dt_s);
     }
-    /* the step sequencers, on the tempo grid: the step the beat is in, gliding into the next over its last part */
     for (int k = 0; k < PM_SEQS; k++) {
         const float *q = &m->p[PM_SEQ(k, 0)];
         const int steps = dsp_clampi((int)q[PM_SQ_STEPS], 1, PM_SEQ_STEPS);
@@ -470,9 +467,12 @@ void partmod_block(partmod_t *m, const tempo_t *t, int n, const engine_ops_t *op
             v += (q[PM_SQ_VALUE + (i + 1) % steps] - v) * (x - (1.0f - g)) / g;
         m->src[PM_SRC_SEQ1 + k] = v;
     }
-    if (!ops || (m->n_routes == 0 && m->n_live == 0 && m->n_maps == 0))
-        return; /* nothing moving: the engine is untouched */
+}
 
+/* The engine's parameters follow: the macro targets and the routes gathered per destination, then every live
+ * parameter glides to its base value plus its modulation. */
+static void apply(partmod_t *m, const engine_ops_t *ops, void *eng)
+{
     /* macro targets, gathered per destination: the first one's `from`, plus each one's travel x its macro */
     float mval[PM_MAPS];
     int mdst[PM_MAPS], nm = 0;
@@ -537,6 +537,23 @@ void partmod_block(partmod_t *m, const tempo_t *t, int n, const engine_ops_t *op
         }
         a++;
     }
+}
+
+void partmod_block(partmod_t *m, const tempo_t *t, int n, const engine_ops_t *ops, void *eng)
+{
+    if (m->shape_dirty)
+        build_shapes(m);
+    if (m->vcfg_dirty)
+        build_vcfg(m);
+    const float dt_s = (float)n / m->sr;
+    m->vcfg.dt = dt_s;
+    m->vcfg.beats_per_s = t->bpm * (1.0f / 60.0f);
+    wander_step(m, dt_s);
+    sources_step(m, t, dt_s);
+    if (!ops || (m->n_routes == 0 && m->n_live == 0 && m->n_maps == 0))
+        return; /* nothing moving: the engine is untouched */
+
+    apply(m, ops, eng);
 }
 
 int partmod_macro_cc(const partmod_t *m, int cc)

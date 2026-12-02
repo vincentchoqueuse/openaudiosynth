@@ -368,12 +368,119 @@ static inline void filters(vfilter_t *f1, vfilter_t *f2, vfilter_align_t *align,
     }
 }
 
+/* The detune LFOs of a voice (cents): rate x 2^(dir * lfo1 * rate_mod), depth x (1 + lfo1 * depth_mod).
+ * dir = +1, -1, +0.5: LFO 1 speeds LFO 2 up while it slows LFO 3 down, so they drift apart. */
+static void detune_lfos(va_voice_t *v, const float *p, const va_block_t *b, float det[3])
+{
+    static const float dir[3] = {1.0f, -1.0f, 0.5f};
+    static const int rate_id[3] = {VA_P_LFO2_RATE, VA_P_LFO3_RATE, VA_P_LFO4_RATE};
+    static const int depth_id[3] = {VA_P_LFO2_DETUNE, VA_P_LFO3_DETUNE, VA_P_LFO4_DETUNE};
+    const float depth_scale = dsp_maxf(0.0f, 1.0f + b->lfo1 * p[VA_P_LFO2_DEPTH_MOD]);
+    for (int k = 0; k < 3; k++) {
+        if (p[depth_id[k]] <= 0.0f) {
+            det[k] = 0.0f; /* unused LFO: skip it */
+            continue;
+        }
+        lfo_set(&v->dlfo[k], p[rate_id[k]] * v->dlfo_factor[k] * fm_exp2(dir[k] * b->lfo1 * p[VA_P_LFO2_RATE_MOD]),
+                LFO_SINE);
+        det[k] = lfo_advance(&v->dlfo[k], SYNTH_BLOCK) * p[depth_id[k]] * depth_scale;
+    }
+}
+
+/* Both filters of a voice (and the right channel's while it is stereo) for the block: cut is filter 1's cutoff in
+ * octaves; filter 2 follows the same envelope, keytracking and modulation. */
+static void filters_set(va_voice_t *v, const float *p, const va_block_t *b, float cut, int stereo)
+{
+    const float reso01 = param_to_norm(&va_params[VA_P_RESO], b->res); /* formant and scream take 0..1 */
+    vfilter_set_morph(&v->f1, p[VA_P_F1_MORPH], p[VA_P_F1_FEEDBACK], p[VA_P_F1_FOLLOW]);
+    vfilter_set(&v->f1, (int)p[VA_P_FILTER_MODE], fm_exp2(cut), b->res, reso01, p[VA_P_F1_CHAR]);
+#if VA_STEREO
+    if (stereo) {
+        vfilter_set_morph(&v->f1r, p[VA_P_F1_MORPH], p[VA_P_F1_FEEDBACK], p[VA_P_F1_FOLLOW]);
+        vfilter_set(&v->f1r, (int)p[VA_P_FILTER_MODE], fm_exp2(cut), b->res, reso01, p[VA_P_F1_CHAR]);
+    }
+#endif
+    const int mode2 = (int)p[VA_P_F2_MODE];
+    if (mode2 > 0) { /* filter 2 follows the same envelope, keytracking and modulation as filter 1 */
+        const float cut2 = dsp_clampf(fm_log2(p[VA_P_F2_CUTOFF]) + (cut - b->cut_oct), 4.3f, 14.3f);
+        vfilter_set(&v->f2, mode2 - 1, fm_exp2(cut2), 0.5f * fm_exp2(5.3f * p[VA_P_F2_RESO]), p[VA_P_F2_RESO], p[VA_P_F2_CHAR]);
+#if VA_STEREO
+        if (stereo)
+            vfilter_set(&v->f2r, mode2 - 1, fm_exp2(cut2), 0.5f * fm_exp2(5.3f * p[VA_P_F2_RESO]), p[VA_P_F2_RESO], p[VA_P_F2_CHAR]);
+#endif
+    }
+#if !VA_STEREO
+    (void)stereo;
+#endif
+}
+
+/* How a voice's oscillators run for the block. */
+typedef struct {
+    int pair, sync, pm_t; /* osc 1 driven by osc 2 (sync, poly-mod): both alone, sample by sample; the poly-mod target */
+    int uni[2];           /* voices of each oscillator's unison (1: the oscillator alone) */
+    float width[2];       /* its stereo width */
+    int stereo;           /* the voice has a right channel of its own */
+    float sub_st;         /* the sub's pitch (semitones) */
+} va_osc_ctl_t;
+
+/* The sources of a voice into x (and xr, the right channel, while the voice is stereo): the oscillators, the sub and
+ * the noise, each at its level over the block (l0 -> l1: osc 1, osc 2, noise, sub). */
+static DSP_FAST_CODE void sources(va_voice_t *v, const float *p, const va_osc_ctl_t *c, const float *l0, const float *l1,
+                                  float *x, float *xr)
+{
+    const int n = SYNTH_BLOCK;
+    const int pair = c->pair, sync = c->sync, pm_t = c->pm_t, stereo = c->stereo;
+    const int *uni = c->uni;
+    const float *width = c->width;
+    float t[SYNTH_BLOCK], tr[SYNTH_BLOCK];
+    for (int i = 0; i < n; i++)
+        x[i] = 0.0f;
+    if (stereo)
+        for (int i = 0; i < n; i++)
+            xr[i] = 0.0f;
+    float tp[SYNTH_BLOCK]; /* osc 2's output when the pair runs (osc 1's goes in t) */
+    if (pair) /* osc 2 runs even when silent: it drives osc 1 */
+        osc_process_pair(&v->osc[0], &v->osc[1], t, tp, sync, pm_t != 1 ? 2.0f * p[VA_P_PM_OSC2] : 0.0f,
+                         pm_t != 0 ? 0.45f * p[VA_P_PM_OSC2] : 0.0f, n);
+    for (int k = 0; k < 2; k++) {
+        if (!(l0[k] > 0.0f || l1[k] > 0.0f))
+            continue;
+        const int spread = stereo && width[k] > 0.0f; /* this unison's voices go left and right */
+        if (!pair) {
+            if (uni[k] >= 2)
+                unison_process(&v->uni[k], t, spread ? tr : NULL, n);
+            else
+                osc_process(&v->osc[k], t, n);
+        } else if (k == 1) { /* the pair wrote osc 1 into t and osc 2 into tp */
+            for (int i = 0; i < n; i++)
+                t[i] = tp[i];
+        }
+        dsp_ramp_mac(x, t, l0[k], l1[k], n);
+        if (stereo)
+            dsp_ramp_mac(xr, spread ? tr : t, l0[k], l1[k], n);
+    }
+    if (l0[3] > 0.0f || l1[3] > 0.0f) { /* the sub: osc 1's pitch (without its poly-mod), an octave or two down */
+        osc_set_wave(&v->sub, (osc_wave_t)(int)p[VA_P_SUB_WAVE]);
+        osc_set(&v->sub, fm_mtof(c->sub_st), 0.5f);
+        osc_process(&v->sub, t, n);
+        dsp_ramp_mac(x, t, l0[3], l1[3], n);
+        if (stereo)
+            dsp_ramp_mac(xr, t, l0[3], l1[3], n);
+    }
+    if (l0[2] > 0.0f || l1[2] > 0.0f) {
+        noise_process(&v->noise, t, n);
+        dsp_ramp_mac(x, t, l0[2], l1[2], n);
+        if (stereo)
+            dsp_ramp_mac(xr, t, l0[2], l1[2], n);
+    }
+}
+
 static DSP_FAST_CODE void voice_render(va_t *e, int vi, const va_block_t *b, float *L, float *R)
 {
     const int n = SYNTH_BLOCK;
     va_voice_t *v = &e->v[vi];
     const float *p = e->p;
-    float x[SYNTH_BLOCK], t[SYNTH_BLOCK], env[SYNTH_BLOCK];
+    float x[SYNTH_BLOCK], env[SYNTH_BLOCK];
     const int note = vpoly_note(&e->poly, vi);
     /* each source's level for this voice: the block's, times how much of it the note's key zone plays */
     float l0[4], l1[4];
@@ -385,22 +492,8 @@ static DSP_FAST_CODE void voice_render(va_t *e, int vi, const va_block_t *b, flo
     else
         v->pitch = (float)note;
 
-    /* detune LFOs (cents), per voice: rate x 2^(dir * lfo1 * rate_mod), depth x (1 + lfo1 * depth_mod).
-     * dir = +1, -1, +0.5: LFO 1 speeds LFO 2 up while it slows LFO 3 down, so they drift apart. */
-    static const float dir[3] = {1.0f, -1.0f, 0.5f};
-    static const int rate_id[3] = {VA_P_LFO2_RATE, VA_P_LFO3_RATE, VA_P_LFO4_RATE};
-    static const int depth_id[3] = {VA_P_LFO2_DETUNE, VA_P_LFO3_DETUNE, VA_P_LFO4_DETUNE};
-    const float depth_scale = dsp_maxf(0.0f, 1.0f + b->lfo1 * p[VA_P_LFO2_DEPTH_MOD]);
     float det[3];
-    for (int k = 0; k < 3; k++) {
-        if (p[depth_id[k]] <= 0.0f) {
-            det[k] = 0.0f; /* unused LFO: skip it */
-            continue;
-        }
-        lfo_set(&v->dlfo[k], p[rate_id[k]] * v->dlfo_factor[k] * fm_exp2(dir[k] * b->lfo1 * p[VA_P_LFO2_RATE_MOD]),
-                LFO_SINE);
-        det[k] = lfo_advance(&v->dlfo[k], SYNTH_BLOCK) * p[depth_id[k]] * depth_scale;
-    }
+    detune_lfos(v, p, b, det);
 
     /* pitch (semitones): note + bend + LFO 1 + whole-voice detune (LFO 4); each oscillator its own imperfections */
     const float an[2] = {analog_next(&v->analog[0], &b->analog), analog_next(&v->analog[1], &b->analog)};
@@ -453,68 +546,16 @@ static DSP_FAST_CODE void voice_render(va_t *e, int vi, const va_block_t *b, flo
     const float cut = b->cut_oct + fe * p[VA_P_FENV_AMT] +
                       p[VA_P_KEYTRACK] * (v->pitch - 60.0f) * (1.0f / 12.0f) + v->vel_cut + b->lfo_cut +
                       an[0] * 0.005f + vm[VM_BRIGHT];
-    const float reso01 = param_to_norm(&va_params[VA_P_RESO], b->res); /* formant and scream take 0..1 */
-    vfilter_set_morph(&v->f1, p[VA_P_F1_MORPH], p[VA_P_F1_FEEDBACK], p[VA_P_F1_FOLLOW]);
-    vfilter_set(&v->f1, (int)p[VA_P_FILTER_MODE], fm_exp2(cut), b->res, reso01, p[VA_P_F1_CHAR]);
-#if VA_STEREO
-    if (stereo) {
-        vfilter_set_morph(&v->f1r, p[VA_P_F1_MORPH], p[VA_P_F1_FEEDBACK], p[VA_P_F1_FOLLOW]);
-        vfilter_set(&v->f1r, (int)p[VA_P_FILTER_MODE], fm_exp2(cut), b->res, reso01, p[VA_P_F1_CHAR]);
-    }
-#endif
+    filters_set(v, p, b, cut, stereo);
     const int mode2 = (int)p[VA_P_F2_MODE];
-    if (mode2 > 0) { /* filter 2 follows the same envelope, keytracking and modulation as filter 1 */
-        const float cut2 = dsp_clampf(fm_log2(p[VA_P_F2_CUTOFF]) + (cut - b->cut_oct), 4.3f, 14.3f);
-        vfilter_set(&v->f2, mode2 - 1, fm_exp2(cut2), 0.5f * fm_exp2(5.3f * p[VA_P_F2_RESO]), p[VA_P_F2_RESO], p[VA_P_F2_CHAR]);
-#if VA_STEREO
-        if (stereo)
-            vfilter_set(&v->f2r, mode2 - 1, fm_exp2(cut2), 0.5f * fm_exp2(5.3f * p[VA_P_F2_RESO]), p[VA_P_F2_RESO], p[VA_P_F2_CHAR]);
-#endif
-    }
 
     /* sources: x (and xr, the right channel, while the voice is stereo) */
-    float xr[SYNTH_BLOCK], tr[SYNTH_BLOCK];
-    for (int i = 0; i < n; i++)
-        x[i] = 0.0f;
-    if (stereo)
-        for (int i = 0; i < n; i++)
-            xr[i] = 0.0f;
-    float tp[SYNTH_BLOCK]; /* osc 2's output when the pair runs (osc 1's goes in t) */
-    if (pair) /* osc 2 runs even when silent: it drives osc 1 */
-        osc_process_pair(&v->osc[0], &v->osc[1], t, tp, sync, pm_t != 1 ? 2.0f * p[VA_P_PM_OSC2] : 0.0f,
-                         pm_t != 0 ? 0.45f * p[VA_P_PM_OSC2] : 0.0f, n);
-    for (int k = 0; k < 2; k++) {
-        if (!(l0[k] > 0.0f || l1[k] > 0.0f))
-            continue;
-        const int spread = stereo && width[k] > 0.0f; /* this unison's voices go left and right */
-        if (!pair) {
-            if (uni[k] >= 2)
-                unison_process(&v->uni[k], t, spread ? tr : NULL, n);
-            else
-                osc_process(&v->osc[k], t, n);
-        } else if (k == 1) { /* the pair wrote osc 1 into t and osc 2 into tp */
-            for (int i = 0; i < n; i++)
-                t[i] = tp[i];
-        }
-        dsp_ramp_mac(x, t, l0[k], l1[k], n);
-        if (stereo)
-            dsp_ramp_mac(xr, spread ? tr : t, l0[k], l1[k], n);
-    }
-    if (l0[3] > 0.0f || l1[3] > 0.0f) { /* the sub: osc 1's pitch (without its poly-mod), an octave or two down */
-        osc_set_wave(&v->sub, (osc_wave_t)(int)p[VA_P_SUB_WAVE]);
-        osc_set(&v->sub, fm_mtof(base + 12.0f * (p[VA_P_OSC1_OCT] + p[VA_P_SUB_OCT]) + p[VA_P_OSC1_SEMI] +
-                                 0.01f * (p[VA_P_OSC1_DETUNE] + det[1] + an[0])), 0.5f);
-        osc_process(&v->sub, t, n);
-        dsp_ramp_mac(x, t, l0[3], l1[3], n);
-        if (stereo)
-            dsp_ramp_mac(xr, t, l0[3], l1[3], n);
-    }
-    if (l0[2] > 0.0f || l1[2] > 0.0f) {
-        noise_process(&v->noise, t, n);
-        dsp_ramp_mac(x, t, l0[2], l1[2], n);
-        if (stereo)
-            dsp_ramp_mac(xr, t, l0[2], l1[2], n);
-    }
+    float xr[SYNTH_BLOCK];
+    /* (the sub: osc 1's pitch without its poly-mod, an octave or two down) */
+    const va_osc_ctl_t ctl = {pair, sync, pm_t, {uni[0], uni[1]}, {width[0], width[1]}, stereo,
+                              base + 12.0f * (p[VA_P_OSC1_OCT] + p[VA_P_SUB_OCT]) + p[VA_P_OSC1_SEMI] +
+                                  0.01f * (p[VA_P_OSC1_DETUNE] + det[1] + an[0])};
+    sources(v, p, &ctl, l0, l1, x, xr);
 
     const int parallel = mode2 > 0 && (int)p[VA_P_FILTER_ROUTING] == 1;
     filters(&v->f1, &v->f2, &v->align[0], mode2, parallel, x, n);

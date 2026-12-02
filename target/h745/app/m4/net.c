@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "core/kit.h"
+#include "engines/built.h"
 #include "lan8742.h"
 #include "main.h"
 #include "presets.h"
@@ -314,6 +315,8 @@ static uint8_t on_preset(const uint8_t *p, int len)
         return LINK_BAD;
     if (m.catalog != preset_catalog)
         return LINK_CATALOG;
+    if (!(ENGINE_BUILT >> m.engine & 1)) /* an instrument this firmware is built without (app/engines.cmake) */
+        return LINK_UNKNOWN;
     if (busy())
         return LINK_BUSY;
     net_preset_t *d = NET_PRESET;

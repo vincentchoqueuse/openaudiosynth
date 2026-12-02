@@ -218,7 +218,12 @@ synth_t *synth_create(void *mem, size_t bytes, float sample_rate);
 /* The static instance (DSP_FAST_DATA state, DSP_LARGE_DATA effect memory); call synth_init on it first. */
 synth_t *synth_default(void);
 
-/* Sets the engine of a part (SYNTH_ENGINE_NONE switches it off); same fade as synth_set_engine. */
+/* 1 if this build has the engine. A build may leave engines out (a board with one instrument: SYNTH_NO_<NAME>,
+ * engines/registry.h); their identifiers stay, and asking for one changes nothing. */
+int synth_engine_available(synth_engine_t engine);
+
+/* Sets the engine of a part (SYNTH_ENGINE_NONE switches it off); same fade as synth_set_engine. An engine this
+ * build does not have is ignored: the part keeps the one it has. */
 void synth_part_engine(synth_t *s, int part, synth_engine_t engine);
 
 /* Sets a parameter of a part: an engine parameter id (0..255), a SYNTH_PART_* id or a modulation id
@@ -232,7 +237,8 @@ void synth_part_param(synth_t *s, int part, int id, float value);
  * samples). synth_init removes every part's kit. */
 void synth_part_kit(synth_t *s, int part, const void *kit, size_t bytes);
 
-/* Initializes all state (no allocation). Default engine: SYNTH_ENGINE_VA, effects off. */
+/* Initializes all state (no allocation). Default engine: SYNTH_ENGINE_VA (the first engine of the build if it has
+ * no va), effects off. */
 void synth_init(synth_t *s, float sample_rate);
 
 /* Switches engine. If voices are sounding, they fade out first (3 ms, as stolen voices do);

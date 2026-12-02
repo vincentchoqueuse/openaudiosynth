@@ -131,7 +131,7 @@ static float *engine_mem(int id, size_t *floats)
 {
     size_t off = 0;
     for (int i = 0; i < id; i++)
-        off += engine_registry[i]->shared_floats;
+        off += engine_registry[i] ? engine_registry[i]->shared_floats : 0;
     const size_t want = engine_registry[id]->shared_floats;
     *floats = off >= SYNTH_ENGINE_MEM_FLOATS ? 0 : (want < SYNTH_ENGINE_MEM_FLOATS - off ? want : SYNTH_ENGINE_MEM_FLOATS - off);
     return g_engine_mem + (off < SYNTH_ENGINE_MEM_FLOATS ? off : 0);
@@ -151,6 +151,17 @@ static void engine_boot(synth_t *s, synth_part_t *pt)
     }
     if (pt->ops->kit)
         pt->ops->kit(&pt->eng, pt->kit, pt->kit_bytes);
+}
+
+/* the engine a fresh synth plays: va, or the first one this build has */
+static int default_engine(void)
+{
+    if (engine_registry[SYNTH_ENGINE_VA])
+        return SYNTH_ENGINE_VA;
+    for (int i = 0; i < SYNTH_ENGINE_COUNT; i++)
+        if (engine_registry[i])
+            return i;
+    return SYNTH_ENGINE_NONE;
 }
 
 static void engine_start(synth_t *s, synth_part_t *pt, int id)
@@ -198,7 +209,7 @@ static void part_init(synth_t *s, int k)
     pt->kit_bytes = 0;
     for (int c = 0; c < 16; c++)
         pt->mpe_note[c] = -1, pt->mpe_val[c][0] = pt->mpe_val[c][1] = pt->mpe_val[c][2] = 0.0f;
-    engine_start(s, pt, k == 0 ? SYNTH_ENGINE_VA : SYNTH_ENGINE_NONE);
+    engine_start(s, pt, k == 0 ? default_engine() : SYNTH_ENGINE_NONE);
     pt->next_engine = pt->engine;
 }
 
@@ -851,7 +862,7 @@ void synth_init(synth_t *s, float sample_rate)
     s->sr = sample_rate;
     if (!g_engine_mem_built) {
         for (int id = 0; id < SYNTH_ENGINE_COUNT; id++)
-            if (engine_registry[id]->shared_build) {
+            if (engine_registry[id] && engine_registry[id]->shared_build) {
                 size_t floats;
                 float *mem = engine_mem(id, &floats);
                 engine_registry[id]->shared_build(mem, floats);
@@ -888,9 +899,14 @@ void synth_init(synth_t *s, float sample_rate)
     s->nan_count = 0;
 }
 
+int synth_engine_available(synth_engine_t engine)
+{
+    return (int)engine >= 0 && (int)engine < SYNTH_ENGINE_COUNT && engine_registry[engine] != 0;
+}
+
 void synth_part_engine(synth_t *s, int part, synth_engine_t engine)
 {
-    if (part < 0 || part >= SYNTH_PARTS || (int)engine < SYNTH_ENGINE_NONE || (int)engine >= SYNTH_ENGINE_COUNT)
+    if (part < 0 || part >= SYNTH_PARTS || (engine != SYNTH_ENGINE_NONE && !synth_engine_available(engine)))
         return;
     synth_event_t ev = {0};
     ev.type = EV_ENGINE;

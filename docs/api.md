@@ -9,10 +9,11 @@ the single public API of the synthesis engine. The calls on one instance must co
 - `size_t synth_size(void)` — Bytes one instance needs (its state and its effect memory).
 - `synth_t *synth_create(void *mem, size_t bytes, float sample_rate)` — Places an instance in mem (synth_size() bytes, 16-byte aligned) and initializes it; NULL if mem does not fit.
 - `synth_t *synth_default(void)` — The static instance (DSP_FAST_DATA state, DSP_LARGE_DATA effect memory); call synth_init on it first.
-- `void synth_part_engine(synth_t *s, int part, synth_engine_t engine)` — Sets the engine of a part (SYNTH_ENGINE_NONE switches it off); same fade as synth_set_engine.
+- `int synth_engine_available(synth_engine_t engine)` — 1 if this build has the engine. A build may leave engines out (a board with one instrument: SYNTH_NO_<NAME>, engines/registry.h); their identifiers stay, and asking for one changes nothing.
+- `void synth_part_engine(synth_t *s, int part, synth_engine_t engine)` — Sets the engine of a part (SYNTH_ENGINE_NONE switches it off); same fade as synth_set_engine. An engine this build does not have is ignored: the part keeps the one it has.
 - `void synth_part_param(synth_t *s, int part, int id, float value)` — Sets a parameter of a part: an engine parameter id (0..255), a SYNTH_PART_* id or a modulation id (SYNTH_MOD_PARAM + index); value normalized in [0, 1] like synth_set_param. Global ids (SYNTH_PARAM_GLOBAL..) are accep...
 - `void synth_part_kit(synth_t *s, int part, const void *kit, size_t bytes)` — Gives a part a sample kit (format: core/kit.h), played by the engines that play samples (sampler). The kit is read where it lies, never copied: it must stay valid and unchanged until the part gets another one (or NULL...
-- `void synth_init(synth_t *s, float sample_rate)` — Initializes all state (no allocation). Default engine: SYNTH_ENGINE_VA, effects off.
+- `void synth_init(synth_t *s, float sample_rate)` — Initializes all state (no allocation). Default engine: SYNTH_ENGINE_VA (the first engine of the build if it has no va), effects off.
 - `void synth_set_engine(synth_t *s, synth_engine_t engine)` — Switches engine. If voices are sounding, they fade out first (3 ms, as stolen voices do); subsequent events wait until the switch is done. Effects keep running (tails continue).
 - `void synth_midi(synth_t *s, const uint8_t *msg, int len, int sample_offset)` — Complete MIDI message (status + data, running status already resolved), 1 to 3 bytes; real-time clock messages (1 byte) drive the tempo when SYNTH_PARAM_CLOCK = midi. sample_offset: offset in samples from the start of...
 - `void synth_set_param(synth_t *s, int id, float value)` — Sets a parameter; value is normalized in [0, 1] (descriptor curve). Smoothed internally.
@@ -590,6 +591,9 @@ a worn tape machine on the whole signal: wow (slow pitch wander, part sine, part
 - `void tape_set(tape_t *t, int on, float wow, float flutter, float drive, float hiss, float tone_hz, float rate_hz, float sag)` — on: 0 / 1; wow, flutter, drive, hiss, sag: 0..1; tone_hz: the low-pass (the loss of highs); rate_hz: the wow's speed (0.1 .. 4 Hz). Wow 1 is a pitch wander of about 2 % (a third of a semitone), sag 1 about one sag a s...
 - `void tape_process(tape_t *t, float *L, float *R, int n)` — in place; passes the signal through untouched while it is and was off
 
+## `dsp/engines/built.h`
+which engines this build has, as a constant: bit e of ENGINE_BUILT is set when engine e (synth_engine_t) is compiled in. For code that does not link the registry (the board's second core); everything else asks synth_engine_available(). A build leaves an engine out with -DSYNTH_NO_<NAME> (see registry.h).
+
 ## `dsp/engines/drone.h`
 drone engine: each note is a whole drone that never repeats. Four layers: partials (harmonic sines, glassy and slightly stretched when cold, with two beating twins), a body (two detuned saws in a low-pass, faded in as it warms up), air (noise in two band-passes on the note's harmonics) and sparkles (rare pings of a high harmonic). Every partial's level, pitch and place wander on smoothed random walks (no cycle to hear), and the two slow LFOs of a note have periods in the golden ratio. Seven macros move it all: temperature (glacial .. warm), density, motion, depth, brightness, sparkle, width. Envelopes up to 3 minutes. References: the Ornstein-Uhlenbeck process for the walks; additive synthesis of harmonic series (J.-C. Risset).
 - types: `drone_walk_t`, `drone_voice_t`, `drone_t`
@@ -641,7 +645,7 @@ a modal piano: each note's strings are a bank of resonators (one per transverse 
 - data: `const param_desc_t piano_params[PIANO_P_COUNT]`, `const engine_ops_t piano_engine`
 
 ## `dsp/engines/registry.h`
-storage able to hold the state of any engine (one per part). Included by synth.c only; everything else uses engine.h.
+storage able to hold the state of any engine of this build (one per part). Included by synth.c only; everything else uses engine.h. A build leaves an engine out with -DSYNTH_NO_<NAME> (SYNTH_NO_PIANO...; cmake: SYNTH_ENGINES, see cmake/synth_sources.cmake): its code and tables are not linked, its place in engine_registry is NULL, and the state below is as large as the largest engine kept. The identifiers of synth_engine_t never change.
 - types: `engine_state_t`
 
 ## `dsp/engines/sampler.h`

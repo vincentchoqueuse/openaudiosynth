@@ -17,10 +17,11 @@ typedef struct {
     const char *engine;      /* engine name ("mono", "fm6"...) */
     const char *description;
     uint8_t engine_id;       /* synth_engine_t */
-    uint16_t first, count;   /* its slice of preset_params */
+    const preset_param_t *values; /* its parameter values, `count` of them */
+    uint16_t count;
 } preset_t;
 
-extern const preset_param_t preset_params[];
+/* the presets of the engines this firmware is built with (SYNTH_ENGINES, app_cm7.cmake) */
 extern const preset_t presets[];
 extern const int preset_count;
 /* catalog_hash() of the build that generated the table (host/catalog.h): the parameter ids it uses */

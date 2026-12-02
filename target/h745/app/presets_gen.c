@@ -2,8 +2,8 @@
  * do not edit. 125 presets; 17 patches left out (engines that need the wavetable memory). */
 #include "presets.h"
 
-const preset_param_t preset_params[] = {
-    /* drone_abyss */
+#ifndef SYNTH_NO_DRONE
+static const preset_param_t values_0[] = { /* drone_abyss */
     {0, 0.800000012f},
     {1, 0.200000003f},
     {2, 0.200000003f},
@@ -20,7 +20,10 @@ const preset_param_t preset_params[] = {
     {268, 0.929292917f},
     {269, 0.369599372f},
     {270, 0.119999997f},
-    /* drone_amber */
+};
+#endif
+#ifndef SYNTH_NO_DRONE
+static const preset_param_t values_1[] = { /* drone_amber */
     {0, 1.0f},
     {1, 0.75f},
     {2, 0.25f},
@@ -38,7 +41,10 @@ const preset_param_t preset_params[] = {
     {268, 0.939393938f},
     {269, 0.464385599f},
     {270, 0.159999996f},
-    /* drone_beating */
+};
+#endif
+#ifndef SYNTH_NO_DRONE
+static const preset_param_t values_2[] = { /* drone_beating */
     {0, 0.200000003f},
     {1, 0.400000006f},
     {2, 0.119999997f},
@@ -54,7 +60,10 @@ const preset_param_t preset_params[] = {
     {268, 0.949494958f},
     {269, 0.664385617f},
     {270, 0.200000003f},
-    /* drone_cathedral */
+};
+#endif
+#ifndef SYNTH_NO_DRONE
+static const preset_param_t values_3[] = { /* drone_cathedral */
     {0, 0.400000006f},
     {1, 0.899999976f},
     {2, 0.150000006f},
@@ -69,7 +78,10 @@ const preset_param_t preset_params[] = {
     {268, 0.979798019f},
     {269, 0.633984983f},
     {270, 0.400000006f},
-    /* drone_crystal */
+};
+#endif
+#ifndef SYNTH_NO_DRONE
+static const preset_param_t values_4[] = { /* drone_crystal */
     {0, 0.0f},
     {1, 0.25f},
     {2, 0.200000003f},
@@ -86,7 +98,10 @@ const preset_param_t preset_params[] = {
     {268, 0.969696939f},
     {269, 0.833985031f},
     {270, 0.319999993f},
-    /* drone_glacial */
+};
+#endif
+#ifndef SYNTH_NO_DRONE
+static const preset_param_t values_5[] = { /* drone_glacial */
     {0, 0.0500000007f},
     {1, 0.550000012f},
     {2, 0.300000012f},
@@ -101,7 +116,10 @@ const preset_param_t preset_params[] = {
     {268, 0.959595919f},
     {269, 0.761470973f},
     {270, 0.239999995f},
-    /* drone_halo */
+};
+#endif
+#ifndef SYNTH_NO_DRONE
+static const preset_param_t values_6[] = { /* drone_halo */
     {0, 0.400000006f},
     {1, 0.899999976f},
     {2, 0.150000006f},
@@ -118,7 +136,10 @@ const preset_param_t preset_params[] = {
     {270, 0.400000006f},
     {325, 1.0f},
     {326, 0.0f},
-    /* drone_minou_beach */
+};
+#endif
+#ifndef SYNTH_NO_DRONE
+static const preset_param_t values_7[] = { /* drone_minou_beach */
     {0, 0.720000029f},
     {1, 0.5f},
     {2, 0.400000006f},
@@ -156,7 +177,10 @@ const preset_param_t preset_params[] = {
     {1437, 0.560365081f},
     {1154, 0.55036509f},
     {1438, 0.558365107f},
-    /* drone_pt_saint_mathieu */
+};
+#endif
+#ifndef SYNTH_NO_DRONE
+static const preset_param_t values_8[] = { /* drone_pt_saint_mathieu */
     {0, 0.449999988f},
     {1, 0.600000024f},
     {2, 0.5f},
@@ -194,7 +218,10 @@ const preset_param_t preset_params[] = {
     {1437, 0.540126979f},
     {1154, 0.530126989f},
     {1438, 0.538127005f},
-    /* drone_storm_gr34 */
+};
+#endif
+#ifndef SYNTH_NO_DRONE
+static const preset_param_t values_9[] = { /* drone_storm_gr34 */
     {0, 0.150000006f},
     {1, 0.800000012f},
     {2, 0.850000024f},
@@ -236,7 +263,10 @@ const preset_param_t preset_params[] = {
     {1439, 0.683333337f},
     {1162, 0.343333334f},
     {1440, 0.423333317f},
-    /* drone_warm */
+};
+#endif
+#ifndef SYNTH_NO_DRONE
+static const preset_param_t values_10[] = { /* drone_warm */
     {0, 0.899999976f},
     {1, 0.600000024f},
     {2, 0.300000012f},
@@ -253,10 +283,16 @@ const preset_param_t preset_params[] = {
     {268, 0.949494958f},
     {269, 0.497085333f},
     {270, 0.159999996f},
-    /* drums_analog */
+};
+#endif
+#ifndef SYNTH_NO_DRUMS
+static const preset_param_t values_11[] = { /* drums_analog */
     {0, 0.0f},
     {4, 0.692857146f},
-    /* drums_drill */
+};
+#endif
+#ifndef SYNTH_NO_DRUMS
+static const preset_param_t values_12[] = { /* drums_drill */
     {0, 0.333333343f},
     {1, 0.800000012f},
     {2, 0.200000003f},
@@ -267,15 +303,24 @@ const preset_param_t preset_params[] = {
     {4, 0.705952346f},
     {267, 0.0799999982f},
     {268, 0.404040396f},
-    /* drums_glitch */
+};
+#endif
+#ifndef SYNTH_NO_DRUMS
+static const preset_param_t values_13[] = { /* drums_glitch */
     {0, 0.666666687f},
     {1, 0.300000012f},
     {3, 0.800000012f},
     {4, 0.661904752f},
-    /* drums_hybrid */
+};
+#endif
+#ifndef SYNTH_NO_DRUMS
+static const preset_param_t values_14[] = { /* drums_hybrid */
     {0, 0.333333343f},
     {4, 0.709523797f},
-    /* drums_techno */
+};
+#endif
+#ifndef SYNTH_NO_DRUMS
+static const preset_param_t values_15[] = { /* drums_techno */
     {0, 0.333333343f},
     {2, 0.25f},
     {3, 0.300000012f},
@@ -287,7 +332,10 @@ const preset_param_t preset_params[] = {
     {28, 0.550000012f},
     {267, 0.100000001f},
     {268, 0.555555582f},
-    /* drums_trap */
+};
+#endif
+#ifndef SYNTH_NO_DRUMS
+static const preset_param_t values_16[] = { /* drums_trap */
     {0, 1.0f},
     {2, 0.150000006f},
     {3, 0.5f},
@@ -302,7 +350,10 @@ const preset_param_t preset_params[] = {
     {4, 0.659523845f},
     {267, 0.119999997f},
     {268, 0.606060624f},
-    /* fm6_bass */
+};
+#endif
+#ifndef SYNTH_NO_FM6
+static const preset_param_t values_17[] = { /* fm6_bass */
     {0, 1.0f},
     {1, 0.404040396f},
     {2, 0.303030312f},
@@ -427,7 +478,10 @@ const preset_param_t preset_params[] = {
     {127, 0.714285731f},
     {145, 0.855952382f},
     {147, 0.0f},
-    /* fm6_bell */
+};
+#endif
+#ifndef SYNTH_NO_FM6
+static const preset_param_t values_18[] = { /* fm6_bell */
     {0, 1.0f},
     {1, 0.222222224f},
     {2, 0.202020198f},
@@ -554,7 +608,10 @@ const preset_param_t preset_params[] = {
     {147, 0.5f},
     {267, 0.349999994f},
     {268, 0.888888896f},
-    /* fm6_brass */
+};
+#endif
+#ifndef SYNTH_NO_FM6
+static const preset_param_t values_19[] = { /* fm6_brass */
     {0, 0.707070708f},
     {1, 0.404040396f},
     {2, 0.303030312f},
@@ -683,7 +740,10 @@ const preset_param_t preset_params[] = {
     {145, 0.747619033f},
     {147, 0.400000006f},
     {267, 0.200000003f},
-    /* fm6_cold_cluster */
+};
+#endif
+#ifndef SYNTH_NO_FM6
+static const preset_param_t values_20[] = { /* fm6_cold_cluster */
     {0, 0.404040396f},
     {1, 0.222222224f},
     {2, 0.202020198f},
@@ -857,7 +917,10 @@ const preset_param_t preset_params[] = {
     {1439, 0.585353553f},
     {1162, 0.595959604f},
     {1440, 0.629292905f},
-    /* fm6_epiano */
+};
+#endif
+#ifndef SYNTH_NO_FM6
+static const preset_param_t values_21[] = { /* fm6_epiano */
     {0, 0.969696999f},
     {1, 0.282828271f},
     {2, 0.222222224f},
@@ -959,7 +1022,10 @@ const preset_param_t preset_params[] = {
     {1278, 0.718498647f},
     {1279, 0.0f},
     {1280, 1.0f},
-    /* fm6_glass_pad */
+};
+#endif
+#ifndef SYNTH_NO_FM6
+static const preset_param_t values_22[] = { /* fm6_glass_pad */
     {0, 0.404040396f},
     {1, 0.303030312f},
     {2, 0.202020198f},
@@ -1092,7 +1158,10 @@ const preset_param_t preset_params[] = {
     {258, 0.400000006f},
     {267, 0.400000006f},
     {268, 0.909090877f},
-    /* fm6_house_organ */
+};
+#endif
+#ifndef SYNTH_NO_FM6
+static const preset_param_t values_23[] = { /* fm6_house_organ */
     {0, 1.0f},
     {1, 0.585858583f},
     {2, 0.424242437f},
@@ -1233,7 +1302,10 @@ const preset_param_t preset_params[] = {
     {1153, 0.391420901f},
     {1154, 0.624285698f},
     {1438, 0.67095238f},
-    /* fm6_marimba */
+};
+#endif
+#ifndef SYNTH_NO_FM6
+static const preset_param_t values_24[] = { /* fm6_marimba */
     {0, 1.0f},
     {1, 0.454545468f},
     {2, 0.404040396f},
@@ -1359,7 +1431,10 @@ const preset_param_t preset_params[] = {
     {145, 0.945238113f},
     {147, 0.5f},
     {267, 0.150000006f},
-    /* fm6_metal_shards */
+};
+#endif
+#ifndef SYNTH_NO_FM6
+static const preset_param_t values_25[] = { /* fm6_metal_shards */
     {0, 1.0f},
     {1, 0.787878811f},
     {2, 0.202020198f},
@@ -1487,7 +1562,10 @@ const preset_param_t preset_params[] = {
     {147, 0.899999976f},
     {267, 0.119999997f},
     {268, 0.50505048f},
-    /* fm6_tines */
+};
+#endif
+#ifndef SYNTH_NO_FM6
+static const preset_param_t values_26[] = { /* fm6_tines */
     {126, 0.129032254f},
     {0, 1.0f},
     {3, 0.404040396f},
@@ -1569,7 +1647,10 @@ const preset_param_t preset_params[] = {
     {268, 0.50505048f},
     {269, 0.664385617f},
     {270, 0.0399999991f},
-    /* micro_beating_pair */
+};
+#endif
+#ifndef SYNTH_NO_MICRO
+static const preset_param_t values_27[] = { /* micro_beating_pair */
     {14, 0.579232752f},
     {16, 0.598917603f},
     {17, 1.0f},
@@ -1583,7 +1664,10 @@ const preset_param_t preset_params[] = {
     {22, 0.909090936f},
     {41, 0.716666698f},
     {272, 0.357142866f},
-    /* micro_click_grid */
+};
+#endif
+#ifndef SYNTH_NO_MICRO
+static const preset_param_t values_28[] = { /* micro_click_grid */
     {1, 1.0f},
     {2, 0.750408649f},
     {13, 1.0f},
@@ -1598,7 +1682,10 @@ const preset_param_t preset_params[] = {
     {21, 0.800000012f},
     {41, 0.932142913f},
     {272, 0.357142866f},
-    /* micro_data_burst */
+};
+#endif
+#ifndef SYNTH_NO_MICRO
+static const preset_param_t values_29[] = { /* micro_data_burst */
     {1, 1.0f},
     {2, 0.605871499f},
     {40, 0.349999994f},
@@ -1630,7 +1717,10 @@ const preset_param_t preset_params[] = {
     {41, 0.90476191f},
     {42, 0.833333313f},
     {272, 0.357142866f},
-    /* micro_data_ratchet */
+};
+#endif
+#ifndef SYNTH_NO_MICRO
+static const preset_param_t values_30[] = { /* micro_data_ratchet */
     {1, 1.0f},
     {2, 0.731581748f},
     {13, 1.0f},
@@ -1643,7 +1733,10 @@ const preset_param_t preset_params[] = {
     {21, 0.5f},
     {41, 0.967857182f},
     {272, 0.357142866f},
-    /* micro_deep_kick */
+};
+#endif
+#ifndef SYNTH_NO_MICRO
+static const preset_param_t values_31[] = { /* micro_deep_kick */
     {1, 1.0f},
     {2, 0.19788143f},
     {7, 0.25f},
@@ -1663,7 +1756,10 @@ const preset_param_t preset_params[] = {
     {21, 0.300000012f},
     {41, 0.875f},
     {272, 0.357142866f},
-    /* micro_gated_tone */
+};
+#endif
+#ifndef SYNTH_NO_MICRO
+static const preset_param_t values_32[] = { /* micro_gated_tone */
     {1, 1.0f},
     {2, 0.209085077f},
     {23, 0.0f},
@@ -1682,7 +1778,10 @@ const preset_param_t preset_params[] = {
     {22, 0.515151501f},
     {41, 0.822619021f},
     {272, 0.357142866f},
-    /* micro_grid_tick */
+};
+#endif
+#ifndef SYNTH_NO_MICRO
+static const preset_param_t values_33[] = { /* micro_grid_tick */
     {1, 1.0f},
     {2, 0.850092232f},
     {8, 1.0f},
@@ -1709,7 +1808,10 @@ const preset_param_t preset_params[] = {
     {16, 0.372570604f},
     {41, 0.916666687f},
     {272, 0.357142866f},
-    /* micro_high_tone */
+};
+#endif
+#ifndef SYNTH_NO_MICRO
+static const preset_param_t values_34[] = { /* micro_high_tone */
     {7, 0.0f},
     {20, 0.600000024f},
     {69, 1.0f},
@@ -1724,7 +1826,10 @@ const preset_param_t preset_params[] = {
     {21, 0.400000006f},
     {41, 0.833333313f},
     {272, 0.357142866f},
-    /* micro_low_beating */
+};
+#endif
+#ifndef SYNTH_NO_MICRO
+static const preset_param_t values_35[] = { /* micro_low_beating */
     {1, 1.0f},
     {2, 0.391470581f},
     {23, 1.0f},
@@ -1747,7 +1852,10 @@ const preset_param_t preset_params[] = {
     {22, 0.696969688f},
     {41, 0.708333313f},
     {272, 0.357142866f},
-    /* micro_low_interlock */
+};
+#endif
+#ifndef SYNTH_NO_MICRO
+static const preset_param_t values_36[] = { /* micro_low_interlock */
     {1, 1.0f},
     {2, 0.209085077f},
     {23, 0.0f},
@@ -1790,7 +1898,10 @@ const preset_param_t preset_params[] = {
     {41, 0.767857134f},
     {42, 0.833333313f},
     {272, 0.357142866f},
-    /* micro_low_line */
+};
+#endif
+#ifndef SYNTH_NO_MICRO
+static const preset_param_t values_37[] = { /* micro_low_line */
     {9, 0.0f},
     {14, 0.2981188f},
     {16, 0.550176442f},
@@ -1812,7 +1923,10 @@ const preset_param_t preset_params[] = {
     {61, 0.550000012f},
     {41, 0.728571415f},
     {272, 0.357142866f},
-    /* micro_low_pole */
+};
+#endif
+#ifndef SYNTH_NO_MICRO
+static const preset_param_t values_38[] = { /* micro_low_pole */
     {9, 0.0f},
     {13, 1.0f},
     {51, 0.944444418f},
@@ -1831,7 +1945,10 @@ const preset_param_t preset_params[] = {
     {21, 0.5f},
     {41, 0.748809516f},
     {272, 0.357142866f},
-    /* micro_low_pressure */
+};
+#endif
+#ifndef SYNTH_NO_MICRO
+static const preset_param_t values_39[] = { /* micro_low_pressure */
     {1, 1.0f},
     {2, 0.240043774f},
     {15, 0.930173337f},
@@ -1854,7 +1971,10 @@ const preset_param_t preset_params[] = {
     {22, 0.727272749f},
     {41, 0.772619069f},
     {272, 0.142857149f},
-    /* micro_low_pulse */
+};
+#endif
+#ifndef SYNTH_NO_MICRO
+static const preset_param_t values_40[] = { /* micro_low_pulse */
     {9, 0.0f},
     {17, 1.0f},
     {21, 0.0f},
@@ -1875,7 +1995,10 @@ const preset_param_t preset_params[] = {
     {77, 0.251968503f},
     {41, 0.752380967f},
     {272, 0.357142866f},
-    /* micro_noise_interlock */
+};
+#endif
+#ifndef SYNTH_NO_MICRO
+static const preset_param_t values_41[] = { /* micro_noise_interlock */
     {1, 1.0f},
     {2, 0.209085077f},
     {23, 0.0f},
@@ -1903,7 +2026,10 @@ const preset_param_t preset_params[] = {
     {41, 0.821428597f},
     {42, 0.861111104f},
     {272, 0.357142866f},
-    /* micro_ortho_field */
+};
+#endif
+#ifndef SYNTH_NO_MICRO
+static const preset_param_t values_42[] = { /* micro_ortho_field */
     {1, 1.0f},
     {2, 0.605871499f},
     {8, 1.0f},
@@ -1937,7 +2063,10 @@ const preset_param_t preset_params[] = {
     {1250, 0.182305634f},
     {1251, 0.0f},
     {1252, 1.0f},
-    /* micro_pulse_lattice */
+};
+#endif
+#ifndef SYNTH_NO_MICRO
+static const preset_param_t values_43[] = { /* micro_pulse_lattice */
     {1, 1.0f},
     {2, 0.697064221f},
     {13, 0.0f},
@@ -1983,7 +2112,10 @@ const preset_param_t preset_params[] = {
     {41, 0.833333313f},
     {42, 0.555555582f},
     {272, 0.357142866f},
-    /* micro_sub_pressure */
+};
+#endif
+#ifndef SYNTH_NO_MICRO
+static const preset_param_t values_44[] = { /* micro_sub_pressure */
     {0, 1.0f},
     {5, 0.55102998f},
     {14, 0.381839424f},
@@ -1997,7 +2129,10 @@ const preset_param_t preset_params[] = {
     {28, 0.818181813f},
     {41, 0.836904824f},
     {272, 0.357142866f},
-    /* micro_test_tone */
+};
+#endif
+#ifndef SYNTH_NO_MICRO
+static const preset_param_t values_45[] = { /* micro_test_tone */
     {7, 0.0f},
     {8, 1.0f},
     {13, 1.0f},
@@ -2009,7 +2144,10 @@ const preset_param_t preset_params[] = {
     {21, 0.5f},
     {41, 0.785714269f},
     {272, 0.357142866f},
-    /* micro_ultra_tick */
+};
+#endif
+#ifndef SYNTH_NO_MICRO
+static const preset_param_t values_46[] = { /* micro_ultra_tick */
     {1, 1.0f},
     {2, 0.943324745f},
     {7, 0.0f},
@@ -2023,7 +2161,10 @@ const preset_param_t preset_params[] = {
     {21, 0.699999988f},
     {41, 0.873809516f},
     {272, 0.357142866f},
-    /* micro_white_cut */
+};
+#endif
+#ifndef SYNTH_NO_MICRO
+static const preset_param_t values_47[] = { /* micro_white_cut */
     {9, 0.0f},
     {13, 1.0f},
     {15, 0.526410937f},
@@ -2038,7 +2179,10 @@ const preset_param_t preset_params[] = {
     {41, 0.846428573f},
     {42, 0.777777791f},
     {272, 0.357142866f},
-    /* modal_alien_bell */
+};
+#endif
+#ifndef SYNTH_NO_MODAL
+static const preset_param_t values_48[] = { /* modal_alien_bell */
     {0, 0.571428597f},
     {1, 0.419354826f},
     {2, 0.800000012f},
@@ -2051,7 +2195,10 @@ const preset_param_t preset_params[] = {
     {9, 0.0299999993f},
     {14, 0.799999952f},
     {15, 0.600000024f},
-    /* modal_bowl_bowed */
+};
+#endif
+#ifndef SYNTH_NO_MODAL
+static const preset_param_t values_49[] = { /* modal_bowl_bowed */
     {0, 0.857142866f},
     {1, 0.290322572f},
     {3, 0.793376505f},
@@ -2067,7 +2214,10 @@ const preset_param_t preset_params[] = {
     {15, 0.600000024f},
     {257, 1.0f},
     {258, 0.349999994f},
-    /* modal_church_bell */
+};
+#endif
+#ifndef SYNTH_NO_MODAL
+static const preset_param_t values_50[] = { /* modal_church_bell */
     {0, 0.571428597f},
     {1, 0.483870953f},
     {3, 0.811788976f},
@@ -2079,7 +2229,10 @@ const preset_param_t preset_params[] = {
     {9, 0.0500000007f},
     {14, 0.794047594f},
     {15, 0.300000012f},
-    /* modal_frozen_bowl */
+};
+#endif
+#ifndef SYNTH_NO_MODAL
+static const preset_param_t values_51[] = { /* modal_frozen_bowl */
     {0, 0.857142866f},
     {1, 0.741935492f},
     {2, 0.916666627f},
@@ -2144,7 +2297,10 @@ const preset_param_t preset_params[] = {
     {1439, 0.633333325f},
     {1162, 0.483333349f},
     {1440, 0.616666675f},
-    /* modal_kalimba */
+};
+#endif
+#ifndef SYNTH_NO_MODAL
+static const preset_param_t values_52[] = { /* modal_kalimba */
     {0, 0.285714298f},
     {1, 0.225806445f},
     {3, 0.611546934f},
@@ -2163,7 +2319,10 @@ const preset_param_t preset_params[] = {
     {263, 0.579039216f},
     {265, 0.300000012f},
     {266, 1.0f},
-    /* modal_marimba */
+};
+#endif
+#ifndef SYNTH_NO_MODAL
+static const preset_param_t values_53[] = { /* modal_marimba */
     {0, 0.428571433f},
     {1, 0.161290318f},
     {3, 0.496809214f},
@@ -2176,7 +2335,10 @@ const preset_param_t preset_params[] = {
     {10, 0.699999988f},
     {14, 0.857142866f},
     {15, 0.400000006f},
-    /* modal_piano_ambient */
+};
+#endif
+#ifndef SYNTH_NO_MODAL
+static const preset_param_t values_54[] = { /* modal_piano_ambient */
     {0, 0.142857149f},
     {1, 1.0f},
     {3, 0.880858421f},
@@ -2202,7 +2364,10 @@ const preset_param_t preset_params[] = {
     {268, 0.929292917f},
     {269, 0.664385617f},
     {270, 0.200000003f},
-    /* modal_piano_cold */
+};
+#endif
+#ifndef SYNTH_NO_MODAL
+static const preset_param_t values_55[] = { /* modal_piano_cold */
     {0, 0.142857149f},
     {1, 1.0f},
     {3, 0.843158782f},
@@ -2244,7 +2409,10 @@ const preset_param_t preset_params[] = {
     {1241, 0.0f},
     {1242, 0.499000013f},
     {1446, 0.500999987f},
-    /* modal_piano_dream */
+};
+#endif
+#ifndef SYNTH_NO_MODAL
+static const preset_param_t values_56[] = { /* modal_piano_dream */
     {0, 0.142857149f},
     {1, 1.0f},
     {3, 0.880858421f},
@@ -2310,7 +2478,10 @@ const preset_param_t preset_params[] = {
     {1266, 0.871313691f},
     {1267, 0.750001848f},
     {1268, 0.449995637f},
-    /* modal_piano_felt */
+};
+#endif
+#ifndef SYNTH_NO_MODAL
+static const preset_param_t values_57[] = { /* modal_piano_felt */
     {0, 0.142857149f},
     {1, 1.0f},
     {3, 0.772502184f},
@@ -2335,7 +2506,10 @@ const preset_param_t preset_params[] = {
     {268, 0.868686855f},
     {269, 0.561470985f},
     {270, 0.119999997f},
-    /* modal_piano_grand */
+};
+#endif
+#ifndef SYNTH_NO_MODAL
+static const preset_param_t values_58[] = { /* modal_piano_grand */
     {0, 0.142857149f},
     {1, 1.0f},
     {3, 0.828259408f},
@@ -2361,7 +2535,10 @@ const preset_param_t preset_params[] = {
     {268, 0.808080792f},
     {269, 0.716992497f},
     {270, 0.0799999982f},
-    /* modal_tam_tam */
+};
+#endif
+#ifndef SYNTH_NO_MODAL
+static const preset_param_t values_59[] = { /* modal_tam_tam */
     {0, 0.714285731f},
     {1, 1.0f},
     {2, 0.666666627f},
@@ -2377,7 +2554,10 @@ const preset_param_t preset_params[] = {
     {15, 0.300000012f},
     {267, 0.349999994f},
     {268, 0.909090877f},
-    /* mono_acid_classic */
+};
+#endif
+#ifndef SYNTH_NO_MONO
+static const preset_param_t values_60[] = { /* mono_acid_classic */
     {0, 0.400000006f},
     {1, 0.400000006f},
     {2, 0.800000012f},
@@ -2405,7 +2585,10 @@ const preset_param_t preset_params[] = {
     {337, 0.624196351f},
     {338, 1.0f},
     {356, 0.418333352f},
-    /* mono_acid_climb */
+};
+#endif
+#ifndef SYNTH_NO_MONO
+static const preset_param_t values_61[] = { /* mono_acid_climb */
     {0, 0.400000006f},
     {1, 0.400000006f},
     {2, 0.800000012f},
@@ -2433,7 +2616,10 @@ const preset_param_t preset_params[] = {
     {337, 0.624196351f},
     {338, 1.0f},
     {356, 0.418333352f},
-    /* mono_acid_slides */
+};
+#endif
+#ifndef SYNTH_NO_MONO
+static const preset_param_t values_62[] = { /* mono_acid_slides */
     {0, 0.400000006f},
     {1, 0.400000006f},
     {2, 0.800000012f},
@@ -2463,7 +2649,10 @@ const preset_param_t preset_params[] = {
     {337, 0.595634699f},
     {338, 1.0f},
     {356, 0.418333352f},
-    /* mono_acid_square */
+};
+#endif
+#ifndef SYNTH_NO_MONO
+static const preset_param_t values_63[] = { /* mono_acid_square */
     {0, 0.400000006f},
     {1, 0.600000024f},
     {2, 0.800000012f},
@@ -2491,7 +2680,10 @@ const preset_param_t preset_params[] = {
     {337, 0.650033534f},
     {338, 1.0f},
     {356, 0.418333352f},
-    /* mono_bass */
+};
+#endif
+#ifndef SYNTH_NO_MONO
+static const preset_param_t values_64[] = { /* mono_bass */
     {0, 0.200000003f},
     {1, 0.400000006f},
     {3, 0.200000003f},
@@ -2511,7 +2703,10 @@ const preset_param_t preset_params[] = {
     {23, 0.800000012f},
     {31, 0.400000006f},
     {32, 0.841666639f},
-    /* mono_d_bass */
+};
+#endif
+#ifndef SYNTH_NO_MONO
+static const preset_param_t values_65[] = { /* mono_d_bass */
     {0, 0.200000003f},
     {1, 0.400000006f},
     {2, 0.800000012f},
@@ -2542,7 +2737,10 @@ const preset_param_t preset_params[] = {
     {40, 0.5f},
     {32, 0.827380955f},
     {256, 0.954545438f},
-    /* mono_d_brass */
+};
+#endif
+#ifndef SYNTH_NO_MONO
+static const preset_param_t values_66[] = { /* mono_d_brass */
     {0, 0.400000006f},
     {1, 0.400000006f},
     {2, 0.800000012f},
@@ -2572,7 +2770,10 @@ const preset_param_t preset_params[] = {
     {35, 1.0f},
     {32, 0.816666663f},
     {267, 0.150000006f},
-    /* mono_d_lead */
+};
+#endif
+#ifndef SYNTH_NO_MONO
+static const preset_param_t values_67[] = { /* mono_d_lead */
     {0, 0.400000006f},
     {1, 0.400000006f},
     {2, 0.800000012f},
@@ -2642,7 +2843,10 @@ const preset_param_t preset_params[] = {
     {1274, 0.697050929f},
     {1275, 0.0700000003f},
     {1276, 0.519999981f},
-    /* mono_d_overload */
+};
+#endif
+#ifndef SYNTH_NO_MONO
+static const preset_param_t values_68[] = { /* mono_d_overload */
     {0, 0.200000003f},
     {1, 0.400000006f},
     {2, 0.899999976f},
@@ -2672,7 +2876,10 @@ const preset_param_t preset_params[] = {
     {40, 0.5f},
     {39, 0.5f},
     {256, 0.969696999f},
-    /* mono_fretless_run */
+};
+#endif
+#ifndef SYNTH_NO_MONO
+static const preset_param_t values_69[] = { /* mono_fretless_run */
     {0, 0.400000006f},
     {1, 0.0f},
     {2, 0.899999976f},
@@ -2698,7 +2905,10 @@ const preset_param_t preset_params[] = {
     {26, 1.0f},
     {32, 0.835714221f},
     {267, 0.100000001f},
-    /* piano_concert */
+};
+#endif
+#ifndef SYNTH_NO_PIANO
+static const preset_param_t values_70[] = { /* piano_concert */
     {0, 0.449999988f},
     {1, 0.315789461f},
     {2, 0.880787551f},
@@ -2721,7 +2931,10 @@ const preset_param_t preset_params[] = {
     {270, 0.0f},
     {330, 0.550000012f},
     {331, 0.177183822f},
-    /* piano_felt */
+};
+#endif
+#ifndef SYNTH_NO_PIANO
+static const preset_param_t values_71[] = { /* piano_felt */
     {0, 0.150000006f},
     {1, 0.421052635f},
     {2, 0.934392631f},
@@ -2739,7 +2952,10 @@ const preset_param_t preset_params[] = {
     {268, 0.606060624f},
     {269, 0.633984983f},
     {270, 0.0399999991f},
-    /* piano_grand */
+};
+#endif
+#ifndef SYNTH_NO_PIANO
+static const preset_param_t values_72[] = { /* piano_grand */
     {0, 0.5f},
     {1, 0.315789461f},
     {2, 0.849810123f},
@@ -2757,7 +2973,10 @@ const preset_param_t preset_params[] = {
     {268, 0.808080792f},
     {269, 0.716992497f},
     {270, 0.0799999982f},
-    /* piano_melancholic */
+};
+#endif
+#ifndef SYNTH_NO_PIANO
+static const preset_param_t values_73[] = { /* piano_melancholic */
     {0, 0.349999994f},
     {1, 1.0f},
     {2, 0.908810139f},
@@ -2823,7 +3042,10 @@ const preset_param_t preset_params[] = {
     {1278, 0.718498647f},
     {1279, 0.0f},
     {1280, 1.0f},
-    /* piano_mellow */
+};
+#endif
+#ifndef SYNTH_NO_PIANO
+static const preset_param_t values_74[] = { /* piano_mellow */
     {0, 0.300000012f},
     {1, 0.736842096f},
     {2, 0.957926393f},
@@ -2856,7 +3078,10 @@ const preset_param_t preset_params[] = {
     {268, 0.555555582f},
     {269, 0.600000024f},
     {270, 0.0599999987f},
-    /* piano_nocturne */
+};
+#endif
+#ifndef SYNTH_NO_PIANO
+static const preset_param_t values_75[] = { /* piano_nocturne */
     {0, 0.219999999f},
     {1, 0.736842096f},
     {2, 0.957926393f},
@@ -2882,7 +3107,10 @@ const preset_param_t preset_params[] = {
     {270, 0.0f},
     {330, 0.400000006f},
     {331, 0.280829728f},
-    /* piano_reed */
+};
+#endif
+#ifndef SYNTH_NO_PIANO
+static const preset_param_t values_76[] = { /* piano_reed */
     {0, 0.5f},
     {8, 0.30103001f},
     {22, 1.0f},
@@ -2916,7 +3144,10 @@ const preset_param_t preset_params[] = {
     {1149, 0.88203752f},
     {1150, 0.5f},
     {1437, 0.472222209f},
-    /* piano_studio */
+};
+#endif
+#ifndef SYNTH_NO_PIANO
+static const preset_param_t values_77[] = { /* piano_studio */
     {0, 0.349999994f},
     {1, 0.315789461f},
     {2, 0.849810123f},
@@ -2936,7 +3167,10 @@ const preset_param_t preset_params[] = {
     {268, 0.808080792f},
     {269, 0.716992497f},
     {270, 0.0799999982f},
-    /* piano_tines */
+};
+#endif
+#ifndef SYNTH_NO_PIANO
+static const preset_param_t values_78[] = { /* piano_tines */
     {0, 0.5f},
     {1, 0.315789461f},
     {2, 1.0f},
@@ -3007,7 +3241,10 @@ const preset_param_t preset_params[] = {
     {1282, 0.718498647f},
     {1283, 0.0f},
     {1284, 1.0f},
-    /* piano_tines_measured */
+};
+#endif
+#ifndef SYNTH_NO_PIANO
+static const preset_param_t values_79[] = { /* piano_tines_measured */
     {2, 0.592409909f},
     {8, 0.30103001f},
     {22, 0.666666687f},
@@ -3068,7 +3305,10 @@ const preset_param_t preset_params[] = {
     {1282, 0.718498647f},
     {1283, 0.0f},
     {1284, 1.0f},
-    /* piano_tines_rhoads */
+};
+#endif
+#ifndef SYNTH_NO_PIANO
+static const preset_param_t values_80[] = { /* piano_tines_rhoads */
     {0, 0.449999988f},
     {1, 0.305000007f},
     {2, 0.52680254f},
@@ -3163,7 +3403,10 @@ const preset_param_t preset_params[] = {
     {1278, 0.718498647f},
     {1279, 0.170000002f},
     {1280, 0.170000002f},
-    /* piano_upright */
+};
+#endif
+#ifndef SYNTH_NO_PIANO
+static const preset_param_t values_81[] = { /* piano_upright */
     {0, 0.550000012f},
     {1, 0.263157904f},
     {2, 0.676992536f},
@@ -3182,7 +3425,10 @@ const preset_param_t preset_params[] = {
     {268, 0.50505048f},
     {269, 0.664385617f},
     {270, 0.0399999991f},
-    /* sampler_analog_beat */
+};
+#endif
+#ifndef SYNTH_NO_SAMPLER
+static const preset_param_t values_82[] = { /* sampler_analog_beat */
     {0, 0.711904764f},
     {2, 0.600000024f},
     {10, 0.597960532f},
@@ -3195,7 +3441,10 @@ const preset_param_t preset_params[] = {
     {84, 0.125f},
     {92, 0.699999988f},
     {267, 0.0799999982f},
-    /* sampler_glitch_chop */
+};
+#endif
+#ifndef SYNTH_NO_SAMPLER
+static const preset_param_t values_83[] = { /* sampler_glitch_chop */
     {0, 0.721428573f},
     {2, 0.5f},
     {4, 0.364771008f},
@@ -3214,7 +3463,10 @@ const preset_param_t preset_params[] = {
     {103, 0.848022699f},
     {259, 0.150000006f},
     {274, 0.1875f},
-    /* sampler_lofi_flip */
+};
+#endif
+#ifndef SYNTH_NO_SAMPLER
+static const preset_param_t values_84[] = { /* sampler_lofi_flip */
     {0, 0.640476167f},
     {1, 0.375f},
     {2, 0.800000012f},
@@ -3270,7 +3522,10 @@ const preset_param_t preset_params[] = {
     {1278, 0.219839141f},
     {1279, 0.636363626f},
     {1280, 0.909090936f},
-    /* va_acid_bass */
+};
+#endif
+#ifndef SYNTH_NO_VA
+static const preset_param_t values_85[] = { /* va_acid_bass */
     {0, 0.333333343f},
     {6, 0.666666687f},
     {7, 0.333333343f},
@@ -3292,7 +3547,10 @@ const preset_param_t preset_params[] = {
     {34, 0.807142913f},
     {35, 0.100000001f},
     {36, 0.0f},
-    /* va_acid_slide */
+};
+#endif
+#ifndef SYNTH_NO_VA
+static const preset_param_t values_86[] = { /* va_acid_slide */
     {0, 0.333333343f},
     {11, 0.0f},
     {14, 0.382042676f},
@@ -3353,7 +3611,10 @@ const preset_param_t preset_params[] = {
     {1278, 0.718498647f},
     {1279, 0.0f},
     {1280, 1.0f},
-    /* va_air */
+};
+#endif
+#ifndef SYNTH_NO_VA
+static const preset_param_t values_87[] = { /* va_air */
     {5, 0.0f},
     {11, 0.0f},
     {12, 1.0f},
@@ -3371,7 +3632,10 @@ const preset_param_t preset_params[] = {
     {30, 0.375f},
     {34, 0.905952334f},
     {36, 0.0f},
-    /* va_arp_pluck */
+};
+#endif
+#ifndef SYNTH_NO_VA
+static const preset_param_t values_88[] = { /* va_arp_pluck */
     {0, 0.333333343f},
     {6, 0.666666687f},
     {9, 0.560000002f},
@@ -3405,7 +3669,10 @@ const preset_param_t preset_params[] = {
     {274, 0.4375f},
     {267, 0.180000007f},
     {268, 0.656565607f},
-    /* va_brass */
+};
+#endif
+#ifndef SYNTH_NO_VA
+static const preset_param_t values_89[] = { /* va_brass */
     {0, 0.333333343f},
     {1, 0.5f},
     {2, 0.5f},
@@ -3451,7 +3718,10 @@ const preset_param_t preset_params[] = {
     {70, 0.485719144f},
     {71, 0.0666666701f},
     {267, 0.180000007f},
-    /* va_chorus_keys */
+};
+#endif
+#ifndef SYNTH_NO_VA
+static const preset_param_t values_90[] = { /* va_chorus_keys */
     {0, 1.0f},
     {6, 0.0f},
     {7, 0.666666687f},
@@ -3477,7 +3747,10 @@ const preset_param_t preset_params[] = {
     {39, 0.100000001f},
     {40, 1.0f},
     {44, 0.0599999987f},
-    /* va_cold_tape */
+};
+#endif
+#ifndef SYNTH_NO_VA
+static const preset_param_t values_91[] = { /* va_cold_tape */
     {0, 0.333333343f},
     {1, 0.5f},
     {2, 0.5f},
@@ -3545,7 +3818,10 @@ const preset_param_t preset_params[] = {
     {1445, 0.504999995f},
     {1150, 0.503373682f},
     {1437, 0.550040245f},
-    /* va_cold_tape_pad */
+};
+#endif
+#ifndef SYNTH_NO_VA
+static const preset_param_t values_92[] = { /* va_cold_tape_pad */
     {0, 0.333333343f},
     {6, 0.333333343f},
     {9, 0.5f},
@@ -3584,7 +3860,10 @@ const preset_param_t preset_params[] = {
     {65, 0.0f},
     {257, 0.25f},
     {258, 0.300000012f},
-    /* va_detroit_stab */
+};
+#endif
+#ifndef SYNTH_NO_VA
+static const preset_param_t values_93[] = { /* va_detroit_stab */
     {0, 0.333333343f},
     {6, 0.666666687f},
     {9, 0.579999983f},
@@ -3616,7 +3895,10 @@ const preset_param_t preset_params[] = {
     {1153, 0.0938337818f},
     {1154, 0.571111143f},
     {1438, 0.617777765f},
-    /* va_drum_hat */
+};
+#endif
+#ifndef SYNTH_NO_VA
+static const preset_param_t values_94[] = { /* va_drum_hat */
     {5, 0.0f},
     {11, 0.0f},
     {12, 1.0f},
@@ -3633,7 +3915,10 @@ const preset_param_t preset_params[] = {
     {34, 0.967857182f},
     {35, 0.0f},
     {36, 0.0f},
-    /* va_drum_kick */
+};
+#endif
+#ifndef SYNTH_NO_VA
+static const preset_param_t values_95[] = { /* va_drum_kick */
     {0, 0.0f},
     {11, 0.0f},
     {12, 0.0599999987f},
@@ -3650,7 +3935,10 @@ const preset_param_t preset_params[] = {
     {36, 0.0f},
     {57, 0.8125f},
     {58, 0.414346009f},
-    /* va_drum_open_hat */
+};
+#endif
+#ifndef SYNTH_NO_VA
+static const preset_param_t values_96[] = { /* va_drum_open_hat */
     {5, 0.0f},
     {11, 0.0f},
     {12, 1.0f},
@@ -3667,7 +3955,10 @@ const preset_param_t preset_params[] = {
     {34, 0.876190484f},
     {35, 0.0f},
     {36, 0.0f},
-    /* va_drum_snare */
+};
+#endif
+#ifndef SYNTH_NO_VA
+static const preset_param_t values_97[] = { /* va_drum_snare */
     {0, 1.0f},
     {5, 0.550000012f},
     {11, 0.0f},
@@ -3686,7 +3977,10 @@ const preset_param_t preset_params[] = {
     {36, 0.0f},
     {57, 0.59375f},
     {58, 0.333333343f},
-    /* va_dub_chords */
+};
+#endif
+#ifndef SYNTH_NO_VA
+static const preset_param_t values_98[] = { /* va_dub_chords */
     {9, 0.589999974f},
     {11, 0.800000012f},
     {14, 0.551070869f},
@@ -3710,7 +4004,10 @@ const preset_param_t preset_params[] = {
     {267, 0.300000012f},
     {268, 0.858585894f},
     {269, 0.51699245f},
-    /* va_eurodance_stab */
+};
+#endif
+#ifndef SYNTH_NO_VA
+static const preset_param_t values_99[] = { /* va_eurodance_stab */
     {0, 0.333333343f},
     {6, 0.666666687f},
     {7, 0.666666687f},
@@ -3744,7 +4041,10 @@ const preset_param_t preset_params[] = {
     {274, 0.4375f},
     {267, 0.159999996f},
     {268, 0.606060624f},
-    /* va_flute_lead */
+};
+#endif
+#ifndef SYNTH_NO_VA
+static const preset_param_t values_100[] = { /* va_flute_lead */
     {0, 1.0f},
     {6, 0.0f},
     {9, 0.560000002f},
@@ -3769,7 +4069,10 @@ const preset_param_t preset_params[] = {
     {36, 0.0f},
     {38, 0.370511711f},
     {39, 0.0799999982f},
-    /* va_hazy_tape */
+};
+#endif
+#ifndef SYNTH_NO_VA
+static const preset_param_t values_101[] = { /* va_hazy_tape */
     {0, 0.333333343f},
     {1, 0.5f},
     {2, 0.5f},
@@ -3837,7 +4140,10 @@ const preset_param_t preset_params[] = {
     {1445, 0.505999982f},
     {1150, 0.521673441f},
     {1437, 0.561673462f},
-    /* va_morph_growl */
+};
+#endif
+#ifndef SYNTH_NO_VA
+static const preset_param_t values_102[] = { /* va_morph_growl */
     {0, 0.333333343f},
     {47, 0.13333334f},
     {48, 0.119999997f},
@@ -3896,7 +4202,10 @@ const preset_param_t preset_params[] = {
     {1266, 0.040214479f},
     {1267, 0.291687101f},
     {1268, 0.592717052f},
-    /* va_polymod_bell */
+};
+#endif
+#ifndef SYNTH_NO_VA
+static const preset_param_t values_103[] = { /* va_polymod_bell */
     {0, 0.333333343f},
     {1, 0.5f},
     {2, 0.5f},
@@ -3945,7 +4254,10 @@ const preset_param_t preset_params[] = {
     {74, 0.0f},
     {75, 0.0f},
     {267, 0.349999994f},
-    /* va_pumped_bass */
+};
+#endif
+#ifndef SYNTH_NO_VA
+static const preset_param_t values_104[] = { /* va_pumped_bass */
     {1, 0.333333343f},
     {11, 0.0f},
     {13, 0.25f},
@@ -4036,7 +4348,10 @@ const preset_param_t preset_params[] = {
     {1278, 0.718498647f},
     {1279, 0.0f},
     {1280, 1.0f},
-    /* va_pwm_strings */
+};
+#endif
+#ifndef SYNTH_NO_VA
+static const preset_param_t values_105[] = { /* va_pwm_strings */
     {0, 0.666666687f},
     {6, 0.666666687f},
     {9, 0.560000002f},
@@ -4053,7 +4368,10 @@ const preset_param_t preset_params[] = {
     {31, 0.777777791f},
     {34, 0.728571415f},
     {36, 0.600000024f},
-    /* va_rave_hoover */
+};
+#endif
+#ifndef SYNTH_NO_VA
+static const preset_param_t values_106[] = { /* va_rave_hoover */
     {0, 0.333333343f},
     {47, 0.400000006f},
     {48, 0.449999988f},
@@ -4085,7 +4403,10 @@ const preset_param_t preset_params[] = {
     {258, 0.600000024f},
     {267, 0.180000007f},
     {268, 0.606060624f},
-    /* va_rolling_bass */
+};
+#endif
+#ifndef SYNTH_NO_VA
+static const preset_param_t values_107[] = { /* va_rolling_bass */
     {0, 0.333333343f},
     {6, 0.666666687f},
     {7, 0.333333343f},
@@ -4104,7 +4425,10 @@ const preset_param_t preset_params[] = {
     {34, 0.889285684f},
     {35, 0.100000001f},
     {36, 0.0f},
-    /* va_saw_drone */
+};
+#endif
+#ifndef SYNTH_NO_VA
+static const preset_param_t values_108[] = { /* va_saw_drone */
     {0, 0.333333343f},
     {6, 0.333333343f},
     {7, 0.333333343f},
@@ -4132,7 +4456,10 @@ const preset_param_t preset_params[] = {
     {44, 0.140000001f},
     {45, 0.00785087608f},
     {46, 0.0599999987f},
-    /* va_saw_pad */
+};
+#endif
+#ifndef SYNTH_NO_VA
+static const preset_param_t values_109[] = { /* va_saw_pad */
     {0, 0.333333343f},
     {6, 0.333333343f},
     {9, 0.5f},
@@ -4167,7 +4494,10 @@ const preset_param_t preset_params[] = {
     {44, 0.219999999f},
     {45, 0.111535139f},
     {46, 0.100000001f},
-    /* va_sine_drone */
+};
+#endif
+#ifndef SYNTH_NO_VA
+static const preset_param_t values_110[] = { /* va_sine_drone */
     {0, 0.0f},
     {6, 0.0f},
     {9, 0.524999976f},
@@ -4184,7 +4514,10 @@ const preset_param_t preset_params[] = {
     {36, 0.800000012f},
     {38, 0.147441432f},
     {39, 0.0299999993f},
-    /* va_soft_arp_chords */
+};
+#endif
+#ifndef SYNTH_NO_VA
+static const preset_param_t values_111[] = { /* va_soft_arp_chords */
     {0, 0.333333343f},
     {1, 0.333333343f},
     {2, 0.5f},
@@ -4233,7 +4566,10 @@ const preset_param_t preset_params[] = {
     {258, 0.349999994f},
     {267, 0.300000012f},
     {268, 0.808080792f},
-    /* va_soft_bell */
+};
+#endif
+#ifndef SYNTH_NO_VA
+static const preset_param_t values_112[] = { /* va_soft_bell */
     {0, 0.0f},
     {6, 1.0f},
     {7, 0.666666687f},
@@ -4254,7 +4590,10 @@ const preset_param_t preset_params[] = {
     {38, 0.482046843f},
     {39, 0.119999997f},
     {40, 1.0f},
-    /* va_strings */
+};
+#endif
+#ifndef SYNTH_NO_VA
+static const preset_param_t values_113[] = { /* va_strings */
     {0, 0.666666687f},
     {1, 0.5f},
     {2, 0.5f},
@@ -4302,7 +4641,10 @@ const preset_param_t preset_params[] = {
     {257, 1.0f},
     {258, 0.5f},
     {267, 0.300000012f},
-    /* va_sub_bass */
+};
+#endif
+#ifndef SYNTH_NO_VA
+static const preset_param_t values_114[] = { /* va_sub_bass */
     {0, 1.0f},
     {6, 0.0f},
     {7, 0.333333343f},
@@ -4320,7 +4662,10 @@ const preset_param_t preset_params[] = {
     {34, 0.876190484f},
     {35, 0.0500000007f},
     {36, 0.0f},
-    /* va_swarm_pad */
+};
+#endif
+#ifndef SYNTH_NO_VA
+static const preset_param_t values_115[] = { /* va_swarm_pad */
     {0, 0.333333343f},
     {47, 0.400000006f},
     {48, 0.219999999f},
@@ -4365,7 +4710,10 @@ const preset_param_t preset_params[] = {
     {46, 0.0799999982f},
     {55, 0.200000003f},
     {56, 0.364922106f},
-    /* va_swell_sub */
+};
+#endif
+#ifndef SYNTH_NO_VA
+static const preset_param_t values_116[] = { /* va_swell_sub */
     {0, 0.0f},
     {6, 0.0f},
     {9, 0.540000021f},
@@ -4386,7 +4734,10 @@ const preset_param_t preset_params[] = {
     {38, 0.201583594f},
     {39, 0.0599999987f},
     {40, 1.0f},
-    /* va_sync_lead */
+};
+#endif
+#ifndef SYNTH_NO_VA
+static const preset_param_t values_117[] = { /* va_sync_lead */
     {0, 0.333333343f},
     {1, 0.666666687f},
     {2, 0.5f},
@@ -4445,7 +4796,10 @@ const preset_param_t preset_params[] = {
     {75, 0.0f},
     {259, 0.25f},
     {260, 0.65051502f},
-    /* va_talking_pad */
+};
+#endif
+#ifndef SYNTH_NO_VA
+static const preset_param_t values_118[] = { /* va_talking_pad */
     {0, 0.333333343f},
     {6, 0.333333343f},
     {9, 0.589999974f},
@@ -4496,7 +4850,10 @@ const preset_param_t preset_params[] = {
     {1437, 0.666666687f},
     {1154, 0.433333308f},
     {1438, 0.633333325f},
-    /* va_unison_bass */
+};
+#endif
+#ifndef SYNTH_NO_VA
+static const preset_param_t values_119[] = { /* va_unison_bass */
     {0, 0.333333343f},
     {1, 0.5f},
     {2, 0.5f},
@@ -4550,7 +4907,10 @@ const preset_param_t preset_params[] = {
     {69, 0.200000003f},
     {70, 0.485719144f},
     {71, 0.0666666701f},
-    /* va_warm_chords */
+};
+#endif
+#ifndef SYNTH_NO_VA
+static const preset_param_t values_120[] = { /* va_warm_chords */
     {5, 0.25f},
     {6, 1.0f},
     {9, 0.633679986f},
@@ -4638,7 +4998,10 @@ const preset_param_t preset_params[] = {
     {1278, 0.718498647f},
     {1279, 0.0f},
     {1280, 1.0f},
-    /* va_warm_pad */
+};
+#endif
+#ifndef SYNTH_NO_VA
+static const preset_param_t values_121[] = { /* va_warm_pad */
     {9, 0.610000014f},
     {11, 0.899999976f},
     {14, 0.465979993f},
@@ -4656,7 +5019,10 @@ const preset_param_t preset_params[] = {
     {34, 0.7369048f},
     {35, 0.300000012f},
     {36, 0.899999976f},
-    /* va_warped_cassette */
+};
+#endif
+#ifndef SYNTH_NO_VA
+static const preset_param_t values_122[] = { /* va_warped_cassette */
     {0, 0.333333343f},
     {1, 0.5f},
     {2, 0.5f},
@@ -4745,7 +5111,10 @@ const preset_param_t preset_params[] = {
     {1262, 0.91152817f},
     {1263, 0.109915517f},
     {1264, 0.812098145f},
-    /* va_worn_tape_keys */
+};
+#endif
+#ifndef SYNTH_NO_VA
+static const preset_param_t values_123[] = { /* va_worn_tape_keys */
     {0, 1.0f},
     {6, 0.0f},
     {7, 0.666666687f},
@@ -4780,7 +5149,10 @@ const preset_param_t preset_params[] = {
     {322, 0.449999988f},
     {323, 0.300000012f},
     {324, 0.570396721f},
-    /* va_zap */
+};
+#endif
+#ifndef SYNTH_NO_VA
+static const preset_param_t values_124[] = { /* va_zap */
     {0, 0.333333343f},
     {6, 0.666666687f},
     {8, 0.791666687f},
@@ -4806,134 +5178,385 @@ const preset_param_t preset_params[] = {
     {265, 0.150000006f},
     {266, 1.0f},
 };
+#endif
 
 const preset_t presets[] = {
-    {"drone_abyss", "drone", "Abyss: very low and dark, few partials, a deep body, almost no air; a pressure more than a note.", 7, 0, 16},
-    {"drone_amber", "drone", "Amber: the warmest, dense detuned saws in a dark low-pass under round partials, a slow chorus; a vintage string machine left on.", 7, 16, 17},
-    {"drone_beating", "drone", "Beating: pure partials drifting far and slowly, so they beat against each other in long waves; hypnotic, for meditation.", 7, 33, 15},
-    {"drone_cathedral", "drone", "Cathedral: a full chord of partials, little movement, in a very long and wide reverb; an organ held in stone.", 7, 48, 14},
-    {"drone_crystal", "drone", "Crystal: a few glassy partials, very high and slightly stretched, bells ringing out often, wide and clear; ice in a cathedral.", 7, 62, 16},
-    {"drone_glacial", "drone", "Glacial drone: pure glassy partials slightly stretched, high whistling air, slow wandering and rare bright bells, in a long clear reverb.", 7, 78, 14},
-    {"drone_halo", "drone", "Halo: the cathedral chord with a tail that climbs. The reverb's own output comes back into it an octave up (shimmer), so every held note grows a glow above it that keeps rising and thinning. Hold a chord and wait.", 7, 92, 16},
-    {"drone_minou_beach", "drone", "Plage du Minou at sunset: sand, the long swell rolling in, the light turning gold. A Lydian, the warmest of the three: a low, muffled surf (the air layer, filtered down) under a gentle swell of the whole drone, a few sparkles on the water.", 7, 108, 37},
-    {"drone_pt_saint_mathieu", "drone", "Pointe Saint-Mathieu at dusk: the lighthouse over the abbey ruins and the cliffs, the sea's breath below. D Dorian (a minor third and a bright sixth): the whole drone swells gently in and out like the sea, soft wide air without whistle, and the sparkles t", 7, 145, 37},
-    {"drone_storm_gr34", "drone", "Storm on the GR34: wind and rain on the bare heath above the sea. E Phrygian on a deep root and fifth, an F grinding against them; gusts of wind (the air layer) and light come and go on slow random walks, the sparkles fall like rain, and everything keeps ", 7, 182, 41},
-    {"drone_warm", "drone", "Warm drone: dark partials over a body of detuned saws in a breathing low-pass, low breathy air, slow drift, in a dark reverb.", 7, 223, 16},
-    {"drums_analog", "drums", "Analog drum machine kit (early-80s spirit): booming sine kick, soft round snare, multi-burst clap, silky 6-square metallic hats, the classic cowbell and toms. Electro, hip-hop, ambient beats.", 2, 239, 2},
-    {"drums_drill", "drums", "Drill and bass: fast broken beats at 170 BPM on the hybrid kit, ghost notes between the snares, a thirty-second roll and a thirty-second-triplet roll that tumble into the next bar, busy hats; dry and bright.", 2, 241, 10},
-    {"drums_glitch", "drums", "Digital microsound kit: gated sub sine pulses, single-sample clicks, pure high beeps, white and decimated 2-bit data noise, modem chirps. For precise, minimal, glitch grids.", 2, 251, 4},
-    {"drums_hybrid", "drums", "Hybrid drum machine kit (mid-80s spirit): punchy clicky kick with a deep pitch sweep, bright snappy snare, gritty 6-bit hats and ride. House and techno.", 2, 255, 2},
-    {"drums_techno", "drums", "Classic techno groove on the hybrid kit (mid-80s analog/sample machine): a punchy kick on every beat, the clap on 2 and 4, open hats on the off-beats and closed hats between them, a crash at the top, a few rim shots. Ride the open hat's decay and the kick", 2, 257, 11},
-    {"drums_trap", "drums", "Trap kit: a short punchy kick doubled by a melodic bass drum (notes under the drum map) that slides between held notes, a tight snare with a layered clap on the third beat, crisp hats on eighths with sixteenth- and thirty-second-triplet rolls and a final ", 2, 268, 14},
-    {"fm6_bass", "fm6", "Original FM bass: a 1:1 modulator with a fast-decaying index (the classic plucky FM bass 'thock'), plus a feedback saw stack for growl.", 4, 282, 124},
-    {"fm6_bell", "fm6", "Original FM bell: inharmonic 1:3.5 pairs with long carriers and quicker modulators, a fixed-frequency strike component.", 4, 406, 126},
-    {"fm6_brass", "fm6", "Original FM brass: modulators open more slowly than carriers (algorithm 22), so each note brightens after the attack; slight pitch envelope rise.", 4, 532, 128},
-    {"fm6_cold_cluster", "fm6", "Cold FM cluster: three bell pairs (inharmonic 1:3.5 and 1:7.17 modulators, a fixed-frequency 1.2 kHz shimmer), slow attacks; while the key is held an MSEG loop trades brightness between the modulators, a bar-synced LFO swells the top. Glacial, slightly de", 4, 660, 173},
-    {"fm6_epiano", "fm6", "Original FM electric piano: three operator pairs (algorithm 5). A 1:1 pair for the body, a 1:14 pair for the bright tine attack that dies fast, a slightly detuned third pair for chorus; harder playing brightens.", 4, 833, 101},
-    {"fm6_glass_pad", "fm6", "Original FM glass pad: slow-attack detuned pairs with a high-ratio shimmer modulator, slow vibrato, long release; dreamy 80s pad, slow chords over eight bars with high, glassy notes appearing one at a time.", 4, 934, 132},
-    {"fm6_house_organ", "fm6", "90s house organ: a bright, percussive FM organ playing the classic syncopated octave bass line, pumping on every beat (a tempo-synced LFO on the volume).", 4, 1066, 140},
-    {"fm6_marimba", "fm6", "Original FM marimba: a 1:4 modulator gives the woody tuned-bar overtone and dies fast; the carrier decays quickly, faster for high notes.", 4, 1206, 125},
-    {"fm6_metal_shards", "fm6", "Metallic shards: six operators on inharmonic ratios with feedback, envelopes that fall to nothing at once, a slight crush; an irregular rhythm in sevens over a narrow cluster of pitches, accents that never fall in the same place.", 4, 1331, 127},
-    {"fm6_tines", "fm6", "A tine electric piano in six-operator FM, fitted on a recorded 1977 stage tine piano (jRhodes3d, Jeff Learman, CC-BY 4.0; tools/fm6_fit.py): three carrier and modulator pairs (algorithm 5), a 1:1 pair whose index follows the blow for the body and its bark", 4, 1458, 81},
-    {"micro_beating_pair", "micro", "Two pure sines one and a half hertz apart, one in each ear: the beating happens between the ears. Keyed, slow 40 ms fades, held tones; the second sine follows the key at an exact offset in Hz.", 8, 1539, 13},
-    {"micro_click_grid", "micro", "A grid of microsound ticks: every hit is exactly two cycles of a 3 kHz sine with a band-passed noise click of 2 ms on top; one shot, velocity sets the level, hard digital edges, no space.", 8, 1552, 14},
-    {"micro_data_burst", "micro", "A 1 kHz test tone cut on 1/32 notes, answered by a metallic periodic noise (a 7-bit register at 24 kHz, band-passed at 3 kHz) on its own pattern, left against right: a stream of data rather than a melody.", 8, 1566, 31},
-    {"micro_data_ratchet", "micro", "Data rolls: each note is a 2.6 kHz tone repeated eight times on 1/32 notes, each hit 2 dB quieter, very short and exact; the rolls fall on the beat's offbeats.", 8, 1597, 12},
-    {"micro_deep_kick", "micro", "A deep, exact kick: a 45 Hz sine starting three octaves up and falling in 40 ms, a 90-degree start for the transient, a lowpassed impulse on top, a short hold then a curved 450 ms decay; one shot, any key.", 8, 1609, 19},
-    {"micro_gated_tone", "micro", "A held low sine at 49 Hz with a faint 12 kHz overtone, cut by a 16-step gate pattern on sixteenth notes with 0.3 ms edges: a rhythm carved out of a continuous tone.", 8, 1628, 18},
-    {"micro_grid_tick", "micro", "Ticks on the grid: 40 cycles of a sine locked to the sixteenth (a whole number of cycles per step, every repeat identical to the sample), alternating hard left and hard right at each hit, the right channel 23 samples late so each tick splits in two; a low", 8, 1646, 26},
-    {"micro_high_tone", "micro", "Very high pure tones (a keyed sine around 10 to 15 kHz) in short exact blips, stuttered by a free-running gate at 40 steps a second; thin, piercing, precise.", 8, 1672, 14},
-    {"micro_low_beating", "micro", "Interference as rhythm: two low sines 3 Hz apart restart together on every bar, so the swell falls on the same samples each time; a second pair higher up, split left and right, beats at another rate.", 8, 1686, 22},
-    {"micro_low_interlock", "micro", "Three materials that never overlap by accident: a gated tone, noise in its holes, and under them a low hit on its own pattern.", 8, 1708, 42},
-    {"micro_low_line", "micro", "A bass line that is only weight: whatever key is played lands between 41 and 82 Hz, starts from the top of its sine (its own click), holds, and stops on the sample.", 8, 1750, 21},
-    {"micro_low_pole", "micro", "A pole: the low sine alone, started from its top so the hit carries its own click, three octaves of fall in 12 ms, 30 ms held, gone in 180.", 8, 1771, 18},
-    {"micro_low_pressure", "micro", "A room that fills: one very low hit that takes half a second to arrive, stays four seconds and leaves as slowly, with a second tone a fifth of a hertz away for the swell.", 8, 1789, 22},
-    {"micro_low_pulse", "micro", "Weight alone: a 45 Hz sine hit on every beat, each hit the same samples: two octaves of fall in 30 ms, 80 ms held, a curved decay, a little drive so it exists on small speakers.", 8, 1811, 20},
-    {"micro_noise_interlock", "micro", "The gated 49 Hz tone with its contrast: a high-passed digital noise (stepped at 14 kHz) on the inverse steps, a 40 ms tick on each, slightly to the right. Tone and noise interlock with sample-exact edges.", 8, 1831, 27},
-    {"micro_ortho_field", "micro", "Ortho field: a fixed 1 kHz sine turned halfway toward stepped noise, a grain of held values around the tone that clicks at a steady rate, cut by a gate on the sixteenth; a breathing low pole under it. Macro 1 moves the amount, from the sine to noise.", 8, 1858, 33},
-    {"micro_pulse_lattice", "micro", "A lattice of pulses: a held 2 kHz tone on the grid cut by a 16-step pulse, a second sine an octave up cut by a 15-step one, white noise opened by a 13-step one on the offbeat and the low layer by a 7-step one; the four lengths drift apart and meet again o", 8, 1891, 45},
-    {"micro_sub_pressure", "micro", "Pure sub pressure: a keyed sine and its octave below, legato with an 80 ms glide, a soft 3 ms attack, a touch of drive so small speakers still hear it; clean, centred, no effects.", 8, 1936, 13},
-    {"micro_test_tone", "micro", "A test tone: exactly 24 cycles of a pure sine at the key's pitch, starting and ending at zero, nothing else.", 8, 1949, 11},
-    {"micro_ultra_tick", "micro", "At the edge of hearing: 40 cycles of 13 kHz, three milliseconds, to one side.", 8, 1960, 13},
-    {"micro_white_cut", "micro", "A rectangle of white noise: full level from the first sample, 20 ms, cut on the sample. No filter, no fade.", 8, 1973, 14},
-    {"modal_alien_bell", "modal", "Invented metal: bell partials bent upward (stretch 0.18), long shimmering decay. No physical object sounds like this.", 1, 1987, 12},
-    {"modal_bowl_bowed", "modal", "Bowed singing bowl / glass harmonica: continuous noise excitation, slow bow attack, endless drone that blooms; light ensemble chorus.", 1, 1999, 15},
-    {"modal_church_bell", "modal", "Church bell: hum an octave below, minor-third tierce, long ring with shimmering, slightly detuned partials; hard clapper.", 1, 2014, 11},
-    {"modal_frozen_bowl", "modal", "Frozen singing bowl: an inharmonic (stretched) bowl, struck then bowed with a slow attack; a slow looping MSEG walks the bow position across the modes (partials rise and fall in turn), an LFO breathes the inharmonicity, another the brightness. Huge cold p", 1, 2025, 64},
-    {"modal_kalimba", "modal", "Kalimba / music-box tine: free bar struck near the end (position), bright metal attack, medium ring; with a ping-pong tape echo.", 1, 2089, 18},
-    {"modal_marimba", "modal", "Marimba: tuned bar (overtones at 4x and 10x), soft rubber mallet, short woody decay.", 1, 2107, 12},
-    {"modal_piano_ambient", "modal", "The owner's favourite: grand piano with the sustain pedal half down (2.5 s release), wide unison beating with even double decay (aftersound 0), long plate reverb: notes bloom and overlap, a hazy IDM/ambient piano.", 1, 2119, 25},
-    {"modal_piano_cold", "modal", "Cold melancholic piano for ambient: a soft-but-defined hammer on stiff strings, wide unison beating and an even double decay, half pedal (2 s release); each note wavers slightly in pitch like worn tape (slow per-note LFO plus a random offset), and the ech", 1, 2144, 41},
-    {"modal_piano_dream", "modal", "A piano remembered: the ambient grand through a worn tape, into a long reverb whose tail rises a fifth and an octave (shimmer on the fifth), the echoes and the space drifting by themselves. Play few notes and leave room.", 1, 2185, 65},
-    {"modal_piano_felt", "modal", "Felt piano: a layer of felt between hammers and strings - very soft, dark, intimate attack with audible mechanism noise, short damped ring; warm, dark reverb. The close-miked felt-piano sound of modern ambient piano records.", 1, 2250, 24},
-    {"modal_piano_grand", "modal", "Physically modelled grand piano: stiff strings (inharmonic, stretched partials), two detuned strings per note with a fast prompt decay and a long aftersound, hammer at 1/8 of the string (comb on partials 8, 16...), velocity-sensitive hammer hardness, pitc", 1, 2274, 25},
-    {"modal_tam_tam", "modal", "Tam-tam: a membrane-like modal body struck hard, full string/plate nonlinearity: the pitch of the whole sound swoops down as the energy fades, the characteristic gong glide.", 1, 2299, 15},
-    {"mono_acid_classic", "mono", "The classic acid line: saw, high resonance, medium envelope, accents and slides; ride the cutoff. On the monosynth: one oscillator into the ladder, a short filter contour, slides only between tied notes (glide_mode legato), accents by velocity.", 3, 2314, 27},
-    {"mono_acid_climb", "mono", "An acid line that climbs in C minor, accents piling up so the cutoff keeps rising over the bar, slides at the top; a hard, distorted saw. On the monosynth: one oscillator into the ladder, a short filter contour, slides only between tied notes (glide_mode ", 3, 2341, 27},
-    {"mono_acid_slides", "mono", "A 16-step acid line full of slides and accents (octave jumps up and down), on a driven saw: high resonance, short decay, accents that climb. Ride the cutoff and the env mod. On the monosynth: one oscillator into the ladder, a short filter contour, slides ", 3, 2368, 29},
-    {"mono_acid_square", "mono", "Square-wave acid: hollower and woodier, lower cutoff, more drive. On the monosynth: one oscillator into the ladder, a short filter contour, slides only between tied notes (glide_mode legato), accents by velocity.", 3, 2397, 27},
-    {"mono_bass", "mono", "Fat classic monosynth bass: two saws at 16' slightly detuned + square at 32', mixer pushed into the ladder, plucky contour.", 3, 2424, 19},
-    {"mono_d_bass", "mono", "The classic three-oscillator bass of the early-70s monosynth: three sawtooths (two at 16', one at 32', slightly detuned), the ladder closed low with a short contour and a little emphasis, keyboard control 1/3, low-note priority, single trigger. Round, hea", 3, 2443, 30},
-    {"mono_d_brass", "mono", "Synth brass: two sawtooths, a slow-opening contour on the ladder, multiple triggering. With the mod wheel up, the reissue's filter-contour modulation (source A = filter contour) makes each note scoop up into pitch as the filter opens.", 3, 2473, 29},
-    {"mono_d_lead", "mono", "The singing lead: two sawtooths and a square an octave apart, the ladder half open with the contour opening it further, full keyboard control, decay switch on, a slow glide and legato playing; the mod wheel adds the LFO vibrato.", 3, 2502, 69},
-    {"mono_d_overload", "mono", "The feedback trick: the output sent back into the mixer through the external input. Three sawtooths, the mixer already driven, feedback up: the bass thickens, compresses and growls, and the filter contour snarls on each note.", 3, 2571, 29},
-    {"mono_fretless_run", "mono", "A nimble, singing bass for fast runs: two triangles and a soft sawtooth an octave down, a short contour, legato notes that slide into each other like a fretless neck; at 170 BPM.", 3, 2600, 25},
-    {"piano_concert", "piano", "A concert grand on stage, heard from the stalls: a singing treble that carries, a firm bass with its metallic phantom partials, the strings that the pedal frees ringing along, and the long, warm tail of a concert hall. Its demo is Schumann's Traumerei op.", 9, 2625, 22},
-    {"piano_felt", "piano", "A soft, intimate piano: worn, soft hammers struck a little further in, darker strings that ring long, the dampers slow to fall, close and dry. Its demo is Chopin's Prelude in B minor op. 28 no. 6 (1839, public domain), whole, from the Mutopia Project's pu", 9, 2647, 17},
-    {"piano_grand", "piano", "A concert grand: stiff strings with their partials stretched up the keyboard, three strings a note beating gently, a prompt sound then a long aftersound, felt hammers whose tone follows the blow, the metallic phantom partials of loud bass notes, dampers o", 9, 2664, 17},
-    {"piano_melancholic", "piano", "A grand played softly in a quiet room: rounder hammers, long-ringing strings that the dampers stop gently, the soundboard's warm body, a little hall. Its demo is the opening of an 1890 piano piece by Erik Satie (public domain), transcribed from the score.", 9, 2681, 65},
-    {"piano_mellow", "piano", "The mellow piano of quiet film scores: soft hammers that keep their colour from pianissimo to forte, a dark and warm body, recorded close; an equalizer before a short room takes the edge off (a dip at 3 kHz, softened highs) and adds a little warmth. Its d", 9, 2746, 32},
-    {"piano_nocturne", "piano", "A dark nocturne grand: worn felt struck a little further in, long-ringing strings with a slow, even aftersound, a big warm body and the pedal's halo, heard from the hall. Its demo is the opening of Chopin's Ballade No. 1 in G minor op. 23 (1835, public do", 9, 2778, 25},
-    {"piano_reed", "piano", "A reed electric piano for soul and slow funk: struck steel reeds in the slots of an electrostatic pickup, nearly pure when played softly, nasal and barking when pushed, the bass's fundamental thin under its harmonics (calibrated on a recorded reed piano's", 9, 2803, 33},
-    {"piano_studio", "piano", "A closer medium grand, its middle and treble ringing on, a little less stretch; calibrated against recorded notes of a medium-size grand (the Headroom Piano, Bengt Nilsson, CC-BY 4.0: decays per partial, the partials' balance at the attack). Softer hammer", 9, 2836, 19},
-    {"piano_tines", "piano", "A tine electric piano, warm and round: the tines a little off the pickups' poles, a soft bell, the tone bars ringing on, a small room. Through a rotary speaker cabinet: macro 1 sets how much (down to the amplifier's stereo tremolo alone), its speed (slow ", 9, 2855, 70},
-    {"piano_tines_measured", "piano", "A recorded tine piano, measured: every note and blow played as the decaying sinusoids found in a 1977 stage tine piano's recording (ESPRIT, jRhodes3d by Jeff Learman, CC-BY 4.0), the barking bass and the bell as they were; bark, bell, decay and tone still", 9, 2925, 60},
-    {"piano_tines_rhoads", "piano", "Tines for slow, smoky trip-hop, dark and melancholic: soft hammers, a long ring that dies as evenly along the keys as a recorded stage tine piano's (its decays and its second harmonic matched note by note, a little darker), a darker amplifier, tone bars t", 9, 2985, 94},
-    {"piano_upright", "piano", "An old upright: short stiff strings (twice a grand's inharmonicity), shorter ring, hard voiced hammers and a unison gone out of tune: bright, beating, a little honky-tonk. Its hammers softened and its body darkened by ear (less metallic).", 9, 3079, 18},
-    {"sampler_analog_beat", "sampler", "Drum sampler on the analog demo kit (recorded from the drums engine): closed and open hats in one choke group, hats and toms spread in stereo, the kick a touch shorter. A base to load your own samples into.", 6, 3097, 12},
-    {"sampler_glitch_chop", "sampler", "Glitch demo kit chopped: the cymbal reversed and looping on a sliver of its tail (a held stutter), the clap pitched up a fifth, the snare cut to its first third, the toms up an octave. IDM, breakcore fills.", 6, 3109, 18},
-    {"sampler_lofi_flip", "sampler", "Hybrid demo kit played slower (three semitones down) through dark low-passes: dusty kick cut short by its end point, snare played backwards into the beat, closed hat chokes the open one. Lo-fi hip-hop.", 6, 3127, 55},
-    {"va_acid_bass", "va", "Squelchy resonant bass: saw + sub pulse, short filter envelope, accents open the filter.", 0, 3182, 21},
-    {"va_acid_slide", "va", "Acid bass line with slides: single saw, very resonant low-pass with a short filter envelope, legato voice with a 60 ms glide on tied notes ('~' in phrases), accents open the filter. 303-style behaviour on the SVF until the 4-pole ladder arrives.", 0, 3203, 60},
-    {"va_air", "va", "Breathing tape-hiss texture: band-passed noise whose centre wanders slowly.", 0, 3263, 17},
-    {"va_arp_pluck", "va", "Arpeggiated pluck: chords held under the arpeggiator (up over two octaves, sixteenths, short gate) through the A minor scale, a little random velocity; a saw and a pulse through a resonant low-pass snapped shut, a dotted-eighth echo. Its demo holds four c", 0, 3280, 33},
-    {"va_brass", "va", "Classic poly brass: two saws detuned, filter envelope with a soft attack, a touch of slop; big chords.", 0, 3313, 45},
-    {"va_chorus_keys", "va", "Soft, slightly chorused electric-piano-like keys: triangle plus a quiet sine an octave up, fast attack and long natural decay, velocity darkens soft notes, a little detune motion. For slow Satie-like bass-then-chord accompaniments.", 0, 3358, 25},
-    {"va_cold_tape", "va", "Cold tape pad, the hazy tape's winter sibling: glassy pulses and a thin saw drifting apart, a hollow resonance, the same worn tape wobble, a bright, airy hall; open add9 and maj7(#11) chords with a few high, lonely notes.", 0, 3383, 67},
-    {"va_cold_tape_pad", "va", "Cold worn-tape pad: two saws behind a dark low-pass, very slow swell, and a strong slow pitch warble of the whole voice plus two desynchronized beating layers (warped cassette ambient); a 40 s LFO slowly opens and closes the filter.", 0, 3450, 38},
-    {"va_detroit_stab", "va", "Detroit chord stab: one minor-ninth chord shape moved by hand, short and plucky through a resonant filter, echoing on a dotted-eighth delay, pumping on every beat.", 0, 3488, 31},
-    {"va_drum_hat", "va", "Closed hi-hat: high-passed noise, very short; velocity matters (ghost notes with '?'). Play F#5.", 0, 3519, 16},
-    {"va_drum_kick", "va", "Round analog-style kick: sine with a fast pitch drop (+30 semitones, 35 ms) and a short click; play G1.", 0, 3535, 16},
-    {"va_drum_open_hat", "va", "Open hi-hat: same noise, longer ring; play A#5.", 0, 3551, 16},
-    {"va_drum_snare", "va", "Tight snare: triangle body with a small pitch snap plus low-passed noise rattle; play D3.", 0, 3567, 18},
-    {"va_dub_chords", "va", "Dub-style offbeat chords: short filtered saws thrown into a dark ping-pong tape echo with high feedback and a plate reverb.", 0, 3585, 23},
-    {"va_eurodance_stab", "va", "Early-90s dance stab: a saw and a narrow pulse an octave up, a few cents apart, through a ladder filter snapped shut by a fast envelope with some resonance, a little drive; short and punchy, widened by chorus, a dotted-eighth echo and a short room. Its de", 0, 3608, 33},
-    {"va_flute_lead", "va", "Breathy, flute-like melody voice: triangle with a hint of noise, soft attack, gentle delayed-feel vibrato, slight detune motion and drift. Meant to sing slowly above pads, drenched in reverb.", 0, 3641, 24},
-    {"va_hazy_tape", "va", "Hazy tape pad: two detuned saws whose oscillators wander on their own (tolerance, slow drift, phase jitter), a Wiener wobble on the pitch like old tape, dark filter, chorus, worn tape delay; slow minor-ninth chords with a faint line on top.", 0, 3665, 67},
-    {"va_morph_growl", "va", "Talking bass: saw + sub square through the growl filter table, its mouth opened by an eighth-note LFO and by how hard the note hits, the filter's own feedback grunting under it.", 0, 3732, 58},
-    {"va_polymod_bell", "va", "Metallic poly-mod bell: osc 2 modulates osc 1 frequency at audio rate (FM), fast decay, no sustain.", 0, 3790, 48},
-    {"va_pumped_bass", "va", "Pumped bass: one saw an octave down, mono with a long glide between notes, thinned by a high-pass at 180 Hz, pumping on every beat like a side-chain keyed by a kick (MSEG 1, Duck shape locked to the beat, on the volume: down about 13 dB in 5 ms, held 70 m", 0, 3838, 90},
-    {"va_pwm_strings", "va", "String-ensemble-like: two pulse waves with slow LFO pulse-width modulation, soft attack.", 0, 3928, 16},
-    {"va_rave_hoover", "va", "Early-90s rave hoover: a wide unison of 7 detuned saws over a pulse an octave down with moving width, the pitch swooping down onto every note, notes gliding into each other, a heavy chorus.", 0, 3944, 31},
-    {"va_rolling_bass", "va", "Rolling progressive-house bass: saw + square one octave down, closed low-pass with a short filter blip, tight envelope; layer it with a sine sub.", 0, 3975, 18},
-    {"va_saw_drone", "va", "Dark detuned saw drone for the low register: same LFO-of-LFO detune movement, filter almost closed.", 0, 3993, 27},
-    {"va_saw_pad", "va", "Two saws with three desynchronized per-voice detune LFOs (osc 2, osc 1, whole voice) in irrational rate ratios; a very slow LFO 1 speeds some up while slowing others and swells their depth (LFO of LFO). Slow swell, soft low-pass.", 0, 4020, 34},
-    {"va_sine_drone", "va", "Pure sine drone: two sines a few cents apart beat slowly (moving interference), no filter colour, slow swell. Microsound / installation backdrop.", 0, 4054, 16},
-    {"va_soft_arp_chords", "va", "Soft round chords: a saw an octave down under a triangle a little flat, a dark 24 dB filter near 300 Hz opened by a long envelope, soft attack, long release, chorus and a hall; long notes in B minor. Started from a fit against a reference cut, then tuned ", 0, 4070, 48},
-    {"va_soft_bell", "va", "Soft glassy bell: sine plus a quiet triangle a twelfth above, slow free decay, slight detune shimmer.", 0, 4118, 20},
-    {"va_strings", "va", "Lush string-machine-like pad: pulse waves with slow LFO PWM, slow attack and release, chorus ensemble.", 0, 4138, 47},
-    {"va_sub_bass", "va", "Clean round sub bass: triangle + sine one octave down, closed filter, no resonance.", 0, 4185, 17},
-    {"va_swarm_pad", "va", "Swarm pad: osc 1 = a unison of 7 saws, osc 2 = 7 more one octave down (14 saws per note), spread wide across the stereo field. Each saw has its own desynchronized motion LFO, and the per-voice detune LFOs 2-4 plus the LFO-of-LFO move the whole swarm. Slow", 0, 4202, 44},
-    {"va_swell_sub", "va", "Sine sub that swells in and fades out slowly, with a second, quieter sine detuned by a few cents: the two beat very slowly (period ~10 s on D1) and an LFO makes the beat rate wander. osc 2 is kept lower so the beating ripples (about -10 dB dips) instead o", 0, 4246, 20},
-    {"va_sync_lead", "va", "The sync lead: osc 1 hard-synced to osc 2, the filter envelope poly-modulates osc 1 frequency, so each note screams down from bright to warm.", 0, 4266, 58},
-    {"va_talking_pad", "va", "Talking pad: two detuned saws through two formant filters in parallel (an adult voice and a smaller one), a looping MSEG walks the first filter through the vowels a-e-i-o-u, a slow LFO moves the second: the chord slowly speaks.", 0, 4324, 50},
-    {"va_unison_bass", "va", "Unison bass: all 8 voices on one note, detuned, sub-heavy, plucky filter.", 0, 4374, 53},
-    {"va_warm_chords", "va", "Warm analog poly chords: a triangle with a touch of saw, slightly detuned, a dark 24 dB filter that swells open over a second and a half, a soft attack and a long release, a triangle LFO breathing on the cutoff, chorus and a long hall; slow 5/4 chords in ", 0, 4427, 87},
-    {"va_warm_pad", "va", "Slow, wide, detuned two-saw pad; the filter opens over two seconds and breathes with a slow LFO.", 0, 4514, 17},
-    {"va_warped_cassette", "va", "Warped cassette: the hazy tape's detuned saws played back from a tired cassette. The whole mix wanders out of tune and back, never twice the same, and now and then the tape drags and the chords sag. Wear deepens the wow, the sags and the dull top; Speed t", 0, 4531, 88},
-    {"va_worn_tape_keys", "va", "Keys on a tape left in the sun: the soft chorused keys through the tape machine (slow pitch wander, flutter, rounded peaks, dull highs, hiss), then a dark reverb. The tape sits last in the rack, so the reverb wobbles with the notes.", 0, 4619, 34},
-    {"va_zap", "va", "IDM blip / zap: saw + fifth with a falling pitch sweep, resonant filter, random stereo position per hit, thrown into a tempo-synced ping-pong echo (3/16 at 92 bpm).", 0, 4653, 24},
+#ifndef SYNTH_NO_DRONE
+    {"drone_abyss", "drone", "Abyss: very low and dark, few partials, a deep body, almost no air; a pressure more than a note.", 7, values_0, 16},
+#endif
+#ifndef SYNTH_NO_DRONE
+    {"drone_amber", "drone", "Amber: the warmest, dense detuned saws in a dark low-pass under round partials, a slow chorus; a vintage string machine left on.", 7, values_1, 17},
+#endif
+#ifndef SYNTH_NO_DRONE
+    {"drone_beating", "drone", "Beating: pure partials drifting far and slowly, so they beat against each other in long waves; hypnotic, for meditation.", 7, values_2, 15},
+#endif
+#ifndef SYNTH_NO_DRONE
+    {"drone_cathedral", "drone", "Cathedral: a full chord of partials, little movement, in a very long and wide reverb; an organ held in stone.", 7, values_3, 14},
+#endif
+#ifndef SYNTH_NO_DRONE
+    {"drone_crystal", "drone", "Crystal: a few glassy partials, very high and slightly stretched, bells ringing out often, wide and clear; ice in a cathedral.", 7, values_4, 16},
+#endif
+#ifndef SYNTH_NO_DRONE
+    {"drone_glacial", "drone", "Glacial drone: pure glassy partials slightly stretched, high whistling air, slow wandering and rare bright bells, in a long clear reverb.", 7, values_5, 14},
+#endif
+#ifndef SYNTH_NO_DRONE
+    {"drone_halo", "drone", "Halo: the cathedral chord with a tail that climbs. The reverb's own output comes back into it an octave up (shimmer), so every held note grows a glow above it that keeps rising and thinning. Hold a chord and wait.", 7, values_6, 16},
+#endif
+#ifndef SYNTH_NO_DRONE
+    {"drone_minou_beach", "drone", "Plage du Minou at sunset: sand, the long swell rolling in, the light turning gold. A Lydian, the warmest of the three: a low, muffled surf (the air layer, filtered down) under a gentle swell of the whole drone, a few sparkles on the water.", 7, values_7, 37},
+#endif
+#ifndef SYNTH_NO_DRONE
+    {"drone_pt_saint_mathieu", "drone", "Pointe Saint-Mathieu at dusk: the lighthouse over the abbey ruins and the cliffs, the sea's breath below. D Dorian (a minor third and a bright sixth): the whole drone swells gently in and out like the sea, soft wide air without whistle, and the sparkles t", 7, values_8, 37},
+#endif
+#ifndef SYNTH_NO_DRONE
+    {"drone_storm_gr34", "drone", "Storm on the GR34: wind and rain on the bare heath above the sea. E Phrygian on a deep root and fifth, an F grinding against them; gusts of wind (the air layer) and light come and go on slow random walks, the sparkles fall like rain, and everything keeps ", 7, values_9, 41},
+#endif
+#ifndef SYNTH_NO_DRONE
+    {"drone_warm", "drone", "Warm drone: dark partials over a body of detuned saws in a breathing low-pass, low breathy air, slow drift, in a dark reverb.", 7, values_10, 16},
+#endif
+#ifndef SYNTH_NO_DRUMS
+    {"drums_analog", "drums", "Analog drum machine kit (early-80s spirit): booming sine kick, soft round snare, multi-burst clap, silky 6-square metallic hats, the classic cowbell and toms. Electro, hip-hop, ambient beats.", 2, values_11, 2},
+#endif
+#ifndef SYNTH_NO_DRUMS
+    {"drums_drill", "drums", "Drill and bass: fast broken beats at 170 BPM on the hybrid kit, ghost notes between the snares, a thirty-second roll and a thirty-second-triplet roll that tumble into the next bar, busy hats; dry and bright.", 2, values_12, 10},
+#endif
+#ifndef SYNTH_NO_DRUMS
+    {"drums_glitch", "drums", "Digital microsound kit: gated sub sine pulses, single-sample clicks, pure high beeps, white and decimated 2-bit data noise, modem chirps. For precise, minimal, glitch grids.", 2, values_13, 4},
+#endif
+#ifndef SYNTH_NO_DRUMS
+    {"drums_hybrid", "drums", "Hybrid drum machine kit (mid-80s spirit): punchy clicky kick with a deep pitch sweep, bright snappy snare, gritty 6-bit hats and ride. House and techno.", 2, values_14, 2},
+#endif
+#ifndef SYNTH_NO_DRUMS
+    {"drums_techno", "drums", "Classic techno groove on the hybrid kit (mid-80s analog/sample machine): a punchy kick on every beat, the clap on 2 and 4, open hats on the off-beats and closed hats between them, a crash at the top, a few rim shots. Ride the open hat's decay and the kick", 2, values_15, 11},
+#endif
+#ifndef SYNTH_NO_DRUMS
+    {"drums_trap", "drums", "Trap kit: a short punchy kick doubled by a melodic bass drum (notes under the drum map) that slides between held notes, a tight snare with a layered clap on the third beat, crisp hats on eighths with sixteenth- and thirty-second-triplet rolls and a final ", 2, values_16, 14},
+#endif
+#ifndef SYNTH_NO_FM6
+    {"fm6_bass", "fm6", "Original FM bass: a 1:1 modulator with a fast-decaying index (the classic plucky FM bass 'thock'), plus a feedback saw stack for growl.", 4, values_17, 124},
+#endif
+#ifndef SYNTH_NO_FM6
+    {"fm6_bell", "fm6", "Original FM bell: inharmonic 1:3.5 pairs with long carriers and quicker modulators, a fixed-frequency strike component.", 4, values_18, 126},
+#endif
+#ifndef SYNTH_NO_FM6
+    {"fm6_brass", "fm6", "Original FM brass: modulators open more slowly than carriers (algorithm 22), so each note brightens after the attack; slight pitch envelope rise.", 4, values_19, 128},
+#endif
+#ifndef SYNTH_NO_FM6
+    {"fm6_cold_cluster", "fm6", "Cold FM cluster: three bell pairs (inharmonic 1:3.5 and 1:7.17 modulators, a fixed-frequency 1.2 kHz shimmer), slow attacks; while the key is held an MSEG loop trades brightness between the modulators, a bar-synced LFO swells the top. Glacial, slightly de", 4, values_20, 173},
+#endif
+#ifndef SYNTH_NO_FM6
+    {"fm6_epiano", "fm6", "Original FM electric piano: three operator pairs (algorithm 5). A 1:1 pair for the body, a 1:14 pair for the bright tine attack that dies fast, a slightly detuned third pair for chorus; harder playing brightens.", 4, values_21, 101},
+#endif
+#ifndef SYNTH_NO_FM6
+    {"fm6_glass_pad", "fm6", "Original FM glass pad: slow-attack detuned pairs with a high-ratio shimmer modulator, slow vibrato, long release; dreamy 80s pad, slow chords over eight bars with high, glassy notes appearing one at a time.", 4, values_22, 132},
+#endif
+#ifndef SYNTH_NO_FM6
+    {"fm6_house_organ", "fm6", "90s house organ: a bright, percussive FM organ playing the classic syncopated octave bass line, pumping on every beat (a tempo-synced LFO on the volume).", 4, values_23, 140},
+#endif
+#ifndef SYNTH_NO_FM6
+    {"fm6_marimba", "fm6", "Original FM marimba: a 1:4 modulator gives the woody tuned-bar overtone and dies fast; the carrier decays quickly, faster for high notes.", 4, values_24, 125},
+#endif
+#ifndef SYNTH_NO_FM6
+    {"fm6_metal_shards", "fm6", "Metallic shards: six operators on inharmonic ratios with feedback, envelopes that fall to nothing at once, a slight crush; an irregular rhythm in sevens over a narrow cluster of pitches, accents that never fall in the same place.", 4, values_25, 127},
+#endif
+#ifndef SYNTH_NO_FM6
+    {"fm6_tines", "fm6", "A tine electric piano in six-operator FM, fitted on a recorded 1977 stage tine piano (jRhodes3d, Jeff Learman, CC-BY 4.0; tools/fm6_fit.py): three carrier and modulator pairs (algorithm 5), a 1:1 pair whose index follows the blow for the body and its bark", 4, values_26, 81},
+#endif
+#ifndef SYNTH_NO_MICRO
+    {"micro_beating_pair", "micro", "Two pure sines one and a half hertz apart, one in each ear: the beating happens between the ears. Keyed, slow 40 ms fades, held tones; the second sine follows the key at an exact offset in Hz.", 8, values_27, 13},
+#endif
+#ifndef SYNTH_NO_MICRO
+    {"micro_click_grid", "micro", "A grid of microsound ticks: every hit is exactly two cycles of a 3 kHz sine with a band-passed noise click of 2 ms on top; one shot, velocity sets the level, hard digital edges, no space.", 8, values_28, 14},
+#endif
+#ifndef SYNTH_NO_MICRO
+    {"micro_data_burst", "micro", "A 1 kHz test tone cut on 1/32 notes, answered by a metallic periodic noise (a 7-bit register at 24 kHz, band-passed at 3 kHz) on its own pattern, left against right: a stream of data rather than a melody.", 8, values_29, 31},
+#endif
+#ifndef SYNTH_NO_MICRO
+    {"micro_data_ratchet", "micro", "Data rolls: each note is a 2.6 kHz tone repeated eight times on 1/32 notes, each hit 2 dB quieter, very short and exact; the rolls fall on the beat's offbeats.", 8, values_30, 12},
+#endif
+#ifndef SYNTH_NO_MICRO
+    {"micro_deep_kick", "micro", "A deep, exact kick: a 45 Hz sine starting three octaves up and falling in 40 ms, a 90-degree start for the transient, a lowpassed impulse on top, a short hold then a curved 450 ms decay; one shot, any key.", 8, values_31, 19},
+#endif
+#ifndef SYNTH_NO_MICRO
+    {"micro_gated_tone", "micro", "A held low sine at 49 Hz with a faint 12 kHz overtone, cut by a 16-step gate pattern on sixteenth notes with 0.3 ms edges: a rhythm carved out of a continuous tone.", 8, values_32, 18},
+#endif
+#ifndef SYNTH_NO_MICRO
+    {"micro_grid_tick", "micro", "Ticks on the grid: 40 cycles of a sine locked to the sixteenth (a whole number of cycles per step, every repeat identical to the sample), alternating hard left and hard right at each hit, the right channel 23 samples late so each tick splits in two; a low", 8, values_33, 26},
+#endif
+#ifndef SYNTH_NO_MICRO
+    {"micro_high_tone", "micro", "Very high pure tones (a keyed sine around 10 to 15 kHz) in short exact blips, stuttered by a free-running gate at 40 steps a second; thin, piercing, precise.", 8, values_34, 14},
+#endif
+#ifndef SYNTH_NO_MICRO
+    {"micro_low_beating", "micro", "Interference as rhythm: two low sines 3 Hz apart restart together on every bar, so the swell falls on the same samples each time; a second pair higher up, split left and right, beats at another rate.", 8, values_35, 22},
+#endif
+#ifndef SYNTH_NO_MICRO
+    {"micro_low_interlock", "micro", "Three materials that never overlap by accident: a gated tone, noise in its holes, and under them a low hit on its own pattern.", 8, values_36, 42},
+#endif
+#ifndef SYNTH_NO_MICRO
+    {"micro_low_line", "micro", "A bass line that is only weight: whatever key is played lands between 41 and 82 Hz, starts from the top of its sine (its own click), holds, and stops on the sample.", 8, values_37, 21},
+#endif
+#ifndef SYNTH_NO_MICRO
+    {"micro_low_pole", "micro", "A pole: the low sine alone, started from its top so the hit carries its own click, three octaves of fall in 12 ms, 30 ms held, gone in 180.", 8, values_38, 18},
+#endif
+#ifndef SYNTH_NO_MICRO
+    {"micro_low_pressure", "micro", "A room that fills: one very low hit that takes half a second to arrive, stays four seconds and leaves as slowly, with a second tone a fifth of a hertz away for the swell.", 8, values_39, 22},
+#endif
+#ifndef SYNTH_NO_MICRO
+    {"micro_low_pulse", "micro", "Weight alone: a 45 Hz sine hit on every beat, each hit the same samples: two octaves of fall in 30 ms, 80 ms held, a curved decay, a little drive so it exists on small speakers.", 8, values_40, 20},
+#endif
+#ifndef SYNTH_NO_MICRO
+    {"micro_noise_interlock", "micro", "The gated 49 Hz tone with its contrast: a high-passed digital noise (stepped at 14 kHz) on the inverse steps, a 40 ms tick on each, slightly to the right. Tone and noise interlock with sample-exact edges.", 8, values_41, 27},
+#endif
+#ifndef SYNTH_NO_MICRO
+    {"micro_ortho_field", "micro", "Ortho field: a fixed 1 kHz sine turned halfway toward stepped noise, a grain of held values around the tone that clicks at a steady rate, cut by a gate on the sixteenth; a breathing low pole under it. Macro 1 moves the amount, from the sine to noise.", 8, values_42, 33},
+#endif
+#ifndef SYNTH_NO_MICRO
+    {"micro_pulse_lattice", "micro", "A lattice of pulses: a held 2 kHz tone on the grid cut by a 16-step pulse, a second sine an octave up cut by a 15-step one, white noise opened by a 13-step one on the offbeat and the low layer by a 7-step one; the four lengths drift apart and meet again o", 8, values_43, 45},
+#endif
+#ifndef SYNTH_NO_MICRO
+    {"micro_sub_pressure", "micro", "Pure sub pressure: a keyed sine and its octave below, legato with an 80 ms glide, a soft 3 ms attack, a touch of drive so small speakers still hear it; clean, centred, no effects.", 8, values_44, 13},
+#endif
+#ifndef SYNTH_NO_MICRO
+    {"micro_test_tone", "micro", "A test tone: exactly 24 cycles of a pure sine at the key's pitch, starting and ending at zero, nothing else.", 8, values_45, 11},
+#endif
+#ifndef SYNTH_NO_MICRO
+    {"micro_ultra_tick", "micro", "At the edge of hearing: 40 cycles of 13 kHz, three milliseconds, to one side.", 8, values_46, 13},
+#endif
+#ifndef SYNTH_NO_MICRO
+    {"micro_white_cut", "micro", "A rectangle of white noise: full level from the first sample, 20 ms, cut on the sample. No filter, no fade.", 8, values_47, 14},
+#endif
+#ifndef SYNTH_NO_MODAL
+    {"modal_alien_bell", "modal", "Invented metal: bell partials bent upward (stretch 0.18), long shimmering decay. No physical object sounds like this.", 1, values_48, 12},
+#endif
+#ifndef SYNTH_NO_MODAL
+    {"modal_bowl_bowed", "modal", "Bowed singing bowl / glass harmonica: continuous noise excitation, slow bow attack, endless drone that blooms; light ensemble chorus.", 1, values_49, 15},
+#endif
+#ifndef SYNTH_NO_MODAL
+    {"modal_church_bell", "modal", "Church bell: hum an octave below, minor-third tierce, long ring with shimmering, slightly detuned partials; hard clapper.", 1, values_50, 11},
+#endif
+#ifndef SYNTH_NO_MODAL
+    {"modal_frozen_bowl", "modal", "Frozen singing bowl: an inharmonic (stretched) bowl, struck then bowed with a slow attack; a slow looping MSEG walks the bow position across the modes (partials rise and fall in turn), an LFO breathes the inharmonicity, another the brightness. Huge cold p", 1, values_51, 64},
+#endif
+#ifndef SYNTH_NO_MODAL
+    {"modal_kalimba", "modal", "Kalimba / music-box tine: free bar struck near the end (position), bright metal attack, medium ring; with a ping-pong tape echo.", 1, values_52, 18},
+#endif
+#ifndef SYNTH_NO_MODAL
+    {"modal_marimba", "modal", "Marimba: tuned bar (overtones at 4x and 10x), soft rubber mallet, short woody decay.", 1, values_53, 12},
+#endif
+#ifndef SYNTH_NO_MODAL
+    {"modal_piano_ambient", "modal", "The owner's favourite: grand piano with the sustain pedal half down (2.5 s release), wide unison beating with even double decay (aftersound 0), long plate reverb: notes bloom and overlap, a hazy IDM/ambient piano.", 1, values_54, 25},
+#endif
+#ifndef SYNTH_NO_MODAL
+    {"modal_piano_cold", "modal", "Cold melancholic piano for ambient: a soft-but-defined hammer on stiff strings, wide unison beating and an even double decay, half pedal (2 s release); each note wavers slightly in pitch like worn tape (slow per-note LFO plus a random offset), and the ech", 1, values_55, 41},
+#endif
+#ifndef SYNTH_NO_MODAL
+    {"modal_piano_dream", "modal", "A piano remembered: the ambient grand through a worn tape, into a long reverb whose tail rises a fifth and an octave (shimmer on the fifth), the echoes and the space drifting by themselves. Play few notes and leave room.", 1, values_56, 65},
+#endif
+#ifndef SYNTH_NO_MODAL
+    {"modal_piano_felt", "modal", "Felt piano: a layer of felt between hammers and strings - very soft, dark, intimate attack with audible mechanism noise, short damped ring; warm, dark reverb. The close-miked felt-piano sound of modern ambient piano records.", 1, values_57, 24},
+#endif
+#ifndef SYNTH_NO_MODAL
+    {"modal_piano_grand", "modal", "Physically modelled grand piano: stiff strings (inharmonic, stretched partials), two detuned strings per note with a fast prompt decay and a long aftersound, hammer at 1/8 of the string (comb on partials 8, 16...), velocity-sensitive hammer hardness, pitc", 1, values_58, 25},
+#endif
+#ifndef SYNTH_NO_MODAL
+    {"modal_tam_tam", "modal", "Tam-tam: a membrane-like modal body struck hard, full string/plate nonlinearity: the pitch of the whole sound swoops down as the energy fades, the characteristic gong glide.", 1, values_59, 15},
+#endif
+#ifndef SYNTH_NO_MONO
+    {"mono_acid_classic", "mono", "The classic acid line: saw, high resonance, medium envelope, accents and slides; ride the cutoff. On the monosynth: one oscillator into the ladder, a short filter contour, slides only between tied notes (glide_mode legato), accents by velocity.", 3, values_60, 27},
+#endif
+#ifndef SYNTH_NO_MONO
+    {"mono_acid_climb", "mono", "An acid line that climbs in C minor, accents piling up so the cutoff keeps rising over the bar, slides at the top; a hard, distorted saw. On the monosynth: one oscillator into the ladder, a short filter contour, slides only between tied notes (glide_mode ", 3, values_61, 27},
+#endif
+#ifndef SYNTH_NO_MONO
+    {"mono_acid_slides", "mono", "A 16-step acid line full of slides and accents (octave jumps up and down), on a driven saw: high resonance, short decay, accents that climb. Ride the cutoff and the env mod. On the monosynth: one oscillator into the ladder, a short filter contour, slides ", 3, values_62, 29},
+#endif
+#ifndef SYNTH_NO_MONO
+    {"mono_acid_square", "mono", "Square-wave acid: hollower and woodier, lower cutoff, more drive. On the monosynth: one oscillator into the ladder, a short filter contour, slides only between tied notes (glide_mode legato), accents by velocity.", 3, values_63, 27},
+#endif
+#ifndef SYNTH_NO_MONO
+    {"mono_bass", "mono", "Fat classic monosynth bass: two saws at 16' slightly detuned + square at 32', mixer pushed into the ladder, plucky contour.", 3, values_64, 19},
+#endif
+#ifndef SYNTH_NO_MONO
+    {"mono_d_bass", "mono", "The classic three-oscillator bass of the early-70s monosynth: three sawtooths (two at 16', one at 32', slightly detuned), the ladder closed low with a short contour and a little emphasis, keyboard control 1/3, low-note priority, single trigger. Round, hea", 3, values_65, 30},
+#endif
+#ifndef SYNTH_NO_MONO
+    {"mono_d_brass", "mono", "Synth brass: two sawtooths, a slow-opening contour on the ladder, multiple triggering. With the mod wheel up, the reissue's filter-contour modulation (source A = filter contour) makes each note scoop up into pitch as the filter opens.", 3, values_66, 29},
+#endif
+#ifndef SYNTH_NO_MONO
+    {"mono_d_lead", "mono", "The singing lead: two sawtooths and a square an octave apart, the ladder half open with the contour opening it further, full keyboard control, decay switch on, a slow glide and legato playing; the mod wheel adds the LFO vibrato.", 3, values_67, 69},
+#endif
+#ifndef SYNTH_NO_MONO
+    {"mono_d_overload", "mono", "The feedback trick: the output sent back into the mixer through the external input. Three sawtooths, the mixer already driven, feedback up: the bass thickens, compresses and growls, and the filter contour snarls on each note.", 3, values_68, 29},
+#endif
+#ifndef SYNTH_NO_MONO
+    {"mono_fretless_run", "mono", "A nimble, singing bass for fast runs: two triangles and a soft sawtooth an octave down, a short contour, legato notes that slide into each other like a fretless neck; at 170 BPM.", 3, values_69, 25},
+#endif
+#ifndef SYNTH_NO_PIANO
+    {"piano_concert", "piano", "A concert grand on stage, heard from the stalls: a singing treble that carries, a firm bass with its metallic phantom partials, the strings that the pedal frees ringing along, and the long, warm tail of a concert hall. Its demo is Schumann's Traumerei op.", 9, values_70, 22},
+#endif
+#ifndef SYNTH_NO_PIANO
+    {"piano_felt", "piano", "A soft, intimate piano: worn, soft hammers struck a little further in, darker strings that ring long, the dampers slow to fall, close and dry. Its demo is Chopin's Prelude in B minor op. 28 no. 6 (1839, public domain), whole, from the Mutopia Project's pu", 9, values_71, 17},
+#endif
+#ifndef SYNTH_NO_PIANO
+    {"piano_grand", "piano", "A concert grand: stiff strings with their partials stretched up the keyboard, three strings a note beating gently, a prompt sound then a long aftersound, felt hammers whose tone follows the blow, the metallic phantom partials of loud bass notes, dampers o", 9, values_72, 17},
+#endif
+#ifndef SYNTH_NO_PIANO
+    {"piano_melancholic", "piano", "A grand played softly in a quiet room: rounder hammers, long-ringing strings that the dampers stop gently, the soundboard's warm body, a little hall. Its demo is the opening of an 1890 piano piece by Erik Satie (public domain), transcribed from the score.", 9, values_73, 65},
+#endif
+#ifndef SYNTH_NO_PIANO
+    {"piano_mellow", "piano", "The mellow piano of quiet film scores: soft hammers that keep their colour from pianissimo to forte, a dark and warm body, recorded close; an equalizer before a short room takes the edge off (a dip at 3 kHz, softened highs) and adds a little warmth. Its d", 9, values_74, 32},
+#endif
+#ifndef SYNTH_NO_PIANO
+    {"piano_nocturne", "piano", "A dark nocturne grand: worn felt struck a little further in, long-ringing strings with a slow, even aftersound, a big warm body and the pedal's halo, heard from the hall. Its demo is the opening of Chopin's Ballade No. 1 in G minor op. 23 (1835, public do", 9, values_75, 25},
+#endif
+#ifndef SYNTH_NO_PIANO
+    {"piano_reed", "piano", "A reed electric piano for soul and slow funk: struck steel reeds in the slots of an electrostatic pickup, nearly pure when played softly, nasal and barking when pushed, the bass's fundamental thin under its harmonics (calibrated on a recorded reed piano's", 9, values_76, 33},
+#endif
+#ifndef SYNTH_NO_PIANO
+    {"piano_studio", "piano", "A closer medium grand, its middle and treble ringing on, a little less stretch; calibrated against recorded notes of a medium-size grand (the Headroom Piano, Bengt Nilsson, CC-BY 4.0: decays per partial, the partials' balance at the attack). Softer hammer", 9, values_77, 19},
+#endif
+#ifndef SYNTH_NO_PIANO
+    {"piano_tines", "piano", "A tine electric piano, warm and round: the tines a little off the pickups' poles, a soft bell, the tone bars ringing on, a small room. Through a rotary speaker cabinet: macro 1 sets how much (down to the amplifier's stereo tremolo alone), its speed (slow ", 9, values_78, 70},
+#endif
+#ifndef SYNTH_NO_PIANO
+    {"piano_tines_measured", "piano", "A recorded tine piano, measured: every note and blow played as the decaying sinusoids found in a 1977 stage tine piano's recording (ESPRIT, jRhodes3d by Jeff Learman, CC-BY 4.0), the barking bass and the bell as they were; bark, bell, decay and tone still", 9, values_79, 60},
+#endif
+#ifndef SYNTH_NO_PIANO
+    {"piano_tines_rhoads", "piano", "Tines for slow, smoky trip-hop, dark and melancholic: soft hammers, a long ring that dies as evenly along the keys as a recorded stage tine piano's (its decays and its second harmonic matched note by note, a little darker), a darker amplifier, tone bars t", 9, values_80, 94},
+#endif
+#ifndef SYNTH_NO_PIANO
+    {"piano_upright", "piano", "An old upright: short stiff strings (twice a grand's inharmonicity), shorter ring, hard voiced hammers and a unison gone out of tune: bright, beating, a little honky-tonk. Its hammers softened and its body darkened by ear (less metallic).", 9, values_81, 18},
+#endif
+#ifndef SYNTH_NO_SAMPLER
+    {"sampler_analog_beat", "sampler", "Drum sampler on the analog demo kit (recorded from the drums engine): closed and open hats in one choke group, hats and toms spread in stereo, the kick a touch shorter. A base to load your own samples into.", 6, values_82, 12},
+#endif
+#ifndef SYNTH_NO_SAMPLER
+    {"sampler_glitch_chop", "sampler", "Glitch demo kit chopped: the cymbal reversed and looping on a sliver of its tail (a held stutter), the clap pitched up a fifth, the snare cut to its first third, the toms up an octave. IDM, breakcore fills.", 6, values_83, 18},
+#endif
+#ifndef SYNTH_NO_SAMPLER
+    {"sampler_lofi_flip", "sampler", "Hybrid demo kit played slower (three semitones down) through dark low-passes: dusty kick cut short by its end point, snare played backwards into the beat, closed hat chokes the open one. Lo-fi hip-hop.", 6, values_84, 55},
+#endif
+#ifndef SYNTH_NO_VA
+    {"va_acid_bass", "va", "Squelchy resonant bass: saw + sub pulse, short filter envelope, accents open the filter.", 0, values_85, 21},
+#endif
+#ifndef SYNTH_NO_VA
+    {"va_acid_slide", "va", "Acid bass line with slides: single saw, very resonant low-pass with a short filter envelope, legato voice with a 60 ms glide on tied notes ('~' in phrases), accents open the filter. 303-style behaviour on the SVF until the 4-pole ladder arrives.", 0, values_86, 60},
+#endif
+#ifndef SYNTH_NO_VA
+    {"va_air", "va", "Breathing tape-hiss texture: band-passed noise whose centre wanders slowly.", 0, values_87, 17},
+#endif
+#ifndef SYNTH_NO_VA
+    {"va_arp_pluck", "va", "Arpeggiated pluck: chords held under the arpeggiator (up over two octaves, sixteenths, short gate) through the A minor scale, a little random velocity; a saw and a pulse through a resonant low-pass snapped shut, a dotted-eighth echo. Its demo holds four c", 0, values_88, 33},
+#endif
+#ifndef SYNTH_NO_VA
+    {"va_brass", "va", "Classic poly brass: two saws detuned, filter envelope with a soft attack, a touch of slop; big chords.", 0, values_89, 45},
+#endif
+#ifndef SYNTH_NO_VA
+    {"va_chorus_keys", "va", "Soft, slightly chorused electric-piano-like keys: triangle plus a quiet sine an octave up, fast attack and long natural decay, velocity darkens soft notes, a little detune motion. For slow Satie-like bass-then-chord accompaniments.", 0, values_90, 25},
+#endif
+#ifndef SYNTH_NO_VA
+    {"va_cold_tape", "va", "Cold tape pad, the hazy tape's winter sibling: glassy pulses and a thin saw drifting apart, a hollow resonance, the same worn tape wobble, a bright, airy hall; open add9 and maj7(#11) chords with a few high, lonely notes.", 0, values_91, 67},
+#endif
+#ifndef SYNTH_NO_VA
+    {"va_cold_tape_pad", "va", "Cold worn-tape pad: two saws behind a dark low-pass, very slow swell, and a strong slow pitch warble of the whole voice plus two desynchronized beating layers (warped cassette ambient); a 40 s LFO slowly opens and closes the filter.", 0, values_92, 38},
+#endif
+#ifndef SYNTH_NO_VA
+    {"va_detroit_stab", "va", "Detroit chord stab: one minor-ninth chord shape moved by hand, short and plucky through a resonant filter, echoing on a dotted-eighth delay, pumping on every beat.", 0, values_93, 31},
+#endif
+#ifndef SYNTH_NO_VA
+    {"va_drum_hat", "va", "Closed hi-hat: high-passed noise, very short; velocity matters (ghost notes with '?'). Play F#5.", 0, values_94, 16},
+#endif
+#ifndef SYNTH_NO_VA
+    {"va_drum_kick", "va", "Round analog-style kick: sine with a fast pitch drop (+30 semitones, 35 ms) and a short click; play G1.", 0, values_95, 16},
+#endif
+#ifndef SYNTH_NO_VA
+    {"va_drum_open_hat", "va", "Open hi-hat: same noise, longer ring; play A#5.", 0, values_96, 16},
+#endif
+#ifndef SYNTH_NO_VA
+    {"va_drum_snare", "va", "Tight snare: triangle body with a small pitch snap plus low-passed noise rattle; play D3.", 0, values_97, 18},
+#endif
+#ifndef SYNTH_NO_VA
+    {"va_dub_chords", "va", "Dub-style offbeat chords: short filtered saws thrown into a dark ping-pong tape echo with high feedback and a plate reverb.", 0, values_98, 23},
+#endif
+#ifndef SYNTH_NO_VA
+    {"va_eurodance_stab", "va", "Early-90s dance stab: a saw and a narrow pulse an octave up, a few cents apart, through a ladder filter snapped shut by a fast envelope with some resonance, a little drive; short and punchy, widened by chorus, a dotted-eighth echo and a short room. Its de", 0, values_99, 33},
+#endif
+#ifndef SYNTH_NO_VA
+    {"va_flute_lead", "va", "Breathy, flute-like melody voice: triangle with a hint of noise, soft attack, gentle delayed-feel vibrato, slight detune motion and drift. Meant to sing slowly above pads, drenched in reverb.", 0, values_100, 24},
+#endif
+#ifndef SYNTH_NO_VA
+    {"va_hazy_tape", "va", "Hazy tape pad: two detuned saws whose oscillators wander on their own (tolerance, slow drift, phase jitter), a Wiener wobble on the pitch like old tape, dark filter, chorus, worn tape delay; slow minor-ninth chords with a faint line on top.", 0, values_101, 67},
+#endif
+#ifndef SYNTH_NO_VA
+    {"va_morph_growl", "va", "Talking bass: saw + sub square through the growl filter table, its mouth opened by an eighth-note LFO and by how hard the note hits, the filter's own feedback grunting under it.", 0, values_102, 58},
+#endif
+#ifndef SYNTH_NO_VA
+    {"va_polymod_bell", "va", "Metallic poly-mod bell: osc 2 modulates osc 1 frequency at audio rate (FM), fast decay, no sustain.", 0, values_103, 48},
+#endif
+#ifndef SYNTH_NO_VA
+    {"va_pumped_bass", "va", "Pumped bass: one saw an octave down, mono with a long glide between notes, thinned by a high-pass at 180 Hz, pumping on every beat like a side-chain keyed by a kick (MSEG 1, Duck shape locked to the beat, on the volume: down about 13 dB in 5 ms, held 70 m", 0, values_104, 90},
+#endif
+#ifndef SYNTH_NO_VA
+    {"va_pwm_strings", "va", "String-ensemble-like: two pulse waves with slow LFO pulse-width modulation, soft attack.", 0, values_105, 16},
+#endif
+#ifndef SYNTH_NO_VA
+    {"va_rave_hoover", "va", "Early-90s rave hoover: a wide unison of 7 detuned saws over a pulse an octave down with moving width, the pitch swooping down onto every note, notes gliding into each other, a heavy chorus.", 0, values_106, 31},
+#endif
+#ifndef SYNTH_NO_VA
+    {"va_rolling_bass", "va", "Rolling progressive-house bass: saw + square one octave down, closed low-pass with a short filter blip, tight envelope; layer it with a sine sub.", 0, values_107, 18},
+#endif
+#ifndef SYNTH_NO_VA
+    {"va_saw_drone", "va", "Dark detuned saw drone for the low register: same LFO-of-LFO detune movement, filter almost closed.", 0, values_108, 27},
+#endif
+#ifndef SYNTH_NO_VA
+    {"va_saw_pad", "va", "Two saws with three desynchronized per-voice detune LFOs (osc 2, osc 1, whole voice) in irrational rate ratios; a very slow LFO 1 speeds some up while slowing others and swells their depth (LFO of LFO). Slow swell, soft low-pass.", 0, values_109, 34},
+#endif
+#ifndef SYNTH_NO_VA
+    {"va_sine_drone", "va", "Pure sine drone: two sines a few cents apart beat slowly (moving interference), no filter colour, slow swell. Microsound / installation backdrop.", 0, values_110, 16},
+#endif
+#ifndef SYNTH_NO_VA
+    {"va_soft_arp_chords", "va", "Soft round chords: a saw an octave down under a triangle a little flat, a dark 24 dB filter near 300 Hz opened by a long envelope, soft attack, long release, chorus and a hall; long notes in B minor. Started from a fit against a reference cut, then tuned ", 0, values_111, 48},
+#endif
+#ifndef SYNTH_NO_VA
+    {"va_soft_bell", "va", "Soft glassy bell: sine plus a quiet triangle a twelfth above, slow free decay, slight detune shimmer.", 0, values_112, 20},
+#endif
+#ifndef SYNTH_NO_VA
+    {"va_strings", "va", "Lush string-machine-like pad: pulse waves with slow LFO PWM, slow attack and release, chorus ensemble.", 0, values_113, 47},
+#endif
+#ifndef SYNTH_NO_VA
+    {"va_sub_bass", "va", "Clean round sub bass: triangle + sine one octave down, closed filter, no resonance.", 0, values_114, 17},
+#endif
+#ifndef SYNTH_NO_VA
+    {"va_swarm_pad", "va", "Swarm pad: osc 1 = a unison of 7 saws, osc 2 = 7 more one octave down (14 saws per note), spread wide across the stereo field. Each saw has its own desynchronized motion LFO, and the per-voice detune LFOs 2-4 plus the LFO-of-LFO move the whole swarm. Slow", 0, values_115, 44},
+#endif
+#ifndef SYNTH_NO_VA
+    {"va_swell_sub", "va", "Sine sub that swells in and fades out slowly, with a second, quieter sine detuned by a few cents: the two beat very slowly (period ~10 s on D1) and an LFO makes the beat rate wander. osc 2 is kept lower so the beating ripples (about -10 dB dips) instead o", 0, values_116, 20},
+#endif
+#ifndef SYNTH_NO_VA
+    {"va_sync_lead", "va", "The sync lead: osc 1 hard-synced to osc 2, the filter envelope poly-modulates osc 1 frequency, so each note screams down from bright to warm.", 0, values_117, 58},
+#endif
+#ifndef SYNTH_NO_VA
+    {"va_talking_pad", "va", "Talking pad: two detuned saws through two formant filters in parallel (an adult voice and a smaller one), a looping MSEG walks the first filter through the vowels a-e-i-o-u, a slow LFO moves the second: the chord slowly speaks.", 0, values_118, 50},
+#endif
+#ifndef SYNTH_NO_VA
+    {"va_unison_bass", "va", "Unison bass: all 8 voices on one note, detuned, sub-heavy, plucky filter.", 0, values_119, 53},
+#endif
+#ifndef SYNTH_NO_VA
+    {"va_warm_chords", "va", "Warm analog poly chords: a triangle with a touch of saw, slightly detuned, a dark 24 dB filter that swells open over a second and a half, a soft attack and a long release, a triangle LFO breathing on the cutoff, chorus and a long hall; slow 5/4 chords in ", 0, values_120, 87},
+#endif
+#ifndef SYNTH_NO_VA
+    {"va_warm_pad", "va", "Slow, wide, detuned two-saw pad; the filter opens over two seconds and breathes with a slow LFO.", 0, values_121, 17},
+#endif
+#ifndef SYNTH_NO_VA
+    {"va_warped_cassette", "va", "Warped cassette: the hazy tape's detuned saws played back from a tired cassette. The whole mix wanders out of tune and back, never twice the same, and now and then the tape drags and the chords sag. Wear deepens the wow, the sags and the dull top; Speed t", 0, values_122, 88},
+#endif
+#ifndef SYNTH_NO_VA
+    {"va_worn_tape_keys", "va", "Keys on a tape left in the sun: the soft chorused keys through the tape machine (slow pitch wander, flutter, rounded peaks, dull highs, hiss), then a dark reverb. The tape sits last in the rack, so the reverb wobbles with the notes.", 0, values_123, 34},
+#endif
+#ifndef SYNTH_NO_VA
+    {"va_zap", "va", "IDM blip / zap: saw + fifth with a falling pitch sweep, resonant filter, random stereo position per hit, thrown into a tempo-synced ping-pong echo (3/16 at 92 bpm).", 0, values_124, 24},
+#endif
 };
 
-const int preset_count = 125;
+const int preset_count = (int)(sizeof(presets) / sizeof(presets[0]));
 const uint32_t preset_catalog = 0x43FBFCE5u; /* catalog_hash() */

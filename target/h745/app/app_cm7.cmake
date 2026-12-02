@@ -20,7 +20,8 @@ set(SYNTH_BOARD_DEFINES
     "DSP_LARGE_DATA=__attribute__((section(\".RAM_D1\")))"
 )
 
-include(${SYNTH_ROOT}/cmake/synth_sources.cmake)
+include(${H745_APP}/engines.cmake) # the engines of this firmware, and the source lists
+list(APPEND SYNTH_BOARD_DEFINES ${SYNTH_ENGINE_DEFINES})
 list(TRANSFORM SYNTH_DSP_SOURCES PREPEND ${SYNTH_ROOT}/)
 add_library(synth_dsp STATIC ${SYNTH_DSP_SOURCES})
 target_include_directories(synth_dsp PUBLIC ${SYNTH_ROOT}/dsp)

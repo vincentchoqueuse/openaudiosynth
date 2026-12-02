@@ -64,7 +64,7 @@ Every datagram starts with a 12-byte header. All fields are little-endian.
 | 1 | busy | The previous preset is not applied yet, or (to `XFER_BEGIN`) the board still plays the kit in the bank the new one would use; send again. |
 | 2 | malformed | |
 | 3 | catalog | The parameters were made for another build. |
-| 4 | unknown | No built-in preset has this name. |
+| 4 | unknown | No built-in preset has this name, or the preset is for an engine the firmware is built without (`target/h745/app/engines.cmake`). |
 | 5 | too big | |
 | 6 | corrupted | The CRC does not match. |
 | 7 | pending | |

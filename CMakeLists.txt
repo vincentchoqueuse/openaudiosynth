@@ -138,6 +138,17 @@ foreach(suite ${SUITES})
   add_test(NAME ${suite} COMMAND synth_tests ${suite})
 endforeach()
 
+# a build with some engines only (a board with one instrument): the DSP compiled again with two engines
+synth_engine_defines(LEAN_DEFINES mono piano)
+add_library(synth_dsp_lean STATIC ${SYNTH_DSP_SOURCES})
+target_include_directories(synth_dsp_lean PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/dsp)
+target_compile_definitions(synth_dsp_lean PUBLIC DSP_HOST ${LEAN_DEFINES})
+target_compile_options(synth_dsp_lean PRIVATE ${DSP_STRICT_FLAGS})
+add_executable(synth_lean_test tests/lean/test_lean.c)
+target_link_libraries(synth_lean_test PRIVATE synth_dsp_lean m)
+set_target_properties(synth_lean_test PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tests)
+add_test(NAME lean COMMAND synth_lean_test)
+
 foreach(tool delay drive eq) # what the web panels draw, measured on the DSP (the web tests below)
   add_executable(${tool}_measure tests/tools/${tool}_measure.c)
   target_link_libraries(${tool}_measure PRIVATE synth_host_util m)

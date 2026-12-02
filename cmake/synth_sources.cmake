@@ -68,3 +68,27 @@ set(SYNTH_MIDI_SOURCES
 )
 # strict flags of dsp/ and midi/ (CLAUDE.md: float only, no fused multiply-add for bit-exact results)
 set(SYNTH_DSP_FLAGS -Wdouble-promotion -Wpedantic -Wshadow -ffp-contract=off)
+
+# ---- which engines a build has ----
+# Every build has them all unless it asks for some: synth_engine_defines(<out> piano mono) gives the definitions
+# (SYNTH_NO_VA, SYNTH_NO_WT...) that leave every other engine out of the registry (dsp/engines/registry.h), so
+# their code and tables are not linked and the state is as large as the largest engine kept. "all" or no name:
+# no definition.
+set(SYNTH_ALL_ENGINES va modal drums mono fm6 wt sampler drone micro piano)
+function(synth_engine_defines out)
+  set(defs)
+  if(ARGN AND NOT "${ARGN}" STREQUAL "all")
+    foreach(e ${ARGN})
+      if(NOT e IN_LIST SYNTH_ALL_ENGINES)
+        message(FATAL_ERROR "unknown engine '${e}' (engines: ${SYNTH_ALL_ENGINES})")
+      endif()
+    endforeach()
+    foreach(e ${SYNTH_ALL_ENGINES})
+      if(NOT e IN_LIST ARGN)
+        string(TOUPPER ${e} upper)
+        list(APPEND defs SYNTH_NO_${upper})
+      endif()
+    endforeach()
+  endif()
+  set(${out} ${defs} PARENT_SCOPE)
+endfunction()

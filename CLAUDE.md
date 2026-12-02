@@ -137,6 +137,7 @@ just clean        # objets, rendus, tracés, caches (just clean-all : supprime a
 - **H745** : CubeMX (projet CMake). Le M7 fait l'audio : SAI + DMA à 48 kHz, en bare metal. Le M4 fera l'USB Host MIDI et l'interface, plus tard, avec une file de messages en mémoire partagée vers le M7.
   - Le tampon DMA va en **SRAM AXI** (section `.RAM_D1`, aligné sur 32 octets), jamais en DTCM : le DMA ne la voit pas sur H7. Après chaque rendu, appeler `SCB_CleanDCache_by_Addr`, ou laisser le D-cache coupé au début.
   - L'état du DSP va en DTCM (`DSP_FAST_DATA`).
+  - **Instruments de la carte** : `target/h745/app/engines.cmake` choisit les moteurs du firmware (`all`, ou une liste : `piano`, `va mono fm6`…). Un moteur écarté ne prend ni flash ni presets ; ses identifiants restent (`synth_engine_available`).
   - **Alimentation : garder exactement la configuration SMPS/LDO des exemples ST de la carte.** Un mauvais réglage rend la carte injoignable par le débogueur.
 - **Matériel** : 10 F746G-DISCO à l'IUT, une STM32H745I-DISCO, un Arturia MiniLab 3 (USB-C).
 - **F746** : le projet existant (dépôt `STM32F746_Disco_Default_Synth`, branche `minilab3`, pas encore testée sur la carte). Son USB Host est déjà corrigé pour le MiniLab 3 (limites d'interfaces, parsing borné, sélection de l'interface MIDIStreaming).

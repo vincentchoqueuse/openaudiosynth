@@ -62,4 +62,7 @@ set_source_files_properties(${H745_APP}/m4/gfx.c ${H745_APP}/m4/scope_view.c ${H
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${H745_APP} ${H745_APP}/m4
     ${SYNTH_ROOT}/dsp ${SYNTH_ROOT}/midi)
 target_link_libraries(${CMAKE_PROJECT_NAME} h745_bsp_m4)
+# the preset table holds the presets of the firmware's engines only (as on the M7)
+include(${H745_APP}/engines.cmake)
+target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE ${SYNTH_ENGINE_DEFINES})
 

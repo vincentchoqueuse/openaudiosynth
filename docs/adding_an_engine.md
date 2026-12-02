@@ -16,8 +16,10 @@
    pan into L/R) and `vpoly_end_block`). Shared helpers in `dsp/voice/voice.h`: `voice_pan`,
    `voice_glide_coef`, `dsp_ramp_env_mul`, `voice_out`; on/off switches use `param_onoff_labels`.
 5. **Register**: add `SYNTH_ENGINE_<NAME>` before `SYNTH_ENGINE_COUNT` in `dsp/synth.h`, the state to
-   the union in `dsp/engines/registry.h`, the ops to `dsp/engines/registry.c`, the source to
-   `cmake/synth_sources.cmake`.
+   the union in `dsp/engines/registry.h`, the ops to `dsp/engines/registry.c`, its bit to
+   `dsp/engines/built.h` (each of the three between `#ifndef SYNTH_NO_<NAME>`), the source and the name in
+   `SYNTH_ALL_ENGINES` to `cmake/synth_sources.cmake`. A build may then leave it out: a board picks its
+   instruments in `target/h745/app/engines.cmake`.
 6. **Test** (`tests/test_<name>.c` defining `suite_<name>()`, plus one `TEST_SUITE(<name>)` line in
    `tests/suites.h`; ctest picks it up): no NaN / bounded under random parameters and notes, bit-exact determinism, expected
    response (pitch, decay times...).

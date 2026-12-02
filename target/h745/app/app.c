@@ -223,10 +223,10 @@ static void preset_apply(int index)
         const preset_t *p = &presets[index];
         synth_set_engine(s, (synth_engine_t)p->engine_id);
         for (int k = 0; k < p->count; k++)
-            synth_set_param(s, preset_params[p->first + k].id, preset_params[p->first + k].value);
+            synth_set_param(s, p->values[k].id, p->values[k].value);
     }
     if (index >= 0 && index < preset_count)
-        knobs_apply(s, presets[index].engine_id, &preset_params[presets[index].first], presets[index].count);
+        knobs_apply(s, presets[index].engine_id, presets[index].values, presets[index].count);
     synth_part_kit(s, 0, app_kit, app_kit_bytes); /* synth_init removed it */
     seq_index = -1; /* synth_init silenced every note */
     app_health.preset = index;
@@ -250,12 +250,14 @@ static void preset_apply_net(void)
     synth_init(s, (float)AUDIO_SAMPLE_RATE);
     const net_preset_t *p = NET_PRESET;
     const uint32_t e = p->engine, count = p->count <= LINK_PARAMS_MAX ? p->count : 0u;
-    if (e < SYNTH_ENGINE_COUNT && engine_registry[e]->shared_floats == 0) { /* not the wavetables: no memory */
+    /* an engine this firmware has, and not the wavetables (no memory for them) */
+    const int playable = e < SYNTH_ENGINE_COUNT && engine_registry[e] && engine_registry[e]->shared_floats == 0;
+    if (playable) {
         synth_set_engine(s, (synth_engine_t)e);
         for (uint32_t k = 0; k < count; k++)
             synth_set_param(s, p->params[k].id, p->params[k].value);
     }
-    if (e < SYNTH_ENGINE_COUNT && engine_registry[e]->shared_floats == 0)
+    if (playable)
         knobs_apply(s, (int)e, (const preset_param_t *)(const void *)p->params, (int)count);
     synth_part_kit(s, 0, app_kit, app_kit_bytes);
     seq_index = -1;

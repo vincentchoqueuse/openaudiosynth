@@ -513,10 +513,7 @@ static DSP_FAST_CODE void stage_reverb(rack_t *f, float *L, float *R, int n)
             for (int k = 0; k < 2; k++) {
                 const float ph = fm_frac(f->sh_ph + 0.5f * (float)k);
                 const float d = 2.0f + win * (1.0f - ph);
-                const int di = (int)d;
-                const float fr = d - (float)di;
-                const int a0 = (f->sh_w - di) & (RACK_SHIMMER_LEN - 1), a1 = (a0 - 1) & (RACK_SHIMMER_LEN - 1);
-                y += dsp_lerp(f->sh_buf[a0], f->sh_buf[a1], fr) * (0.5f - 0.5f * fm_cos(ph));
+                y += dsp_ring_lerp(f->sh_buf, RACK_SHIMMER_LEN - 1, f->sh_w, d) * (0.5f - 0.5f * fm_cos(ph));
             }
             f->sh_fb[i] = fm_tanh(g * y);
             f->sh_w = (f->sh_w + 1) & (RACK_SHIMMER_LEN - 1);

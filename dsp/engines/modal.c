@@ -260,7 +260,7 @@ static void voice_start(void *eng, int vi, int note, float vel, int hard)
         dsp_clampf(e->p[MODAL_P_HARDNESS] + (v->vel - 0.7f) * 0.6f * e->p[MODAL_P_VEL_BRIGHT], 0.0f, 1.0f);
     if (hard) {
         for (int k = 0; k < MODAL_MODES; k++) {
-            v->mode[k].zr = v->mode[k].zi = 0.0f;
+            reso_rest(&v->mode[k]);
             /* +/- variation cents per mode, fixed for this note */
             v->jitter[k] = fm_exp2(dsp_rand_bipolar(&e->rng) * e->p[MODAL_P_VARIATION] * (1.0f / 1200.0f));
         }
@@ -297,7 +297,7 @@ static void voice_silence(void *eng, int vi)
 {
     modal_voice_t *v = &((modal_t *)eng)->v[vi];
     for (int k = 0; k < MODAL_MODES; k++)
-        v->mode[k].zr = v->mode[k].zi = 0.0f;
+        reso_rest(&v->mode[k]);
     v->bow_env = 0.0f;
     v->strike_pos = v->strike_len;
     v->noise_env = 0.0f;

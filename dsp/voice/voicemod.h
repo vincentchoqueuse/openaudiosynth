@@ -8,6 +8,7 @@
 
 #include "../core/fastmath.h"
 #include "../env/mseg.h"
+#include "../mod/lfo.h"
 
 enum { VM_PITCH = 0, VM_LEVEL, VM_PAN, VM_BRIGHT, VM_TIMBRE, VM_DST_COUNT };
 enum { VM_SRC_NONE = 0, VM_SRC_MSEG, VM_SRC_LFO, VM_SRC_VELOCITY, VM_SRC_NOTE, VM_SRC_RANDOM, VM_SRC_PRESSURE,
@@ -72,9 +73,9 @@ static inline float voicemod_fourier(const float *c, float ph)
 static inline float voicemod_lfo_shape(int wave, float ph, float sh, const float *fourier, const float *wiener)
 {
     switch (wave) {
-    case 1: return 1.0f - 4.0f * dsp_absf(ph - 0.5f);
-    case 2: return 2.0f * ph - 1.0f;
-    case 3: return ph < 0.5f ? 1.0f : -1.0f;
+    case 1: return lfo_tri(ph);
+    case 2: return lfo_saw(ph);
+    case 3: return lfo_square(ph);
     case 4: return sh;
     case 5: return voicemod_fourier(fourier, ph);
     case 6: return voicemod_wiener(wiener, ph);

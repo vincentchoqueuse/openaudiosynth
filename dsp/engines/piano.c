@@ -745,11 +745,11 @@ static void voice_start(void *eng, int vi, int note, float vel, int hard)
     const int model = (int)e->p[PIANO_P_MODEL];
     if (hard || model != v->model) { /* a new note, or the other instrument: its modes mean something else */
         for (int k = 0; k < PIANO_MODES; k++)
-            v->mode[k].zr = v->mode[k].zi = 0.0f;
+            reso_rest(&v->mode[k]);
         for (int j = 0; j < PIANO_SEC; j++)
-            v->sec[j].zr = v->sec[j].zi = 0.0f;
+            reso_rest(&v->sec[j]);
         for (int j = 0; j < PIANO_LONG; j++)
-            v->lon[j].zr = v->lon[j].zi = 0.0f;
+            reso_rest(&v->lon[j]);
         v->hp_x = v->hp_y = 0.0f;
         v->vm_pitch = 0.0f;
         const float u0 = struck_cantilever(model) ? tine_key(e, note).u0 : e->p[PIANO_P_VOICING];
@@ -826,11 +826,11 @@ static void voice_silence(void *eng, int vi)
 {
     piano_voice_t *v = &((piano_t *)eng)->v[vi];
     for (int k = 0; k < PIANO_MODES; k++)
-        v->mode[k].zr = v->mode[k].zi = 0.0f;
+        reso_rest(&v->mode[k]);
     for (int j = 0; j < PIANO_SEC; j++)
-        v->sec[j].zr = v->sec[j].zi = 0.0f;
+        reso_rest(&v->sec[j]);
     for (int j = 0; j < PIANO_LONG; j++)
-        v->lon[j].zr = v->lon[j].zi = 0.0f;
+        reso_rest(&v->lon[j]);
     v->hp_x = v->hp_y = 0.0f;
     v->phi_prev = pickup_curve(v->model == PIANO_MODEL_REED, v->tine_u0);
     v->hammer = 0;
@@ -851,12 +851,9 @@ static DSP_FAST_CODE void strike(piano_voice_t *v, float *y, float *force, float
     for (int i = 0; i < n; i++) {
         float ys = 0.0f, out = 0.0f;
         for (int k = 0; k < nm; k++) {
-            reso_t *r = &v->mode[k];
-            const float nr = r->c * r->zr - r->s * r->zi;
-            r->zi = r->s * r->zr + r->c * r->zi;
-            r->zr = nr;
-            ys += v->h[k] * r->zi;
-            out += r->zi;
+            const float z = reso_step(&v->mode[k]);
+            ys += v->h[k] * z;
+            out += z;
         }
         if (lon)
             lon[i] = longitudinal(v, ne, hp_r);
@@ -882,14 +879,10 @@ static DSP_FAST_CODE float lon_force(piano_voice_t *v, float t, float a, float b
     const float fo = v->c_dyn * a, fe = v->c_dyn * b;
     float out = v->c_ten * t;
     for (int k = 0; k < v->nlon; k++) {
-        reso_t *r = &v->lon[k];
         /* mode k + 1: the odd modes driven by the products three modes apart, the even ones four apart (their spectra
          * are alike: Sec. V-B2), each with its own factor k of eq. 22b */
         const float F = (float)(k + 1) * (k & 1 ? fe : fo);
-        const float nr = r->c * r->zr - r->s * r->zi + v->lon_g[k] * F;
-        r->zi = r->s * r->zr + r->c * r->zi;
-        r->zr = nr;
-        out += v->lon_w[k] * (r->zi - v->lon_dc[k] * F);
+        out += v->lon_w[k] * (reso_step_in(&v->lon[k], v->lon_g[k] * F) - v->lon_dc[k] * F);
     }
     const float y = out - v->hp_x + hp_r * v->hp_y;
     v->hp_x = out, v->hp_y = y;
@@ -1051,12 +1044,9 @@ static DSP_FAST_CODE void tine_strike(piano_voice_t *v, float *q, int n, float s
     for (int i = 0; i < n; i++) {
         float ys = 0.0f, tip = 0.0f;
         for (int k = 0; k < nm; k++) {
-            reso_t *r = &v->mode[k];
-            const float nr = r->c * r->zr - r->s * r->zi;
-            r->zi = r->s * r->zr + r->c * r->zi;
-            r->zr = nr;
-            ys += v->h[k] * r->zi;
-            tip += v->tip[k] * r->zi;
+            const float z = reso_step(&v->mode[k]);
+            ys += v->h[k] * z;
+            tip += v->tip[k] * z;
         }
         const float yh = 2.0f * v->yh1 - v->yh2 - v->fh * v->kh;
         const float d = yh - ys;
@@ -1259,7 +1249,7 @@ static void sym_build(piano_t *e)
 static void sym_clear(piano_t *e)
 {
     for (int k = 0; k < PIANO_SYM; k++)
-        e->sym[k].zr = e->sym[k].zi = 0.0f;
+        reso_rest(&e->sym[k]);
     e->sym_lp = e->sym_ol = e->sym_or = 0.0f;
     e->sym_phase = 0;
 }
@@ -1305,7 +1295,7 @@ static DSP_FAST_CODE void sym_render(piano_t *e, float *l, float *r)
             e->sym_free[k] = want;
         }
         if (!want && reso_energy(z) < PIANO_SILENT) { /* damped and silent: nothing to compute */
-            z->zr = z->zi = 0.0f;
+            reso_rest(z);
             continue;
         }
         for (int j = 0; j < M; j++)

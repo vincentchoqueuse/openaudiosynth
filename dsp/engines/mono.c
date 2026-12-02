@@ -264,9 +264,9 @@ static DSP_FAST_CODE void mono_render(void *st, float *L, float *R)
         /* osc 3 where the previous block left it (at LFO rates its wave sweeps slowly) */
         const int w = (int)p[MONO_P_OSC3_WAVE];
         const float ph = e->osc[2].phase;
-        mod_a = w == W_TRI ? 1.0f - 4.0f * dsp_absf(ph - 0.5f)
+        mod_a = w == W_TRI ? lfo_tri(ph)
               : w == W_SHARK ? 1.0f - 2.0f * ph /* reverse sawtooth on osc 3 */
-              : w == W_SAW ? 2.0f * ph - 1.0f
+              : w == W_SAW ? lfo_saw(ph)
               : ph < wave_pw(w) ? 1.0f : -1.0f;
     } else {
         mod_a = e->fenv.level; /* the filter contour, 0..1 */
@@ -279,8 +279,7 @@ static DSP_FAST_CODE void mono_render(void *st, float *L, float *R)
         e->mod_noise += (w - e->mod_noise) * coef;
         e->lfo_phase += p[MONO_P_LFO_RATE] * (float)n / e->sr;
         e->lfo_phase -= (float)(int)e->lfo_phase;
-        const float lfo = (int)p[MONO_P_LFO_WAVE] ? (e->lfo_phase < 0.5f ? 1.0f : -1.0f)
-                                                  : 1.0f - 4.0f * dsp_absf(e->lfo_phase - 0.5f);
+        const float lfo = (int)p[MONO_P_LFO_WAVE] ? lfo_square(e->lfo_phase) : lfo_tri(e->lfo_phase);
         mod_b = (int)p[MONO_P_MOD_B] ? lfo : e->mod_noise * ((int)p[MONO_P_NOISE_COLOR] ? 3.0f : 1.0f);
     }
     const float mix = p[MONO_P_MOD_MIX];

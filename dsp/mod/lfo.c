@@ -30,11 +30,11 @@ float lfo_advance(lfo_t *l, int n)
     const float p = l->phase;
     switch (l->wave) {
     case LFO_TRI:
-        return 1.0f - 4.0f * dsp_absf(p - 0.5f);
+        return lfo_tri(p);
     case LFO_SAW:
-        return 2.0f * p - 1.0f;
+        return lfo_saw(p);
     case LFO_SQUARE:
-        return p < 0.5f ? 1.0f : -1.0f;
+        return lfo_square(p);
     case LFO_SH:
         return l->sh;
     case LFO_SINE:

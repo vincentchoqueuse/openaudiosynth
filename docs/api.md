@@ -40,6 +40,7 @@ definitions shared by the whole engine: block size, memory placement (DTCM/ITCM 
 - `uint32_t dsp_seed_offset(float seed)` — The offset a seed setting (1, 2, 3...) adds to a fixed draw's own seed: none at 1, so seed 1 is the instrument as it always was.
 - `float dsp_lerp(float a, float b, float t)` — a at t = 0, b at t = 1
 - `float dsp_hermite4(float ym1, float y0, float y1, float y2, float t)` — 4-point, 3rd-order Hermite (Catmull-Rom) between y0 (t = 0) and y1 (t = 1), ym1 before y0 and y2 after y1: flatter in the highs than the linear one, for delays read at moving positions
+- `float dsp_ring_lerp(const float *buf, int mask, int w, float d)` — A ring of mask + 1 samples (a power of two) read d samples back from index w (d >= 0), between two samples.
 - `void dsp_ramp_mul(float *restrict x, float g0, float g1, int n)` — x[i] *= g, g going from g0 (excluded) to g1 (reached on the last sample).
 - `void dsp_ramp_mac(float *restrict acc, const float *restrict x, float g0, float g1, int n)` — acc[i] += x[i] * g, same ramp.
 - `void dsp_guard_block(float *x, int n, uint32_t *count)` — ---- NaN/Inf guard (debug build only: SYNTH_NAN_GUARD) ---- Host: immediate stop (__builtin_trap) to catch the bug in the debugger. Board: zero the block and increment the counter.
@@ -224,6 +225,9 @@ complex one-pole resonator: z <- (c + i s) z + g x, output = Im(z). A rotation b
 - types: `reso_t`
 - `void reso_clear(reso_t *r)`
 - `void reso_tune(reso_t *r, float freq_hz, float t60_s, float sample_rate)` — Frequency in Hz (clamped to 0.45 x SR) and decay time to -60 dB in seconds. Keeps the state.
+- `void reso_rest(reso_t *r)` — Stops the ringing (the tuning is kept).
+- `float reso_step(reso_t *r)` — One sample of free ringing; returns the output.
+- `float reso_step_in(reso_t *r, float x)` — One sample driven by x (already scaled); returns the output.
 - `void reso_strike(reso_t *r, float amp)` — Instant excitation: the mode starts ringing with amplitude amp (a sine starting at 0).
 - `float reso_energy(const reso_t *r)` — Squared amplitude of the ringing (|z|^2).
 - `void reso_ring(reso_t *r, float *restrict out, int n)` — Free ringing: adds n samples to out.
@@ -298,6 +302,9 @@ multi-segment envelope (loopable, any number of breakpoints): up to MSEG_POINTS 
 ## `dsp/mod/lfo.h`
 low-frequency oscillator evaluated at control rate (one value per block). Shapes: sine, triangle, saw, square, sample-and-hold. Bipolar output in [-1, 1]. No anti-aliasing needed: consumers interpolate the value over the block.
 - types: `lfo_wave_t`, `lfo_t`
+- `float lfo_tri(float ph)` — The shapes over one cycle, ph in 0..1, -1..1 (the sine is fm_sin).
+- `float lfo_saw(float ph)`
+- `float lfo_square(float ph)`
 - `void lfo_init(lfo_t *l, float sample_rate, uint32_t seed)`
 - `void lfo_reset(lfo_t *l, float phase)`
 - `void lfo_set(lfo_t *l, float rate_hz, lfo_wave_t wave)`

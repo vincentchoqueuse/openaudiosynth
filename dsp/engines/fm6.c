@@ -352,11 +352,11 @@ static DSP_FAST_CODE void fm6_render(void *st, float *L, float *R)
     float lfo;
     switch ((int)p[FM6_P_LFO_WAVE]) {
     case 1: lfo = 1.0f - 2.0f * ph; break;            /* saw down */
-    case 2: lfo = 2.0f * ph - 1.0f; break;            /* saw up */
-    case 3: lfo = ph < 0.5f ? 1.0f : -1.0f; break;    /* square */
+    case 2: lfo = lfo_saw(ph); break;      /* saw up */
+    case 3: lfo = lfo_square(ph); break;   /* square */
     case 4: lfo = fm_sin(ph); break;                  /* sine */
     case 5: lfo = e->lfo_sh; break;                   /* sample and hold */
-    default: lfo = 1.0f - 4.0f * dsp_absf(ph - 0.5f); /* triangle */
+    default: lfo = lfo_tri(ph);            /* triangle */
     }
     const float lfo_uni = 0.5f * (lfo + 1.0f);
     for (int vi = 0; vi < FM6_VOICES; vi++)

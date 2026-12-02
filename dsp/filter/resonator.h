@@ -25,6 +25,27 @@ static inline void reso_tune(reso_t *r, float freq_hz, float t60_s, float sample
     r->s = radius * fm_sin(ph);
 }
 
+/* Stops the ringing (the tuning is kept). */
+static inline void reso_rest(reso_t *r) { r->zr = r->zi = 0.0f; }
+
+/* One sample of free ringing; returns the output. */
+static inline float reso_step(reso_t *r)
+{
+    const float nr = r->c * r->zr - r->s * r->zi;
+    r->zi = r->s * r->zr + r->c * r->zi;
+    r->zr = nr;
+    return r->zi;
+}
+
+/* One sample driven by x (already scaled); returns the output. */
+static inline float reso_step_in(reso_t *r, float x)
+{
+    const float nr = r->c * r->zr - r->s * r->zi + x;
+    r->zi = r->s * r->zr + r->c * r->zi;
+    r->zr = nr;
+    return r->zi;
+}
+
 /* Instant excitation: the mode starts ringing with amplitude amp (a sine starting at 0). */
 static inline void reso_strike(reso_t *r, float amp)
 {

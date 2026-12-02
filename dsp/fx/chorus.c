@@ -2,9 +2,9 @@
  * with linear interpolation (delays of a few ms: the interpolation low-pass is negligible next to
  * the 9 kHz BBD-style low-pass). Delay ranges are chosen by ear around the usual 1.5-6 ms. */
 #include "chorus.h"
+#include "../mod/lfo.h"
 #include "../core/fastmath.h"
 
-static float tri(float p) { return 1.0f - 4.0f * dsp_absf(p - 0.5f); } /* -1..1 */
 
 void chorus_init(chorus_t *c, float sr)
 {
@@ -39,12 +39,7 @@ void chorus_set(chorus_t *c, chorus_mode_t mode, float mix)
     }
 }
 
-static inline float tap(const chorus_t *c, float delay)
-{
-    const int di = (int)delay;
-    const float t = delay - (float)di;
-    return dsp_lerp(c->buf[(c->pos - di) & (CHORUS_BUF - 1)], c->buf[(c->pos - di - 1) & (CHORUS_BUF - 1)], t);
-}
+static inline float tap(const chorus_t *c, float delay) { return dsp_ring_lerp(c->buf, CHORUS_BUF - 1, c->pos, delay); }
 
 DSP_FAST_CODE void chorus_process(chorus_t *c, const float *inL, const float *inR, float *outL, float *outR, int n)
 {
@@ -87,10 +82,10 @@ DSP_FAST_CODE void chorus_process(chorus_t *c, const float *inL, const float *in
             break;
         }
         default: {
-            float m = tri(c->ph_slow);
+            float m = lfo_tri(c->ph_slow);
             float depth = c->mode == CHORUS_II ? 1.2f : 1.85f; /* ms */
             if (c->mode == CHORUS_I_II) {
-                m = 0.6f * m + 0.4f * tri(c->ph_fast);
+                m = 0.6f * m + 0.4f * lfo_tri(c->ph_fast);
                 depth = 1.6f;
             }
             /* antiphase: L and R taps move in opposite directions around 3.5 ms */

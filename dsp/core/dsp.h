@@ -95,6 +95,13 @@ static inline float dsp_hermite4(float ym1, float y0, float y1, float y2, float 
     return ((c3 * t + c2) * t + c1) * t + y0;
 }
 
+/* A ring of mask + 1 samples (a power of two) read d samples back from index w (d >= 0), between two samples. */
+static inline float dsp_ring_lerp(const float *buf, int mask, int w, float d)
+{
+    const int di = (int)d;
+    return dsp_lerp(buf[(w - di) & mask], buf[(w - di - 1) & mask], d - (float)di);
+}
+
 /* ---- Per-sample linear ramps (interpolation of control values) ---- */
 /* x[i] *= g, g going from g0 (excluded) to g1 (reached on the last sample). */
 static inline void dsp_ramp_mul(float *restrict x, float g0, float g1, int n)

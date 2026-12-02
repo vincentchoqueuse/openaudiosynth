@@ -8,6 +8,11 @@
 
 typedef enum { LFO_SINE = 0, LFO_TRI, LFO_SAW, LFO_SQUARE, LFO_SH, LFO_WAVE_COUNT } lfo_wave_t;
 
+/* The shapes over one cycle, ph in 0..1, -1..1 (the sine is fm_sin). */
+static inline float lfo_tri(float ph) { return 1.0f - 4.0f * dsp_absf(ph - 0.5f); }
+static inline float lfo_saw(float ph) { return 2.0f * ph - 1.0f; }
+static inline float lfo_square(float ph) { return ph < 0.5f ? 1.0f : -1.0f; }
+
 typedef struct {
     float phase, inc, inv_sr, sh;
     uint32_t rng;

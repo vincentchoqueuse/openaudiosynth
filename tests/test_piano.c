@@ -57,19 +57,34 @@ static float centroid(const float *x, int n)
 }
 static float db(float a, float b) { return 20.0f * log10f(a / b); }
 
-/* the fundamental where it should be, from A0 to C8, at 0.1 % */
+/* the fundamental where it should be, from A0 to C8: at 0.1 % of equal temperament with the stretch off; with it, the
+ * bass a few cents low and the treble a few cents high (two recorded grands: -6 to -9 cents at A1, +6 to +7 at C6),
+ * A4 where it was, rising all along the keyboard */
 static void in_tune(float *L, float *R)
 {
-    static const int notes[] = {21, 33, 48, 60, 72, 84, 96, 108};
-    for (unsigned i = 0; i < sizeof notes / sizeof notes[0]; i++) {
-        start();
-        t_midi3(0x90, (uint8_t)notes[i], 100);
-        t_render(L, R, 72000);
-        const float f0 = 440.0f * powf(2.0f, (float)(notes[i] - 69) / 12.0f);
-        const float f = peak_between(L + 4800, notes[i] < 40 ? 67200 : 14400, f0 * 0.99f, f0 * 1.01f);
-        CHECK(fabsf(f / f0 - 1.0f) < 1e-3f, "note %d: %.2f Hz, %.2f expected", notes[i], (double)f, (double)f0);
-        CHECK(all_finite_bounded(L, 72000, 1.0f), "note %d: NaN or > 0 dBFS", notes[i]);
-    }
+    static const int notes[] = {21, 33, 48, 60, 69, 84, 96, 108};
+    static const float lo[] = {-25.0f, -12.0f, -6.0f, -2.5f, -0.5f, 2.0f, 10.0f, 20.0f};
+    static const float hi[] = {-4.0f, -2.0f, -1.0f, 0.5f, 0.5f, 10.0f, 30.0f, 36.0f};
+    float last = -100.0f;
+    for (int stretch = 0; stretch < 2; stretch++)
+        for (unsigned i = 0; i < sizeof notes / sizeof notes[0]; i++) {
+            start();
+            set_p(PIANO_P_STRETCH, (float)stretch);
+            t_midi3(0x90, (uint8_t)notes[i], 100);
+            t_render(L, R, 72000);
+            const float f0 = 440.0f * powf(2.0f, (float)(notes[i] - 69) / 12.0f);
+            const float f = peak_between(L + 4800, notes[i] < 40 ? 67200 : 14400, f0 * 0.975f, f0 * 1.025f);
+            const float cents = 1200.0f * log2f(f / f0);
+            if (!stretch) {
+                CHECK(fabsf(f / f0 - 1.0f) < 1e-3f, "note %d: %.2f Hz, %.2f expected", notes[i], (double)f, (double)f0);
+            } else {
+                printf("  stretched tuning, note %d: %+.1f cents\n", notes[i], (double)cents);
+                CHECK(cents > lo[i] && cents < hi[i] && cents > last - 0.5f, "note %d stretched by %+.1f cents (%.0f .. %.0f)",
+                      notes[i], (double)cents, (double)lo[i], (double)hi[i]);
+                last = cents;
+            }
+            CHECK(all_finite_bounded(L, 72000, 1.0f), "note %d: NaN or > 0 dBFS", notes[i]);
+        }
 }
 
 /* C2's eighth partial sharpened as k sqrt((1 + B k^2) / (1 + B)) with B the grand's at C2, and harmonic at 0 */
@@ -80,6 +95,7 @@ static void stiffness(float *L, float *R)
         start();
         set_p(PIANO_P_INHARMONICITY, k ? 4.0f : 0.0f);
         set_p(PIANO_P_UNISON, 0.0f);
+        set_p(PIANO_P_STRETCH, 0.0f);
         t_midi3(0x90, 36, 110);
         t_render(L, R, 48000);
         const float f0 = 65.406f, f8 = peak_between(L + 4800, 24000, 8.0f * f0 * 0.995f, 8.0f * f0 * 1.04f);

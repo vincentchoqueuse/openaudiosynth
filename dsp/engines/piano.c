@@ -20,6 +20,7 @@
 #define PIANO_FMAX 14000.0f        /* no mode above (and never above 0.45 SR) */
 #define PIANO_SILENT 1e-12f        /* a mode's |z|^2 under this no longer counts (-120 dB) */
 #define PIANO_NO_DAMPER 89         /* the top strings have no dampers (from F6 up) */
+#define PIANO_CONTACT_GAP 0.001f   /* with no force for this long (s), the hammer has left (it was 48 samples at any rate) */
 #define PIANO_CONTACT_MAX 0.025f   /* the hammer leaves for good after 25 ms at most */
 #define PIANO_BM_ETA 0.02f         /* the board's loss factor (Ege et al. 2013: 1-3 %) */
 #define PIANO_JIT_X 0.08f          /* at full variation, a blow's strike point varies by this fraction */
@@ -150,6 +151,10 @@ const param_desc_t piano_params[PIANO_P_COUNT] = {
     PARAM(PIANO_P_OPTIMIZED, "optimized", "piano.optimized", 0.0f, 1.0f, 0.0f, PARAM_INT, "", 0, off_on_labels,
           "a lighter piano (about a third less work): what cannot be heard is no longer computed, the partials once "
           "70 dB under the note's blow and the phantom partials once 40 dB down; the same sound, for the boards' budget"),
+    PARAM(PIANO_P_STRETCH, "stretch", "piano.stretch", 0.0f, 1.0f, 1.0f, PARAM_LIN, "", 0, NULL,
+          "the tuner's stretch (acoustic model): octaves tuned on the strings' own stretched partials, so the bass sits "
+          "a few cents low and the treble a few cents high, as on every piano (about -6 cents at A1, +5 at C6); "
+          "0 = strict equal temperament, as a synth beside it"),
 };
 
 /* ---------------- a piano's strings and hammers along the keyboard ---------------- */
@@ -186,6 +191,28 @@ static float piano_b(float note)
     return 3.5e-4f * fm_exp2(3.32192809f * lg);
 }
 static int piano_strings(int note) { return note < 29 ? 1 : note < 44 ? 2 : 3; }
+
+/* The tuner's stretch at a key, in semitones from equal temperament (A4 stays). An octave is tuned beatless on a pair
+ * of partials, the upper note's m-th on the lower's 2m-th: with partials at k f sqrt(1 + B k^2) it comes out wider
+ * than 2 by 1200 log2 sqrt((1 + 4 m^2 B) / (1 + m^2 B)), about 2597 m^2 B cents. Octaves 2:1 from C4 up, 4:2 down to
+ * E2, 6:3 below, summed key by key from A4 with the engine's own stiffness (Railsback's curve; Rigaud, David & Daudet
+ * 2013; Giordano 2015). Against two recorded grands' fundamentals (cents from A4): A1 -5.6 for -9.1 and -6.0,
+ * A2 -3.4 for -6.9 and -3.1, C5 +0.6 for +3.6 and +2.1, C6 +5.1 for +5.6 and +6.7, A6 +13.8 for +10.1 and +8.2. */
+static float piano_stretch(const piano_t *e, int note)
+{
+    const float amount = e->p[PIANO_P_STRETCH] * e->p[PIANO_P_INHARMONICITY];
+    if (amount <= 0.0f)
+        return 0.0f;
+    const int n = dsp_clampi(note, 21, 108);
+    float c = 0.0f;
+    for (int j = 69; j < n; j++)
+        c += piano_b((float)j);
+    for (int j = n; j < 69; j++) {
+        const float m = j >= 60 ? 1.0f : j >= 40 ? 2.0f : 3.0f;
+        c -= m * m * piano_b((float)j);
+    }
+    return dsp_clampf(amount * (2597.0f / 1200.0f) * c, -0.35f, 0.35f);
+}
 
 /* ---------------- a note's modes ---------------- */
 
@@ -476,9 +503,9 @@ static void place(const piano_t *e, piano_voice_t *v, int note)
     voice_pan(pos, &v->pan_l, &v->pan_r);
 }
 
-static float note_f0(const piano_t *e, int note, float vm_pitch)
+static float note_f0(const piano_t *e, const piano_voice_t *v, int note, float vm_pitch)
 {
-    return fm_mtof((float)note + e->bend * e->p[PIANO_P_BEND_RANGE] + vm_pitch);
+    return fm_mtof((float)note + v->stretch + e->bend * e->p[PIANO_P_BEND_RANGE] + vm_pitch);
 }
 
 /* ---------------- the soundboard ---------------- */
@@ -777,7 +804,7 @@ static DSP_FAST_CODE void measured_render(piano_t *e, int vi, float vol0, float 
     piano_voice_t *v = &e->v[vi];
     const int note = vpoly_note(&e->poly, vi);
     const float *vm = vpoly_vmod(&e->poly, vi);
-    const float f0 = note_f0(e, note, vm[VM_PITCH]);
+    const float f0 = note_f0(e, v, note, vm[VM_PITCH]);
     if (f0 != v->f0) {
         v->vm_pitch = vm[VM_PITCH];
         v->f0 = f0;
@@ -827,7 +854,8 @@ static void voice_start(void *eng, int vi, int note, float vel, int hard)
     }
     v->model = model;
     place(e, v, note);
-    v->f0 = note_f0(e, note, v->vm_pitch);
+    v->stretch = model == PIANO_MODEL_ACOUSTIC ? piano_stretch(e, note) : 0.0f;
+    v->f0 = note_f0(e, v, note, v->vm_pitch);
     v->released = 0;
     v->vel = vel;
     v->jit_x = dsp_rand_bipolar(&e->rng); /* a pianist never strikes twice alike: the same key, a slightly other blow */
@@ -893,6 +921,7 @@ static void voice_start(void *eng, int vi, int note, float vel, int hard)
     v->e_ref = 0.0f;
     v->e_floor = PIANO_SILENT;
     v->contact_left = (int)(PIANO_CONTACT_MAX * e->sr);
+    v->quiet_max = (int)(PIANO_CONTACT_GAP * e->sr);
     v->quiet = 0;
 }
 
@@ -944,7 +973,7 @@ static DSP_FAST_CODE void strike(piano_voice_t *v, float *y, float *force, float
         force[i] = F;
         y[i] += out;
         v->quiet = F > 0.0f ? 0 : v->quiet + 1;
-        if (--v->contact_left <= 0 || v->quiet > 48) /* it has left the string */
+        if (--v->contact_left <= 0 || v->quiet > v->quiet_max) /* it has left the string */
             v->hammer = 0;
     }
 }
@@ -1046,7 +1075,7 @@ static DSP_FAST_CODE void voice_render(piano_t *e, int vi, float vol0, float vol
     float y[SYNTH_BLOCK] = {0.0f};
 
     const float *vm = vpoly_vmod(&e->poly, vi);
-    const float f0 = note_f0(e, note, vm[VM_PITCH]);
+    const float f0 = note_f0(e, v, note, vm[VM_PITCH]);
     if (f0 != v->f0) {
         v->vm_pitch = vm[VM_PITCH];
         v->f0 = f0;
@@ -1137,7 +1166,7 @@ static DSP_FAST_CODE void tine_strike(piano_voice_t *v, float *q, int n, float s
         v->yh2 = v->yh1, v->yh1 = yh, v->fh = F;
         q[i] = tip;
         v->quiet = F > 0.0f ? 0 : v->quiet + 1;
-        if (--v->contact_left <= 0 || v->quiet > 48)
+        if (--v->contact_left <= 0 || v->quiet > v->quiet_max)
             v->hammer = 0;
     }
 }
@@ -1196,7 +1225,7 @@ static DSP_FAST_CODE void tine_render(piano_t *e, int vi, float vol0, float vol1
     piano_voice_t *v = &e->v[vi];
     const int note = vpoly_note(&e->poly, vi);
     const float *vm = vpoly_vmod(&e->poly, vi);
-    const float f0 = note_f0(e, note, vm[VM_PITCH]);
+    const float f0 = note_f0(e, v, note, vm[VM_PITCH]);
     if (f0 != v->f0) {
         v->vm_pitch = vm[VM_PITCH];
         v->f0 = f0;
@@ -1307,7 +1336,7 @@ static void sym_build(piano_t *e)
     for (int part = 1; part <= 3; part++)
         for (int key = 21; key <= (part == 1 ? 108 : part == 2 ? 71 : 59) && k < PIANO_SYM; key++, k++) {
             const float n = (float)key, B = p[PIANO_P_INHARMONICITY] * piano_b(n), kk = (float)part;
-            const float f = fm_mtof(n) * kk * fm_sqrt((1.0f + B * kk * kk) / (1.0f + B));
+            const float f = fm_mtof(n + piano_stretch(e, key)) * kk * fm_sqrt((1.0f + B * kk * kk) / (1.0f + B));
             const float t60 = dsp_clampf(p[PIANO_P_DECAY] * fm_exp2(-(n - 60.0f) * (p[PIANO_P_DECAY_TRACK] / 12.0f)), 0.3f, 40.0f);
             const float r = radius_of(6.9077553f / t60 + p[PIANO_P_DAMPING] * 6e-7f * f * f, sr4);
             e->sym_key[k] = (uint8_t)key;
@@ -1318,9 +1347,9 @@ static void sym_build(piano_t *e)
             voice_pan(pos, &e->sym_pl[k], &e->sym_pr[k]);
             e->sym_free[k] = -1;
         }
-    const float built[6] = {p[PIANO_P_INHARMONICITY], p[PIANO_P_DECAY], p[PIANO_P_DECAY_TRACK], p[PIANO_P_DAMPING],
-                            p[PIANO_P_WIDTH], p[PIANO_P_DAMPER]};
-    for (int i = 0; i < 6; i++)
+    const float built[7] = {p[PIANO_P_INHARMONICITY], p[PIANO_P_DECAY], p[PIANO_P_DECAY_TRACK], p[PIANO_P_DAMPING],
+                            p[PIANO_P_WIDTH], p[PIANO_P_DAMPER], p[PIANO_P_STRETCH]};
+    for (int i = 0; i < 7; i++)
         e->sym_built[i] = built[i];
 }
 
@@ -1328,7 +1357,9 @@ static void sym_clear(piano_t *e)
 {
     for (int k = 0; k < PIANO_SYM; k++)
         reso_rest(&e->sym[k]);
-    e->sym_lp = e->sym_ol = e->sym_or = 0.0f;
+    e->sym_lp = 0.0f;
+    for (int i = 0; i < 3; i++)
+        e->sym_hl[i] = e->sym_hr[i] = 0.0f;
     e->sym_phase = 0;
 }
 
@@ -1338,9 +1369,9 @@ static DSP_FAST_CODE void sym_render(piano_t *e, float *l, float *r)
     const float *p = e->p, amount = p[PIANO_P_SYMPATHY] * PIANO_SYM_GAIN;
     if (amount <= 0.0f || p[PIANO_P_MODEL] > 0.5f)
         return;
-    const float built[6] = {p[PIANO_P_INHARMONICITY], p[PIANO_P_DECAY], p[PIANO_P_DECAY_TRACK], p[PIANO_P_DAMPING],
-                            p[PIANO_P_WIDTH], p[PIANO_P_DAMPER]};
-    for (int i = 0; i < 6; i++)
+    const float built[7] = {p[PIANO_P_INHARMONICITY], p[PIANO_P_DECAY], p[PIANO_P_DECAY_TRACK], p[PIANO_P_DAMPING],
+                            p[PIANO_P_WIDTH], p[PIANO_P_DAMPER], p[PIANO_P_STRETCH]};
+    for (int i = 0; i < 7; i++)
         if (built[i] != e->sym_built[i]) {
             sym_build(e);
             break;
@@ -1382,17 +1413,18 @@ static DSP_FAST_CODE void sym_render(piano_t *e, float *l, float *r)
         for (int j = 0; j < M; j++)
             ol[j] += tmp[j] * e->sym_pl[k], orr[j] += tmp[j] * e->sym_pr[k];
     }
-    /* back to the sample rate: a line from each output to the next */
-    float pl = e->sym_ol, pr = e->sym_or;
+    /* back to the sample rate: a cubic through four outputs (one of them late), which leaves the images of a 4 kHz
+     * string (at 8 and 16 kHz) about 30 dB under it where a line between two outputs left them 12 dB under */
+    float *hl = e->sym_hl, *hr = e->sym_hr;
     for (int j = 0; j < M; j++) {
-        const float dl = (ol[j] - pl) * (1.0f / (float)PIANO_SYM_DEC), dr = (orr[j] - pr) * (1.0f / (float)PIANO_SYM_DEC);
         for (int q = 0; q < PIANO_SYM_DEC; q++) {
-            pl += dl, pr += dr;
-            l[j * PIANO_SYM_DEC + q] += amount * pl;
-            r[j * PIANO_SYM_DEC + q] += amount * pr;
+            const float t = (float)(q + 1) * (1.0f / (float)PIANO_SYM_DEC);
+            l[j * PIANO_SYM_DEC + q] += amount * dsp_hermite4(hl[0], hl[1], hl[2], ol[j], t);
+            r[j * PIANO_SYM_DEC + q] += amount * dsp_hermite4(hr[0], hr[1], hr[2], orr[j], t);
         }
+        hl[0] = hl[1], hl[1] = hl[2], hl[2] = ol[j];
+        hr[0] = hr[1], hr[1] = hr[2], hr[2] = orr[j];
     }
-    e->sym_ol = pl, e->sym_or = pr;
 }
 
 static DSP_FAST_CODE void piano_render(void *st, float *L, float *R)
@@ -1448,7 +1480,7 @@ static DSP_FAST_CODE void piano_render(void *st, float *L, float *R)
 static const engine_stage_t piano_stages[] = {
     {"character", "Character", "source", "seed deviation", "", NULL, NULL, 0.0f, 0.0f},
     {"hammer", "Hammer", "source", "hardness strike hammer_mass velocity_curve variation", "", NULL, NULL, 0.0f, 0.0f},
-    {"strings", "Strings", "filter", "decay damping inharmonicity unison unison_scatter aftersound partials phantom bridge bass_sustain decay_track optimized", "hammer", NULL, NULL, 0.0f, 0.0f},
+    {"strings", "Strings", "filter", "decay damping inharmonicity stretch unison unison_scatter aftersound partials phantom bridge bass_sustain decay_track optimized", "hammer", NULL, NULL, 0.0f, 0.0f},
     {"board", "Soundboard", "filter", "soundboard board_size board_damping board_tone board_grain sympathy", "strings", NULL, NULL, 0.0f, 0.0f},
     {"tines", "Tines", "filter", "model bell bell_decay tonebar beat voicing bark key_scatter tone", "hammer", NULL, NULL, 0.0f, 0.0f},
     {"amp", "Amp", "amp", "damper volume width", "board", NULL, NULL, 0.0f, 0.0f},

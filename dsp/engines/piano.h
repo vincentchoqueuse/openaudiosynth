@@ -85,6 +85,7 @@ enum {
     PIANO_P_SYMPATHY,
     /* appended: what cannot be heard is no longer computed (a lighter piano for the boards) */
     PIANO_P_OPTIMIZED,
+    PIANO_P_STRETCH,
     PIANO_P_COUNT
 };
 extern const param_desc_t piano_params[PIANO_P_COUNT];
@@ -102,7 +103,7 @@ typedef struct {
     /* the hammer (eqs. 12-13): position now and before (m), last force (N), mass term T^2 / m, felt K and p */
     float yh1, yh2, fh, kh, felt_k, felt_p;
     float f_cap; /* the felt's force per metre of squeeze at most: where the explicit contact would run away */
-    int hammer, contact_left, quiet;
+    int hammer, contact_left, quiet, quiet_max; /* (quiet_max: samples without force after which the hammer has left) */
     /* the longitudinal motion (Sec. V): the tension's gain on sum zi^2, the dynamic force's on sum zi_j zi_(j+s), the
      * longitudinal modes (driven by the odd force for odd k, the even one for even k; their static part removed) */
     reso_t lon[PIANO_LONG];
@@ -121,6 +122,7 @@ typedef struct {
     float vel;                     /* the blow (0..1): the measured model's layers, again at a rebuild */
     float jit_x, jit_k;            /* this blow's own strike point and felt (-1..1): no two blows alike */
     float f0, vm_pitch;
+    float stretch;                /* the key's place in the stretched tuning (semitones; 0 off the acoustic model) */
     int released, damped;
     uint32_t version, built_at;      /* the settings it was built with, and when */
     float pan_l, pan_r, energy;
@@ -148,8 +150,8 @@ typedef struct {
     float sym_g[PIANO_SYM], sym_pl[PIANO_SYM], sym_pr[PIANO_SYM], sym_rf[PIANO_SYM], sym_f[PIANO_SYM];
     uint8_t sym_key[PIANO_SYM];
     int8_t sym_free[PIANO_SYM];      /* -1: to set */
-    float sym_built[6];              /* the settings the strings were built for */
-    float sym_lp, sym_ol, sym_or;    /* the input's low-pass, the last output (interpolated up) */
+    float sym_built[7];              /* the settings the strings were built for */
+    float sym_lp, sym_hl[3], sym_hr[3]; /* the input's low-pass, the last three outputs (interpolated up) */
     int sym_phase;
     int board_on;                    /* 0 once it has fallen silent with no note (no longer computed) */
     float lp_l, lp_r;                /* the tine model's pickup coil and amplifier: a low-pass */

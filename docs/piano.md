@@ -30,6 +30,15 @@ The stiffness $B$ follows Fletcher (1964) and Conklin (1996): $\log_{10} B$ rise
 down to A1 it stays level, as measured on two recorded grands (0.9 to 1.2 × 10⁻⁴ at A1, where a law rising towards
 the bass gave 1.7 × 10⁻⁴), and it rises again in the last octave. The setting `inharmonicity` scales it.
 
+**Tuning (`stretch`, 1 by default).** A tuner sets an octave beatless on a pair of partials, and stretched
+partials make that octave a little wide. With the upper note's $m$-th partial on the lower's $2m$-th, the octave is
+wider than 2 by $1200 \log_2 \sqrt{(1 + 4m^2 B)/(1 + m^2 B)} \approx 2597\, m^2 B$ cents. The engine sums this key by
+key from A4 with its own $B$: octaves 2:1 from C4 up, 4:2 down to E2, 6:3 below (Railsback's curve; Rigaud, David &
+Daudet 2013; Giordano 2015). Against the fundamentals of two recorded grands, in cents from A4: A1 −5.6 for −9.1 and
+−6.0; A2 −3.4 for −6.9 and −3.1; C6 +5.1 for +5.6 and +6.7; A6 +13.8 for +10.1 and +8.2. It is held within ±35
+cents, follows `inharmonicity`, and the sympathetic strings are tuned with it. At 0 the piano is in strict equal
+temperament, as it was (a synth layered in unison in the top or bottom octaves may prefer it).
+
 **Losses.** Each partial loses energy as
 
 $$\sigma_k = b_1 + b_2 f_k^2$$
@@ -384,6 +393,8 @@ No code, data or values come from other piano engines; only published papers.
   from the seed.
 - **`key_scatter` and blow variation on the tines.** Each key of the tine piano is voiced its own way.
 - **The measured model.** ESPRIT on jRhodes3d.
+- **Stretched tuning (`stretch`),** the hammer's end of contact counted in time (it was 48 samples at any rate), the
+  sympathetic strings interpolated by a cubic.
 - **The soundboard measured.** Its curve taken from two recorded grands, its resonances' signs alternate (no more
   lumps from key to key, no more knock on the treble), each partial's level from the board's fine structure, the
   bass strings' stiffness level from C3 to A1. The acoustic patches' tone and volume set again.

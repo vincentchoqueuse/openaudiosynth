@@ -3,7 +3,7 @@
 What the signal-processing literature offers in 2026 for a synthesizer's oscillators, filters, envelopes,
 nonlinearities, effects and physical models, what this engine does, the difference measured, and what to do about it,
 ranked. Written on 2026-12-03 from four surveys run in parallel, each with its own measurements of the code as it
-was at commit `2459daf`.
+was at commit `2459daf`. Section 6 says what has been done since.
 
 **How to read it.**
 
@@ -328,8 +328,22 @@ on a driven saw, −24 dB on an 8 kHz sine.
 | 0 | 340 s | 60 s | 5.7 times too fast |
 
 An imported patch decays several times too fast in the range (20 to 60) where electric pianos and bells live, and
-every slow attack is a silence followed by a late swell. These figures come from a summary of the documentation
-page: to be read line by line before coding.
+every slow attack is a silence followed by a late swell.
+
+The page was then read line by line. It gives the decay as `0.2819 · 2^(qrate/4) · (1 + 0.25 (qrate mod 4))` dB per
+second, "a reasonably good approximation to" `0.28 · 2^(qrate · 0.25)`, with `qrate = rate · 41 / 64`; a floor 3824
+steps (89.9 dB) under full scale; and for a rising segment a jump to 1700 steps (39.98 dB) above the floor, then the
+decay's rate times `2 + floor((full scale − level) / 256)`. Solving that last law (our derivation, not the page's):
+the distance to full scale `x` follows `x' = −r (2 + x / 256)`, so a full attack lasts
+`(256 / r) ln((2124 + 512) / 512)`, the time the decay takes to fall 9.9 dB. An attack is therefore about ten times
+faster than a full decay at the same rate, where ours takes the same time. The page gives neither the level table
+nor the release, and states no licence.
+
+**Not changed yet, on purpose.** The native `fm6` patches were set by ear on the present law, and `fm6_tines` was
+fitted on it. Changing the law means converting every patch's rates (a rising stage and a falling one convert
+differently) and fitting again: a step of its own, to be decided. The decays alone could also be made right for
+imported patches only, by converting their rates at import: `rate' = 1.169 · rate − 18.3` gives our law the
+documented decay time.
 
 ### 4.2 Saturation, clipper, limiter
 
@@ -428,7 +442,7 @@ decays [P8], at no cost per sample. The partials' levels spread around their tre
 
 **The bass strings' stiffness** was 1.4 to 1.8 times too high at A1; it is now level from C3 to A1, as measured.
 
-**Tuning, measured, not yet changed.** The fundamentals of both recorded grands against equal temperament, in cents
+**Tuning, measured, then changed** (parameter `stretch`, 1 by default). The fundamentals of both recorded grands against equal temperament, in cents
 from A4, and a stretch computed from our own stiffness law (octaves 6:3 below E2, 4:2 to C4, 2:1 above):
 
 | | A1 | A2 | C3 | A3 | C5 | A5 | C6 | A6 |
@@ -443,18 +457,18 @@ By what is heard, then by cost. "Sound" says whether fingerprints change.
 
 | # | Change | Gain expected | Cost on the M7 (estimate) | Sound |
 |---|---|---|---|---|
-| 1 | Morph filter: sections as state-variable filters with an output mix; a test with the cutoff alternating each block | no divergence, no 12 dB transients | the same | last bits |
+| 1 | **Done.** Morph filter: sections as state-variable filters with an output mix; a test with the cutoff hopping at each block (peak 0.27 for 0.1 in, NaN before) | no divergence, no 12 dB transients | the same | `va_morph_growl` |
 | 2 | `fm6` envelopes: the documented rate law and attack shape | imported patches decay and swell as they should | none | all of `fm6` |
-| 3 | Oscillators: the 4-point cubic B-spline residual | −53 → −79 dB under 10 kHz at 1760 Hz; `mono` driven at C7 −45 → about −58 dB | a few cycles per sample | all of `va`, `mono` |
+| 3 | **Done.** Oscillators: the 4-point cubic B-spline residual. Measured: saw at 2.5 kHz −53 → −81 dB under 10 kHz, −28.5 → −37 dB over the band; `mono` overdriven at C7 −45.5 → −56.7 dB; 0.1 to 0.4 dB less between 5 and 10 kHz | none measured on the host | 70 fingerprints |
 | 4 | PWM at audio rate and hard sync of triangle, sine and wavetable: the missing corrections | from a trivial oscillator's level to polyBLEP's (about 25 dB) | a few operations per event | those cases |
 | 5 | `fm6`: operators at twice the rate for the voices that need it (pitch × ratio × index, decided at note-on), or the index limited with the pitch | C7 at level 99: −42 → −140 dB | twice the operators for those voices only; none for the limit | high notes |
 | 6 | Master clipper through the existing half-band at 2x; reconsider its knee | +6 dBFS mix: −41 → −64 dB | 150 to 250 cycles per sample, 23 samples of latency | hot mixes |
 | 7 | Morph drive at 2x; scream and distortion at 4x above a drive threshold | −45 → about −75 dB; −47 → −91 dB; −26 → about −50 dB | only when driven | driven patches |
-| 8 | Piano: stretched tuning, then the dampers, the unison coupled by the bridge, the action's noise (5.1) | realism | none to small | piano |
+| 8 | Piano. **Done:** the soundboard, each partial's level, the bass stiffness (5.2), the stretched tuning (`stretch`), the contact's end in time, a cubic for the sympathetic strings. Left: the dampers, the unison coupled by the bridge, the action's noise, the bass's top partials (5.1) | realism | none to small | piano |
 | 9 | Ladder: a per-stage nonlinearity as a "character" mode | a level-dependent resonance, a richer drive (to be judged by ear) | 60 to 80 cycles per tick | a new mode |
 | 10 | A diode ladder | the missing topology (acid) | as the ladder | new |
 | 11 | A compressor in the rack; a true-peak option in the limiter; a bucket-brigade chorus | glue; no overshoot; character | 60 to 100 cycles per sample each | new |
-| 12 | `reso_tune` normalized; the DC blocker at 5 Hz; matched designs for the static equalizer; wavetable levels chosen for 0.5 × SR | small | none | last bits |
+| 12 | **Done:** `reso_tune` normalized. Left: the DC blocker at 5 Hz; matched designs for the static equalizer; wavetable levels chosen for 0.5 × SR | small | none | last bits |
 | 13 | Tests: aliasing over the whole band, below the fundamental and A-weighted; zipper; true peak | guards the above | host only | none |
 
 Not advised: changing the smoothing, the ADSR, the SVF's or the ladder's tuning, the half-band, the sine table, the

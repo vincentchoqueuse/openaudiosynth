@@ -21,8 +21,12 @@ static inline void reso_tune(reso_t *r, float freq_hz, float t60_s, float sample
     /* (a decay of 0 or below would make the radius 1 or more: unstable) */
     const float radius = fm_exp2(-FM_LOG2_1000 / (dsp_maxf(t60_s, 1.0e-4f) * sample_rate));
     const float ph = dsp_minf(freq_hz, 0.45f * sample_rate) / sample_rate;
-    r->c = radius * fm_cos(ph);
-    r->s = radius * fm_sin(ph);
+    /* the table's (cos, sin) falls short of the unit circle by up to 1.2e-6 between its points, which shortened long
+     * decays (10 s rang 9.3 to 9.6 s, 30 s rang 25 to 26 s): one Newton step puts it back on the circle */
+    const float cs = fm_cos(ph), sn = fm_sin(ph);
+    const float inv = radius * (1.5f - 0.5f * (cs * cs + sn * sn));
+    r->c = inv * cs;
+    r->s = inv * sn;
 }
 
 /* Stops the ringing (the tuning is kept). */

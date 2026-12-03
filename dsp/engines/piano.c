@@ -921,7 +921,6 @@ static void voice_start(void *eng, int vi, int note, float vel, int hard)
     v->e_ref = 0.0f;
     v->e_floor = PIANO_SILENT;
     v->contact_left = (int)(PIANO_CONTACT_MAX * e->sr);
-    v->quiet_max = (int)(PIANO_CONTACT_GAP * e->sr);
     v->quiet = 0;
 }
 
@@ -952,7 +951,7 @@ static float longitudinal(piano_voice_t *v, int m, float hp_r);
 
 /* the hammer against the string (eqs. 12-13), sample by sample: the modes turn, the string's displacement under the
  * hammer is read from them (eq. 15), the felt's force F = K d^p pushes every mode (eq. 14) and the hammer back */
-static DSP_FAST_CODE void strike(piano_voice_t *v, float *y, float *force, float *lon, float hp_r, int n)
+static DSP_FAST_CODE void strike(piano_voice_t *v, float *y, float *force, float *lon, float hp_r, int gap, int n)
 {
     const int nm = v->nmodes, ne = v->nexc < nm ? v->nexc : nm;
     for (int i = 0; i < n; i++) {
@@ -973,7 +972,7 @@ static DSP_FAST_CODE void strike(piano_voice_t *v, float *y, float *force, float
         force[i] = F;
         y[i] += out;
         v->quiet = F > 0.0f ? 0 : v->quiet + 1;
-        if (--v->contact_left <= 0 || v->quiet > v->quiet_max) /* it has left the string */
+        if (--v->contact_left <= 0 || v->quiet > gap) /* it has left the string */
             v->hammer = 0;
     }
 }
@@ -1055,12 +1054,12 @@ static DSP_FAST_CODE void ring(reso_t *m, int nm, float *y, int n)
 
 /* the highest modes that have died away (under floor) are left out from now on; returns the energy of those still
  * sounding */
-static float trim(const reso_t *m, int *nact, float floor)
+static float trim(const reso_t *m, int16_t *nact, float floor)
 {
     int k = *nact;
     while (k > 0 && reso_energy(&m[k - 1]) < floor)
         k--;
-    *nact = k;
+    *nact = (int16_t)k;
     float s = 0.0f;
     for (int j = 0; j < k; j++)
         s += reso_energy(&m[j]);
@@ -1102,7 +1101,7 @@ static DSP_FAST_CODE void voice_render(piano_t *e, int vi, float vol0, float vol
     const int phantom = ph > 0.0f && v->nexc > 0 && v->nlon > 0 && v->lon_on;
     if (v->hammer) {
         float force[SYNTH_BLOCK];
-        strike(v, y, force, phantom ? lon : NULL, e->hp_r, n);
+        strike(v, y, force, phantom ? lon : NULL, e->hp_r, e->quiet_max, n);
         for (int j = 0; j < v->nsec; j++)
             reso_drive(&v->sec[j], force, v->g2[j], y, n);
     } else if (phantom) {
@@ -1166,7 +1165,7 @@ static DSP_FAST_CODE void tine_strike(piano_voice_t *v, float *q, int n, float s
         v->yh2 = v->yh1, v->yh1 = yh, v->fh = F;
         q[i] = tip;
         v->quiet = F > 0.0f ? 0 : v->quiet + 1;
-        if (--v->contact_left <= 0 || v->quiet > v->quiet_max)
+        if (--v->contact_left <= 0 || v->quiet > (int)(PIANO_CONTACT_GAP * sr))
             v->hammer = 0;
     }
 }
@@ -1265,6 +1264,7 @@ static void piano_init(void *st, float sample_rate)
 {
     piano_t *e = st;
     e->sr = sample_rate;
+    e->quiet_max = (int)(PIANO_CONTACT_GAP * sample_rate);
     for (int i = 0; i < PIANO_P_COUNT; i++)
         e->p[i] = piano_params[i].def;
     e->bend = 0.0f;

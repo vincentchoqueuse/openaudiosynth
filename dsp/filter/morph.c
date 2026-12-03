@@ -78,10 +78,10 @@ void morph_init(morph_t *m, float sample_rate)
     m->env_up = fm_onepole(1.0f / (0.002f * sample_rate));   /* 2 ms up */
     m->env_down = fm_onepole(1.0f / (0.080f * sample_rate)); /* 80 ms down */
     for (int i = 0; i < MORPH_SECTIONS; i++) {
-        m->m0[i] = m->t0[i] = 1.0f; /* a section that passes its input */
-        m->m1[i] = m->m2[i] = m->t1[i] = m->t2[i] = 0.0f;
-        m->a1[i] = m->u1[i] = 1.0f;
-        m->a2[i] = m->a3[i] = m->u2[i] = m->u3[i] = 0.0f;
+        m->m0[i] = 1.0f; /* a section that passes its input */
+        m->m1[i] = m->m2[i] = 0.0f;
+        m->a1[i] = 1.0f;
+        m->a2[i] = m->a3[i] = 0.0f;
         m->lim[i] = 1.0f;
     }
     m->active = 0;
@@ -110,7 +110,12 @@ static float mag2(float c1, float c2, float th)
 }
 
 /* the target biquads for the position p */
-static void targets(morph_t *m, float p)
+/* a block's targets: the sections' coefficients and mixes at its end */
+typedef struct {
+    float u1[MORPH_SECTIONS], u2[MORPH_SECTIONS], u3[MORPH_SECTIONS], t0[MORPH_SECTIONS], t1[MORPH_SECTIONS], t2[MORPH_SECTIONS];
+} morph_target_t;
+
+static void targets(morph_t *m, float p, morph_target_t *tg)
 {
     morph_section_t sec[MORPH_SECTIONS];
     morph_frame(m->table, p, sec);
@@ -122,8 +127,8 @@ static void targets(morph_t *m, float p)
     for (int i = 0; i < MORPH_SECTIONS; i++) {
         const morph_section_t *s = &sec[i];
         if (s->pole <= 0.0f) {
-            m->t0[i] = 1.0f, m->t1[i] = m->t2[i] = 0.0f;
-            m->u1[i] = 1.0f, m->u2[i] = m->u3[i] = 0.0f;
+            tg->t0[i] = 1.0f, tg->t1[i] = tg->t2[i] = 0.0f;
+            tg->u1[i] = 1.0f, tg->u2[i] = tg->u3[i] = 0.0f;
             continue;
         }
         m->active = i + 1;
@@ -153,14 +158,14 @@ static void targets(morph_t *m, float p)
          * n1 = D (b0 - b2) / 2, n2 = D (b0 - b1 + b2) / 4 with D = 1 + g k + g^2; the sums are taken from the zeros'
          * radius and angle, with no difference of near-equal numbers at low cutoffs. Then the mix: m0 = n2,
          * m1 = (n1 - n2 g k) / g, m2 = n0 / g^2 - n2. */
-        const float tg = fm_tan_pi(th), k = 1.0f / q;
-        const svf_coef_t c = svf_coef(tg, k);
+        const float gt = fm_tan_pi(th), k = 1.0f / q;
+        const svf_coef_t c = svf_coef(gt, k);
         const float sz = fm_sin(0.5f * thz), cz = fm_cos(0.5f * thz), e = 1.0f - d;
-        const float dd = 0.25f * g * (1.0f + tg * (tg + k));
+        const float dd = 0.25f * g * (1.0f + gt * (gt + k));
         const float n0 = dd * (e * e + 4.0f * d * sz * sz), n2 = dd * (e * e + 4.0f * d * cz * cz);
         const float n1 = 2.0f * dd * e * (1.0f + d);
-        m->u1[i] = c.a1, m->u2[i] = c.a2, m->u3[i] = c.a3;
-        m->t0[i] = n2, m->t1[i] = (n1 - n2 * tg * k) / tg, m->t2[i] = n0 / (tg * tg) - n2;
+        tg->u1[i] = c.a1, tg->u2[i] = c.a2, tg->u3[i] = c.a3;
+        tg->t0[i] = n2, tg->t1[i] = (n1 - n2 * gt * k) / gt, tg->t2[i] = n0 / (gt * gt) - n2;
     }
     /* the cascade's gain at each resonance (squared), the highest kept: what the feedback loop is scaled by */
     float top = 1.0f;
@@ -181,20 +186,21 @@ void morph_process(morph_t *m, const float *in, float *out, int n)
 {
     if (n <= 0)
         return;
-    targets(m, dsp_minf(1.0f, m->position + m->follow * dsp_minf(1.0f, 4.0f * m->env)));
+    morph_target_t target, *tg = &target;
+    targets(m, dsp_minf(1.0f, m->position + m->follow * dsp_minf(1.0f, 4.0f * m->env)), tg);
     const int ns = m->active;
     const float inv_n = m->snap ? 0.0f : 1.0f / (float)n;
     if (m->snap) /* the first block after a reset starts on its filter */
         for (int i = 0; i < MORPH_SECTIONS; i++) {
-            m->a1[i] = m->u1[i], m->a2[i] = m->u2[i], m->a3[i] = m->u3[i];
-            m->m0[i] = m->t0[i], m->m1[i] = m->t1[i], m->m2[i] = m->t2[i];
+            m->a1[i] = tg->u1[i], m->a2[i] = tg->u2[i], m->a3[i] = tg->u3[i];
+            m->m0[i] = tg->t0[i], m->m1[i] = tg->t1[i], m->m2[i] = tg->t2[i];
         }
     m->snap = 0;
     float d1[MORPH_SECTIONS], d2[MORPH_SECTIONS], d3[MORPH_SECTIONS], e0[MORPH_SECTIONS], e1[MORPH_SECTIONS], e2[MORPH_SECTIONS];
     for (int i = 0; i < ns; i++) {
-        d1[i] = (m->u1[i] - m->a1[i]) * inv_n, d2[i] = (m->u2[i] - m->a2[i]) * inv_n;
-        d3[i] = (m->u3[i] - m->a3[i]) * inv_n, e0[i] = (m->t0[i] - m->m0[i]) * inv_n;
-        e1[i] = (m->t1[i] - m->m1[i]) * inv_n, e2[i] = (m->t2[i] - m->m2[i]) * inv_n;
+        d1[i] = (tg->u1[i] - m->a1[i]) * inv_n, d2[i] = (tg->u2[i] - m->a2[i]) * inv_n;
+        d3[i] = (tg->u3[i] - m->a3[i]) * inv_n, e0[i] = (tg->t0[i] - m->m0[i]) * inv_n;
+        e1[i] = (tg->t1[i] - m->m1[i]) * inv_n, e2[i] = (tg->t2[i] - m->m2[i]) * inv_n;
     }
     const int sat = m->drive > 0.0f;
     /* each section's ceiling, from 1.5 x its gain (a full-scale input barely touched) down to 0.19 x (clipped); unity
@@ -230,8 +236,8 @@ void morph_process(morph_t *m, const float *in, float *out, int n)
         out[j] = makeup * y;
     }
     for (int i = 0; i < ns; i++) { /* land exactly on the targets */
-        m->a1[i] = m->u1[i], m->a2[i] = m->u2[i], m->a3[i] = m->u3[i];
-        m->m0[i] = m->t0[i], m->m1[i] = m->t1[i], m->m2[i] = m->t2[i];
+        m->a1[i] = tg->u1[i], m->a2[i] = tg->u2[i], m->a3[i] = tg->u3[i];
+        m->m0[i] = tg->t0[i], m->m1[i] = tg->t1[i], m->m2[i] = tg->t2[i];
     }
     m->env = env, m->last = last;
 }

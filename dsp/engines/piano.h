@@ -98,12 +98,12 @@ typedef struct {
     float h[PIANO_MODES];         /* its weight in the string's displacement under the hammer (eq. 15 / eq. 16) */
     float ratio[PIANO_MODES], radius[PIANO_MODES]; /* frequency / f0 and decay per sample (kept to retune) */
     float g2[PIANO_SEC], ratio2[PIANO_SEC], radius2[PIANO_SEC];
-    int nmodes, nsec;             /* modes built */
-    int nact, nsec_act;           /* modes still sounding: the higher ones die first and stop being computed */
+    int16_t nmodes, nsec;         /* modes built */
+    int16_t nact, nsec_act;       /* modes still sounding: the higher ones die first and stop being computed */
     /* the hammer (eqs. 12-13): position now and before (m), last force (N), mass term T^2 / m, felt K and p */
     float yh1, yh2, fh, kh, felt_k, felt_p;
     float f_cap; /* the felt's force per metre of squeeze at most: where the explicit contact would run away */
-    int hammer, contact_left, quiet, quiet_max; /* (quiet_max: samples without force after which the hammer has left) */
+    int hammer, contact_left, quiet;
     /* the longitudinal motion (Sec. V): the tension's gain on sum zi^2, the dynamic force's on sum zi_j zi_(j+s), the
      * longitudinal modes (driven by the odd force for odd k, the even one for even k; their static part removed) */
     reso_t lon[PIANO_LONG];
@@ -150,6 +150,7 @@ typedef struct {
     float sym_g[PIANO_SYM], sym_pl[PIANO_SYM], sym_pr[PIANO_SYM], sym_rf[PIANO_SYM], sym_f[PIANO_SYM];
     uint8_t sym_key[PIANO_SYM];
     int8_t sym_free[PIANO_SYM];      /* -1: to set */
+    int quiet_max;                   /* samples without force after which a hammer has left its string */
     float sym_built[7];              /* the settings the strings were built for */
     float sym_lp, sym_hl[3], sym_hr[3]; /* the input's low-pass, the last three outputs (interpolated up) */
     int sym_phase;

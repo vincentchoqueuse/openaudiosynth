@@ -37,17 +37,24 @@ void osc_process_pair(osc_t *a, osc_t *b, float *restrict out_a, float *restrict
 /* Residuals, exposed for engines that build their own oscillators (t = phase in [0,1), dt = phase
  * increment, idt ~ 1/dt). A step of height h at the wrap: add h * osc_blep(...); a slope change of
  * s per cycle: add s * dt * osc_blamp(...). */
-/* polyBLEP residual of a rising unit step. idt ~= 1/dt (interpolated, hence the clamps). */
+/* The residual of a rising unit step, four points wide: the step minus itself smoothed by a cubic B-spline (Valimaki,
+ * Pekonen & Nam 2012). a = the distance to the step in samples, 0 .. 2: R(a) = 1/2 - 2a/3 + a^3/3 - a^4/8 up to 1,
+ * (2 - a)^4 / 24 beyond; -R after the step, +R before. Against the two-point residual (a triangular kernel) the
+ * aliases under 10 kHz fall by about 25 dB (a saw at 1760 Hz: -53 to -79 dB), and the harmonics roll off a little
+ * more towards Nyquist (-2.5 dB at 10 kHz instead of -1.3). idt ~= 1/dt (interpolated, hence the clamps). */
+static inline float osc_blep_r(float a)
+{
+    if (a < 1.0f)
+        return 0.5f + a * (-(2.0f / 3.0f) + a * a * ((1.0f / 3.0f) - 0.125f * a));
+    const float b = 2.0f - a, b2 = b * b;
+    return b2 * b2 * (1.0f / 24.0f);
+}
 static inline float osc_blep(float t, float dt, float idt)
 {
-    if (t < dt) {
-        const float y = 1.0f - dsp_minf(t * idt, 1.0f);
-        return -0.5f * y * y;
-    }
-    if (t > 1.0f - dt) {
-        const float y = dsp_maxf((t - 1.0f) * idt, -1.0f) + 1.0f;
-        return 0.5f * y * y;
-    }
+    if (t < 2.0f * dt)
+        return -osc_blep_r(dsp_minf(t * idt, 2.0f));
+    if (t > 1.0f - 2.0f * dt)
+        return osc_blep_r(dsp_minf((1.0f - t) * idt, 2.0f));
     return 0.0f;
 }
 

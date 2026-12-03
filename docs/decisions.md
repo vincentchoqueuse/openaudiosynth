@@ -151,10 +151,14 @@ Newest first. Each entry: what was decided, and why.
   same window, so no peak passes the ceiling and the attack is smooth. Both are off by default (the
   mix untouched, bit for bit) and fade over 8 blocks when switched, since both delay the signal.
 - **Voice stealing**: 3 ms linear fade, new note starts after the fade (≤ 3 ms latency on stolen voices).
-- **Aliasing target** for 2-point polyBLEP: aliases below 10 kHz under -50 dB (f0 ≤ 4 kHz) and at
-  least 8 dB better than naive over the whole band. Near Nyquist 2-point polyBLEP only gains ~9 dB
-  (aliases around -30 dB for high notes, above 20 kHz). Improve later with a 4-point BLEP or 2×
-  oversampling if needed.
+- **Aliasing target**: aliases below 10 kHz under -75 dB (f0 <= 4 kHz) and at least 12 dB better than naive over
+  the whole band. The step residual is four points wide (the step minus itself smoothed by a cubic B-spline,
+  Valimaki, Pekonen & Nam 2012): a saw at 2.5 kHz has its worst alias under 10 kHz at -81 dB and at -37 dB over the
+  whole band (the two-point residual gave -53 and -28.5 dB), at the same cost. Its harmonics roll off a little more
+  towards Nyquist (-2.5 dB at 10 kHz instead of -1.3), measured on the patches as 0.1 to 0.4 dB less between 5 and
+  10 kHz. The pair path (sync, audio-rate FM and PWM: `osc_process_pair`) still uses a two-point correction, does
+  not correct a triangle's or a sine's sync reset, and mistimes the pulse's edge under audio-rate PWM
+  (docs/state_of_the_art.md, 2.1).
 - **Aliasing found by the engine suite** (`tests/test_aliasing.c`, whole engines on C7, 2093 Hz, worst component
   between the harmonics below 10 kHz): va saw, pulse, synced saw and resonant filter -53 to -56 dB, triangle
   -80 dB, mono with a clean mixer -53 dB: within the target. Over it, held at their measured level until fixed:

@@ -74,7 +74,7 @@ void suite_osc(void)
 
     /* Aliasing, saw and pulse, polyBLEP vs naive. f0 is bin-aligned so harmonics fall on bins.
      * Criteria (see docs/decisions.md): aliases below 10 kHz under -50 dB and >= 20 dB better than
-     * naive; over the whole band >= 6 dB better (2-point polyBLEP gains little right below Nyquist). */
+     * naive; over the whole band >= 12 dB better (the four-point residual; the two-point one gave -52 dB and 8 dB). */
     {
         const int N = 16384, k10k = N * 10000 / 48000;
         static const int k0s[] = {853, 1365}; /* ~2499 Hz and ~3999 Hz */
@@ -96,11 +96,11 @@ void suite_osc(void)
                 const float n_all = worst_alias_db(db, N, k0, N), n_low = worst_alias_db(db, N, k0, k10k);
                 printf("  %-5s %4.0f Hz: worst alias <10k %.1f dB (naive %.1f), full band %.1f dB (naive %.1f)\n",
                        names[w], (double)f0, (double)b_low, (double)n_low, (double)b_all, (double)n_all);
-                CHECK(b_low < -50.0f, "%s %.0f Hz: alias below 10 kHz at %.1f dB", names[w], (double)f0,
+                CHECK(b_low < -75.0f, "%s %.0f Hz: alias below 10 kHz at %.1f dB", names[w], (double)f0,
                       (double)b_low);
                 CHECK(b_low < n_low - 20.0f, "%s %.0f Hz: not 20 dB better than naive below 10 kHz", names[w],
                       (double)f0);
-                CHECK(b_all < n_all - 6.0f, "%s %.0f Hz: not 6 dB better than naive over the full band", names[w],
+                CHECK(b_all < n_all - 12.0f, "%s %.0f Hz: not 12 dB better than naive over the full band", names[w],
                       (double)f0);
             }
         }

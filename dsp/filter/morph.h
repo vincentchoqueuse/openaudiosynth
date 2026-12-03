@@ -31,9 +31,11 @@ typedef struct {
 } morph_section_t;
 
 typedef struct {
-    float b0[MORPH_SECTIONS], b1[MORPH_SECTIONS], b2[MORPH_SECTIONS], a1[MORPH_SECTIONS], a2[MORPH_SECTIONS]; /* now */
-    float t0[MORPH_SECTIONS], t1[MORPH_SECTIONS], t2[MORPH_SECTIONS], u1[MORPH_SECTIONS], u2[MORPH_SECTIONS]; /* target */
-    float s1[MORPH_SECTIONS], s2[MORPH_SECTIONS]; /* the sections' state (transposed direct form II) */
+    /* each section as a state-variable filter (a1, a2, a3: its coefficients) whose output is the mix
+     * m0 x + m1 v1 + m2 v2 of its input, band-pass and low-pass: now, and the block's targets */
+    float a1[MORPH_SECTIONS], a2[MORPH_SECTIONS], a3[MORPH_SECTIONS], m0[MORPH_SECTIONS], m1[MORPH_SECTIONS], m2[MORPH_SECTIONS];
+    float u1[MORPH_SECTIONS], u2[MORPH_SECTIONS], u3[MORPH_SECTIONS], t0[MORPH_SECTIONS], t1[MORPH_SECTIONS], t2[MORPH_SECTIONS];
+    float s1[MORPH_SECTIONS], s2[MORPH_SECTIONS]; /* the sections' state (the two integrators) */
     float lim[MORPH_SECTIONS]; /* each section's gain at its pole: where its drive's ceiling sits */
     float top;                 /* the cascade's highest gain (at one of its resonances): the feedback's scale */
     float sr, cutoff, position, reso, drive, feedback, follow, env, env_up, env_down, last;

@@ -294,6 +294,32 @@ static void test_morph(void)
     }
     CHECK(all_finite_bounded(y, n, 200.0f), "morph under random morphing: NaN, Inf or runaway");
     CHECK(memcmp(y, z, sizeof(float) * (size_t)n) == 0, "morph not deterministic");
+    /* the cutoff jumping between two values at every block, on noise, no drive: a filter stable at each instant can
+     * still be pumped by its own coefficients' motion (a direct-form biquad ran away to 1e15 and more here; Laroche
+     * 2007, Wishnick 2014) */
+    static const float hop[4][2] = {{100.0f, 10000.0f}, {500.0f, 4000.0f}, {500.0f, 2000.0f}, {500.0f, 1000.0f}};
+    float worst = 0.0f;
+    for (int t = 0; t < MORPH_TABLE_COUNT; t++)
+        for (int h = 0; h < 4; h++)
+            for (int ip = 0; ip <= 4; ip++)
+                for (int ir = 0; ir <= 2; ir++) {
+                    morph_t pm;
+                    morph_init(&pm, SR);
+                    uint32_t r = 99u;
+                    for (int i = 0; i < n; i += 32) {
+                        for (int j = 0; j < 32; j++)
+                            y[i + j] = 0.1f * dsp_rand_bipolar(&r);
+                        morph_set(&pm, t, hop[h][(i / 32) & 1], 0.25f * (float)ip, 0.5f * (float)ir, 0.0f, 0.0f, 0.0f);
+                        morph_process(&pm, y + i, y + i, 32);
+                    }
+                    float pk = 0.0f;
+                    for (int i = 0; i < n; i++)
+                        pk = !(fabsf(y[i]) <= pk) ? fabsf(y[i]) : pk; /* (a NaN counts) */
+                    if (!(pk <= worst))
+                        worst = pk;
+                }
+    printf("  morph, cutoff hopping at every block on 0.1 of noise: peak %.3g at worst\n", (double)worst);
+    CHECK(worst < 20.0f, "morph pumped by a hopping cutoff: peak %.3g for 0.1 in", (double)worst);
     /* feedback at its top rings by itself after the input stops, bounded */
     morph_t m;
     morph_init(&m, SR);

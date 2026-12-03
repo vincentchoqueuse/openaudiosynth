@@ -6,8 +6,8 @@
   "tags": ["piano", "soft", "acoustic", "melancholic"],
   "exciter": {"hardness": 0.35, "position": 0.25},
   "resonator": {"decay": 22, "damping": 0.18, "inharmonicity": 3, "unison": 0.8, "aftersound": 0.85, "release": 0.45},
-  "output": {"volume": -5.9},
-  "piano": {"phantom": 0.2, "decay_track": 0.6, "board_tone": -1.5},
+  "output": {"volume": 4.0},
+  "piano": {"phantom": 0.2, "decay_track": 0.6, "board_tone": 0.5},
   "fx": {
     "reverb": {"mix": 0.15, "decay": 0.55, "damping": 5000, "predelay": 0.025},
     "rack": {"slot1": "eq", "slot2": "reverb"},

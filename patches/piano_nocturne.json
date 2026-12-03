@@ -25,7 +25,6 @@
   "piano": {
     "width": 0.45,
     "phantom": 0.12,
-    "board_tone": -2.0,
     "decay_track": 0.6,
     "hammer_mass": 1.1,
     "velocity_curve": 1.1,
@@ -33,7 +32,7 @@
     "bass_sustain": 1.0
   },
   "output": {
-    "volume": -8.0
+    "volume": 2.9
   },
   "fx": {
     "reverb": {

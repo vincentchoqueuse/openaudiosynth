@@ -29,12 +29,12 @@
     "hammer_mass": 1.0,
     "velocity_curve": 1.1,
     "board_damping": 0.8,
-    "board_tone": -1.5,
+    "board_tone": 0.5,
     "decay_track": 0.6,
     "sympathy": 1.0
   },
   "output": {
-    "volume": -4.8
+    "volume": 4.6
   },
   "fx": {
     "rack": {

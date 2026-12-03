@@ -138,6 +138,7 @@ typedef struct {
     /* the board's modes at the bridge: frequency (Hz, for size 1), wavenumber along the bridge (turns) and phase;
      * the conductance's smooth trend (log2, an octave apart from 25 Hz: taken away, only the fine structure left) */
     float bm_f[PIANO_BRIDGE_MODES], bm_kx[PIANO_BRIDGE_MODES], bm_ph[PIANO_BRIDGE_MODES], bm_trend[PIANO_BM_OCT];
+    float bm_rtrend[PIANO_BM_OCT];   /* the trend of the board's transfer to the listener (its fine structure: radiation_grain) */
     int nbm;
     uint32_t rng;                    /* the blows' variation */
     float inst_seed, inst_dev;       /* the seed and deviation the board and the bridge were built for */

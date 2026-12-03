@@ -10,9 +10,12 @@
 #include "../osc/tines_measured.h"
 #include "../core/fastmath.h"
 
-#define PIANO_BOARD_HP 50.0f      /* the board radiates little below (Hz): the bass's fundamentals still come through */
-#define PIANO_BOARD_SHELF 150.0f   /* the body's low boom below this (Hz), as heard on a recorded grand's bass */
-#define PIANO_BOARD_BASS 2.0f      /* its gain (x2, +6 dB): the 80-160 Hz octave of the bass as on a recording */
+#define PIANO_BOARD_HP 80.0f      /* the board radiates little below (Hz, second order): a bass note is heard by its partials */
+#define PIANO_BOARD_SHELF 300.0f   /* the body's lows over its mids: the transfer two recorded grands ask of the bare */
+#define PIANO_BOARD_LOW 6.0f       /* bridge force, +6 dB under ~150 Hz ... */
+#define PIANO_BOARD_MID -4.0f      /* ... and -4 dB above ~600 Hz (dB) */
+#define PIANO_BOARD_TRIM 0.6f      /* its level, so that a middle note keeps the bare strings' */
+#define PIANO_BOARD_Q 13.5f        /* the resonances' Q in the middle: with their signs alternate, they join without notches */
 #define PIANO_GAIN 0.018f          /* bridge force (N) to output: about -18 dBFS for a forte C4 */
 #define PIANO_FMAX 14000.0f        /* no mode above (and never above 0.45 SR) */
 #define PIANO_SILENT 1e-12f        /* a mode's |z|^2 under this no longer counts (-120 dB) */
@@ -30,6 +33,8 @@ enum { DEV_STIFF_LAW = 1, DEV_LOSS_LAW, DEV_FELT_P, DEV_STRIKE, DEV_BOARD_SIZE, 
 /* optimized: what the ear cannot tell apart is not computed */
 #define PIANO_OPT_REL 1e-7f        /* a partial 70 dB under the note's energy after the blow (masked by the others) */
 #define PIANO_OPT_LON 1e-2f        /* the longitudinal part stops 20 dB down instead of 30 (it is then 40 dB down) */
+#define PIANO_RADIATION 1.0f      /* the board's fine structure on the partials' levels, at board_grain 1: 1 = a dense
+                                    * response's own spread (5.6 dB), as two recorded grands' partials show above 600 Hz */
 #define PIANO_SPREAD 0.04f         /* the strike point's spread (felt width, unison strings), fraction of length */
 
 static const char *const model_labels[] = {"acoustic", "tines", "measured", "reed", NULL};
@@ -171,11 +176,13 @@ static const key_point_t FELT_K[] = {{21.0f, 1.5e8f}, {36.0f, 4e8f}, {60.0f, 4.5
 static const key_point_t FELT_P[] = {{21.0f, 2.2f}, {36.0f, 2.3f}, {60.0f, 2.5f}, {96.0f, 3.0f}, {108.0f, 3.0f}};
 #define KEYS(t) t, (int)(sizeof t / sizeof t[0])
 
-/* the stiffness B along the keyboard (Fletcher 1964, Conklin 1996): log10 B rises 0.039 a semitone above C3 */
+/* the stiffness B along the keyboard (Fletcher 1964, Conklin 1996): log10 B rises 0.039 a semitone above C3; the
+ * wound strings keep it level from C3 down to A1 (two recorded grands: 0.9 to 1.2e-4 at A1, 1.1 to 1.7e-4 at C3), and it
+ * rises again in the last octave, where the strings cannot be made longer */
 static float piano_b(float note)
 {
     const float n = dsp_clampf(note, 21.0f, 108.0f);
-    const float lg = n >= 48.0f ? 0.039f * (n - 60.0f) : -0.468f + 0.01f * (48.0f - n);
+    const float lg = n >= 48.0f ? 0.039f * (n - 60.0f) : -0.468f + (n < 33.0f ? 0.022f * (33.0f - n) : 0.0f);
     return 3.5e-4f * fm_exp2(3.32192809f * lg);
 }
 static int piano_strings(int note) { return note < 29 ? 1 : note < 44 ? 2 : 3; }
@@ -200,8 +207,11 @@ static float radius_of(float sigma, float sr) { return fm_exp2(-FM_LOG2E * sigma
  * (bending waves). The draws are fixed: every key of the piano has its own, always the same, uneven partials. */
 static float bm_spacing(float f) { return dsp_maxf(20.0f, 0.022f * f); }
 
-/* the conductance at f (Hz, on a board of size 1) at the place x (0..1) along the bridge, times the mode spacing */
-static float bridge_conductance(const piano_t *e, float f, float x)
+/* The board at f (Hz, on a board of size 1) seen from the place x (0..1) along the bridge, from its modes near f.
+ * Returns the conductance there, times the mode spacing; *rad gets the power of the transfer from the bridge to a
+ * listener, |sum phi_m(x) psi_m / (w_m^2 - w^2 + i eta w_m w)|^2 with psi_m = +-1 each mode's share of the radiated
+ * sound (a fixed draw): where the modes add or cancel at that frequency. */
+static float bridge_response(const piano_t *e, float f, float x, float *rad)
 {
     int lo = 0, hi = e->nbm;
     while (lo < hi) { /* the first mode above 0.85 f */
@@ -211,22 +221,32 @@ static float bridge_conductance(const piano_t *e, float f, float x)
         else
             hi = mid;
     }
-    float g = 1e-9f;
+    float g = 1e-9f, hr = 0.0f, hi2 = 0.0f;
     for (int m = lo; m < e->nbm && e->bm_f[m] < 1.18f * f; m++) {
         const float fm = e->bm_f[m], phi = fm_sin(e->bm_kx[m] * x + e->bm_ph[m]);
         const float d = fm * fm - f * f, b = PIANO_BM_ETA * fm * f;
-        g += phi * phi * b * f / (fm * (d * d + b * b)); /* Re of i w / (w_m^2 - w^2 + i eta w_m w), per mode mass */
+        const float den = 1.0f / (d * d + b * b);
+        g += phi * phi * b * f * den / fm; /* Re of i w / (w_m^2 - w^2 + i eta w_m w), per mode mass */
+        const float psi = ((uint32_t)(e->bm_ph[m] * 65536.0f) & 1u) ? phi : -phi;
+        hr += psi * d * den, hi2 += psi * b * den;
     }
-    return g * bm_spacing(f);
+    const float sp = bm_spacing(f);
+    *rad = (hr * hr + hi2 * hi2) * f * f * sp * sp + 1e-12f;
+    return g * sp;
 }
 
-/* a partial's loss into the board, over its trend, in octaves: where the board's modes lie, at most +-2 */
-static float bridge_grain(const piano_t *e, float f, float x)
+/* a partial against the board's trend, in octaves: its loss into the board (where the board's modes lie, at most
+ * +-2), and in *rad the power it is radiated with (-4 .. +2: the notches of a dense response are deeper than its peaks
+ * are high) */
+static float bridge_grain(const piano_t *e, float f, float x, float *rad)
 {
     const float o = dsp_clampf(fm_log2(f * (1.0f / 25.0f)), 0.0f, (float)(PIANO_BM_OCT - 1) - 0.001f);
     const int i = (int)o;
-    const float trend = e->bm_trend[i] + (o - (float)i) * (e->bm_trend[i + 1] - e->bm_trend[i]);
-    return dsp_clampf(fm_log2(bridge_conductance(e, f, x)) - trend, -2.0f, 2.0f);
+    const float t = o - (float)i;
+    float r;
+    const float g = bridge_response(e, f, x, &r);
+    *rad = dsp_clampf(fm_log2(r) - (e->bm_rtrend[i] + t * (e->bm_rtrend[i + 1] - e->bm_rtrend[i])), -4.0f, 2.0f);
+    return dsp_clampf(fm_log2(g) - (e->bm_trend[i] + t * (e->bm_trend[i + 1] - e->bm_trend[i])), -2.0f, 2.0f);
 }
 
 static void bridge_build(piano_t *e)
@@ -240,14 +260,19 @@ static void bridge_build(piano_t *e)
         f += bm_spacing(f) * (0.5f + dsp_rand_unipolar(&rng));
     }
     e->nbm = n;
-    /* the trend: the mean of log2 conductance in each octave, over the octave and along the bridge */
+    /* the trends: the mean of log2 conductance and of log2 radiated power in each octave, over the octave and along
+     * the bridge */
     for (int o = 0; o < PIANO_BM_OCT; o++) {
-        float sum = 0.0f;
+        float sum = 0.0f, rsum = 0.0f;
         for (int i = 0; i < 24; i++)
-            for (int j = 0; j < 8; j++)
-                sum += fm_log2(bridge_conductance(e, 25.0f * fm_exp2((float)o + ((float)i - 11.5f) / 24.0f),
-                                                  ((float)j + 0.5f) * 0.125f));
+            for (int j = 0; j < 8; j++) {
+                float r;
+                sum += fm_log2(bridge_response(e, 25.0f * fm_exp2((float)o + ((float)i - 11.5f) / 24.0f),
+                                               ((float)j + 0.5f) * 0.125f, &r));
+                rsum += fm_log2(r);
+            }
         e->bm_trend[o] = sum * (1.0f / 192.0f);
+        e->bm_rtrend[o] = rsum * (1.0f / 192.0f);
     }
 }
 
@@ -343,6 +368,7 @@ static void build(piano_t *e, piano_voice_t *v, int note, int keep)
     const float xb = dsp_clampf((n - 21.0f) * (1.0f / 87.0f), 0.0f, 1.0f), fb = p[PIANO_P_BOARD_SIZE];
     const float grain = p[PIANO_P_BOARD_GRAIN];
     float qk[PIANO_MODES]; /* each partial's share of the bridge loss */
+    float ck[PIANO_MODES]; /* and how loud the board radiates it, against the trend */
     const int nmax = keep > 0 ? keep : dsp_clampi((int)p[PIANO_P_PARTIALS], 1, PIANO_MODES); /* a live rebuild keeps them */
     const float norm = 1.0f / (1.0f + B);
     int k = 0;
@@ -368,7 +394,12 @@ static void build(piano_t *e, piano_voice_t *v, int note, int keep)
         const float gdisp = 2.0f / (mu * L * w * sr);                   /* A_k / fs (eq. 5b, 10) */
         v->ratio[k] = ratio;
         /* the bridge's share of the losses follows the board's conductance there (its fine structure) */
-        qk[k] = grain > 0.0f ? fm_exp2(grain * bridge_grain(e, f * fb, xb)) : 1.0f;
+        float rad = 0.0f;
+        qk[k] = grain > 0.0f ? fm_exp2(grain * bridge_grain(e, f * fb, xb, &rad)) : 1.0f;
+        /* (a board's modes overlap more and more with frequency: below ~300 Hz its response between them is smooth,
+         * and two recorded grands' partials differ by 3.5 dB there, against 6.5 dB above 600 Hz) */
+        const float dense = 0.5f + 0.5f * dsp_clampf(fm_log2(f * fb * (1.0f / 300.0f)) * (1.0f / 1.585f), 0.0f, 1.0f);
+        ck[k] = fm_exp2(0.5f * PIANO_RADIATION * dense * grain * rad);
         v->g[k] = gdisp * win * W;
         v->h[k] = win / (W * (float)nstr); /* the bank is the sum of the strings; the hammer meets each one's share */
     }
@@ -378,6 +409,20 @@ static void build(piano_t *e, piano_voice_t *v, int note, int keep)
     for (int j = 0; j < kq; j++)
         qs += qk[j];
     const float qn = kq > 0 ? (float)kq / qs : 1.0f;
+    /* The board's fine structure on the partials' levels: its hundreds of modes add or cancel at each partial's
+     * frequency, so a note's partials come out uneven, each key its own way (the levels of a recorded grand's
+     * partials spread by 5 to 6 dB around their trend; ours by under 4 without this). The sound of a ringing partial
+     * through a linear board is the partial times the board's response there: it is given to the mode itself, its
+     * state scaled by c (g c, h / c: the hammer meets the same string), at no cost per sample. The mean power of the
+     * first partials stays 1. The longitudinal part, made of the states' products, takes the same unevenness. */
+    float cs = 0.0f;
+    for (int j = 0; j < kq; j++)
+        cs += ck[j] * ck[j];
+    const float cn = kq > 0 ? fm_sqrt((float)kq / cs) : 1.0f;
+    for (int j = 0; j < k; j++) {
+        v->g[j] *= ck[j] * cn;
+        v->h[j] /= ck[j] * cn;
+    }
     for (int j = 0; j < k; j++) {
         const float f = f0 * v->ratio[j];
         qk[j] *= qn;
@@ -439,12 +484,16 @@ static float note_f0(const piano_t *e, int note, float vm_pitch)
 /* ---------------- the soundboard ---------------- */
 
 /* the board's resonances: PIANO_BOARD per channel on a log scale from 45 Hz to 11 kHz (times the size's inverse), each
- * moved at random within its step; their bandwidth f / Q with Q 9 in the middle, up to x2.5 below 300 Hz (the first
- * modes ring longer); peaks of random sign and size (0.4 .. 1.4) on a tilt (little radiated below ~50 Hz, a low boom
- * below 150 Hz, falling above 6 kHz): a resonance peaks at g / (1 - r), so g is set from the peak wanted, which keeps
- * the board flat on
- * average instead of falling as 1/f^2; normalized so that white noise keeps its power. The random draws are fixed (the same board every
- * time); a new size rebuilds the frequencies and keeps the states. */
+ * moved a little within its step, the second channel's half a step from the first's (two microphones: the same colour,
+ * another detail); their bandwidth f / Q, Q 13.5 in the middle and up to x2.5 below 300 Hz (the first modes ring
+ * longer). Their signs alternate: between two neighbours of opposite signs the tails add, so the bank follows its
+ * target curve within about 2 dB instead of the +-10 dB lumps random signs gave (a whole group of partials louder or
+ * fainter from one key to the next, which no recorded grand shows). The target is the transfer from the bare bridge
+ * force to two recorded grands' partials (tools/piano_board.py): little below ~80 Hz, the lows 10 dB over the mids,
+ * falling above 6 kHz. A resonance peaks at g / (1 - r), so g is set from the peak wanted; normalized so that white
+ * noise keeps its power. The draws are fixed (the same board every time); a new size rebuilds the frequencies and
+ * keeps the states. The fine structure a real board's hundreds of modes add is given per partial when a note is
+ * built (radiation_grain). */
 static void board_build(piano_t *e)
 {
     const float dev = e->p[PIANO_P_DEVIATION];
@@ -460,23 +509,25 @@ static void board_build(piano_t *e)
         uint32_t rng = dsp_seed(0xB0A2Du + 7919u * (uint32_t)ch + dsp_seed_offset(e->p[PIANO_P_SEED]));
         float power = 0.0f;
         for (int k = 0; k < PIANO_BOARD; k++) {
-            const float f = lo * fm_exp2(step * ((float)k + 0.45f * dsp_rand_bipolar(&rng)));
-            const float q = 9.0f * dsp_clampf(fm_pow(300.0f / f, 0.4f), 0.7f, 2.5f) / damping;
+            const float f = lo * fm_exp2(step * ((float)k + 0.5f * (float)ch + 0.2f * dsp_rand_bipolar(&rng)));
+            const float q = PIANO_BOARD_Q * dsp_clampf(fm_pow(300.0f / f, 0.4f), 0.7f, 2.5f) / damping;
             const float r = radius_of(3.14159265f * f / q, sr);
             mode_set(&e->board[ch][k], dsp_minf(f, 0.45f * sr), r, inv_sr);
             const float x = f / PIANO_BOARD_HP, y = f / 6000.0f, z = f / PIANO_BOARD_SHELF;
-            float tilt = (x / (1.0f + x)) * fm_rsqrt(1.0f + y * y) *
-                         (1.0f + (PIANO_BOARD_BASS - 1.0f) / (1.0f + z * z * z * z));
+            const float shelf_db = PIANO_BOARD_MID + (PIANO_BOARD_LOW - PIANO_BOARD_MID) / (1.0f + z * z);
+            float tilt = x * x * fm_rsqrt(1.0f + x * x * x * x) * fm_rsqrt(1.0f + y * y) * fm_db2lin(shelf_db);
             if (tone != 0.0f)
                 tilt *= fm_pow(f * (1.0f / 1000.0f), tone);
-            const float sign = dsp_rand_unipolar(&rng) < 0.5f ? -1.0f : 1.0f;
-            const float g = sign * (0.4f + dsp_rand_unipolar(&rng)) * tilt * (1.0f - r); /* its peak */
+            const float sign = (k & 1) ? -1.0f : 1.0f;
+            const float g = sign * (0.8f + 0.4f * dsp_rand_unipolar(&rng)) * tilt * (1.0f - r); /* its peak */
             e->board_g[ch][k] = g;
             power += g * g / (2.0f * (1.0f - r * r)); /* the resonance's power gain on white noise */
         }
         /* (white noise spreads over the whole band, the strings do not: at another rate the same noise gain is another
          * gain on the strings, so the noise gain is taken at the reference rate) */
-        const float norm = fm_rsqrt(power * (sr / DSP_REF_SR));
+        /* (the board's lows are where the strings' energy is: with the noise gain at 1 a note would come out about
+         * 4 dB over its bridge force; PIANO_BOARD_TRIM keeps a C4 at the strings' level) */
+        const float norm = PIANO_BOARD_TRIM * fm_rsqrt(power * (sr / DSP_REF_SR));
         for (int k = 0; k < PIANO_BOARD; k++)
             e->board_g[ch][k] *= norm;
     }

@@ -26,8 +26,9 @@ be solved one after the other, with no delay-free loop.
 
 $$f_k = k f_0 \sqrt{\frac{1 + B k^2}{1 + B}}$$
 
-The stiffness $B$ follows Fletcher (1964) and Conklin (1996): $\log_{10} B$ rises 0.039 a semitone above C3, and less
-below. The setting `inharmonicity` scales it.
+The stiffness $B$ follows Fletcher (1964) and Conklin (1996): $\log_{10} B$ rises 0.039 a semitone above C3. From C3
+down to A1 it stays level, as measured on two recorded grands (0.9 to 1.2 × 10⁻⁴ at A1, where a law rising towards
+the bass gave 1.7 × 10⁻⁴), and it rises again in the last octave. The setting `inharmonicity` scales it.
 
 **Losses.** Each partial loses energy as
 
@@ -93,18 +94,30 @@ The string's tension grows with its squared transverse motion. The products of p
 drive the first longitudinal modes (Sec. V, eqs. 20–28). These push on the bridge and add the metallic growl of a
 bass struck hard. This part grows with the square of the blow.
 
-- `phantom` sets its level, and `PIANO_PHANTOM_TRIM` (0.5) keeps it calibrated: a G1 struck ff at full coupling
+- `phantom` sets its level, and `PIANO_PHANTOM_TRIM` (0.4) keeps it calibrated: a G1 struck ff at full coupling
   comes out near the note's own level.
 - It is computed only while it can be heard, up to 30 dB below the note.
 
 ### 1.5 The soundboard (sound colour)
 
 Every note's bridge force goes through one soundboard shared by the whole engine. Per channel, it is 48 resonances on
-a logarithmic frequency scale (Bank 2010, Sec. VII-B), with gains of random sign, so the two channels differ.
+a logarithmic frequency scale (Bank 2010, Sec. VII-B), the second channel's half a step from the first's.
+
+**Its curve is measured.** `tools/piano_board.py` divides each partial's level on a recorded grand by its level in
+our bare bridge force, over 11 notes and 3 layers of two grands. What the recordings ask for is a smooth curve: little
+below 80 Hz (a bass note is heard by its partials), the lows about 10 dB over the mids (+6 dB under 150 Hz, −4 dB
+above 600 Hz), falling above 6 kHz. The resonances' peaks follow that curve.
+
+**Their signs alternate.** Between two neighbours of opposite signs the tails add, and the bank follows its curve
+within about 2 dB. With random signs it made lumps of ±10 dB a third of an octave wide: from one key to the next a
+whole group of partials came out louder or fainter (A4's partials 3 to 5 were 23 dB too loud against its first two,
+measured on both recordings), and the board's low resonances answered each blow of the treble with a knock 15 dB too
+loud. Against the first recorded grand, the balance of the groups of partials 3–5, 6–10 and 11–20 against 1–2 was
+off by 12, 10 and 12 dB rms; it is now off by 5, 7 and 6.5 dB (two real grands differ by about 4).
 
 - `soundboard` sets how much of the sound goes through it.
 - `board_size` moves its resonances, `board_damping` sets their damping, and `board_tone` tilts them in dB per
-  octave around 1 kHz.
+  octave around 1 kHz, on top of the measured curve.
 
 ### 1.6 What makes each key and each blow its own
 
@@ -131,6 +144,17 @@ model.
 
   The mean of $q$ over the first 16 partials is brought back to 1, so the note still decays as set. Everything is
   computed when the note starts, never per sample. The spread rises from 0.21 to 0.38.
+- **`board_grain` also sets how loud each partial comes out.** A real board has hundreds of modes; at each
+  partial's frequency they add or cancel, and 48 resonances cannot say so. The same synthetic plate gives the
+  transfer from the key's place on the bridge to a listener,
+
+  $$H(f, x) = \sum_m \frac{\phi_m(x)\,\psi_m}{f_m^2 - f^2 + i \eta f_m f}, \qquad \psi_m = \pm 1,$$
+
+  and each partial is scaled by $|H|$ over its trend when the note is built: the mode's state is scaled by $c$
+  ($g\,c$, $h / c$, so the hammer meets the same string), at no cost per sample. The spread is that of a dense
+  response (5.6 dB) above 900 Hz and half of it below 300 Hz, where the board's modes no longer overlap: two
+  recorded grands' partials differ by 6.5 dB above 600 Hz and by 3.5 dB below. The levels' spread around their trend
+  (`tools/piano_irregularity.py`) is 4.8 to 5.3 dB, against 5.0 and 6.1 on the recordings (3.9 without it).
 - **`unison_scatter`, the strings' tuning per partial (0.6 by default).** The mistuning between the strings changes
   from partial to partial, by a factor of $1 \pm 0.6$. It is fixed per key, like a real tuning. The beats come
   irregular instead of sounding like two detuned oscillators with a chorus.
@@ -331,6 +355,7 @@ At the default 0.9, C3 rings 3.3 times as long as C5 on the piano, 1.8 times on 
 |---|---|
 | `tools/piano_partials.py` | the decay of partials 1, 2, 4, 8, early (0.1–0.6 s) and late (1.5–4 s), in dB/s |
 | `tools/piano_velocity.py` | the attack's level and brightness against the velocity, eight layers |
+| `tools/piano_board.py` | the board's transfer the recordings ask for, in third octaves, and the balance of groups of partials |
 | `tools/piano_irregularity.py` | the partials' fine structure after the trend: level spread, decay spread, beat depth |
 | `tools/tines_measure.py` | the ESPRIT analysis of a tine piano, its resynthesis error, the C table |
 | `tools/reed_measure.py` | a reed piano's harmonics 2-5 and decay per note and layer, the patch's error by register |
@@ -359,6 +384,9 @@ No code, data or values come from other piano engines; only published papers.
   from the seed.
 - **`key_scatter` and blow variation on the tines.** Each key of the tine piano is voiced its own way.
 - **The measured model.** ESPRIT on jRhodes3d.
+- **The soundboard measured.** Its curve taken from two recorded grands, its resonances' signs alternate (no more
+  lumps from key to key, no more knock on the treble), each partial's level from the board's fine structure, the
+  bass strings' stiffness level from C3 to A1. The acoustic patches' tone and volume set again.
 
 ## 7. What is still missing
 

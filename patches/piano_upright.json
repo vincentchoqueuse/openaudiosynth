@@ -24,10 +24,10 @@
     "width": 0.4,
     "phantom": 0.45,
     "decay_track": 0.6,
-    "board_tone": -3.0
+    "board_tone": -1.0
   },
   "output": {
-    "volume": -15.0
+    "volume": -6.2
   },
   "fx": {
     "reverb": {

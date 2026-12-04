@@ -14,6 +14,7 @@
 enum { W_TRI = 0, W_SHARK, W_SAW, W_SQUARE, W_WIDE, W_NARROW };
 
 /* footage; "lo" (sub-audio, for osc 3 as a modulator) comes last so the indices of existing patches stay */
+static const char *const sat_labels[] = {"input", "stages", NULL};
 static const char *const range_labels[] = {"32", "16", "8", "4", "2", "lo", NULL};
 static const char *const wave_labels[] = {"tri", "shark", "saw", "square", "wide", "narrow", NULL};
 static const char *const wave3_labels[] = {"tri", "rsaw", "saw", "square", "wide", "narrow", NULL};
@@ -101,6 +102,11 @@ const param_desc_t mono_params[MONO_P_COUNT] = {
     ANALOG_PARAMS(MONO_P_TOLERANCE, MONO_P_DRIFT_TIME, MONO_P_JITTER),
     PARAM(MONO_P_GLIDE_MODE, "glide_mode", "voice.glide_mode", 0.0f, 1.0f, 0.0f, PARAM_INT, "", 0, param_glide_mode_labels,
           "always = every note glides from the one before (the original); legato = only a note tied to the one before glides, the others start on pitch (the slides of a bass line)"),
+    PARAM(MONO_P_SATURATION, "stage_saturation", "filter.saturation", 0.0f, 1.0f, 0.0f, PARAM_INT, "", 0, sat_labels,
+          "where the ladder saturates: input = once, before a linear ladder (the default); stages = in each of its "
+          "four stages too, as the circuit's transistor pairs do: the same sound while the mixer is low, a different "
+          "one once it is pushed (the stages compress one after the other, the resonance gives way to loud notes "
+          "and sings as they fade, the self-oscillation sits a few cents flat); about twice the filter's cost"),
 };
 
 static void set_wave(osc_t *o, osc_t *o2, int w)
@@ -224,6 +230,8 @@ static void mono_set_param(void *st, int id, float norm)
         vpoly_set_mode(&e->poly, (int)e->p[id] ? VPOLY_LEGATO : VPOLY_MONO);
     if (id == MONO_P_OVERSAMPLE)
         ladder_set_oversampling(&e->filter, 1 << (int)e->p[id]);
+    if (id == MONO_P_SATURATION)
+        ladder_set_stages(&e->filter, (int)e->p[id]);
     if (id == MONO_P_PRIORITY)
         vpoly_set_priority(&e->poly, (vpoly_priority_t)(int)e->p[id]);
     if ((id >= MONO_P_FENV_A && id <= MONO_P_RELEASE))
@@ -378,7 +386,7 @@ static const engine_stage_t mono_stages[] = {
     {"osc3", "Osc 3", "source", "osc3_", "", NULL, "osc3_level", 0.0f, 0.7f},
     {"noise", "Noise", "source", "noise_", "", NULL, "noise_level", 0.0f, 0.3f},
     {"mixer", "Mixer", "filter", "mixer_drive feedback", "osc1 osc2 osc3 noise", NULL, NULL, 0.0f, 0.0f},
-    {"filter", "Filter", "filter", "cutoff emphasis contour keytrack oversample", "mixer", NULL, NULL, 0.0f, 0.0f},
+    {"filter", "Filter", "filter", "cutoff emphasis contour keytrack stage_saturation oversample", "mixer", NULL, NULL, 0.0f, 0.0f},
     {"amp", "Loudness", "amp", "amp_ volume velocity", "filter", NULL, NULL, 0.0f, 0.0f},
     {"fenv", "Filter contour", "mod", "fenv_ release", "", "filter", NULL, 0.0f, 0.0f},
     {"mod", "Modulation", "mod", "mod_ lfo_", "", "osc1 osc2 filter", NULL, 0.0f, 0.0f},

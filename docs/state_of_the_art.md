@@ -256,7 +256,24 @@ against the rule "no division in inner loops": a decision to take.
 
 The gap is character, not accuracy. One tanh at the input gives a nearly pure sine at self-oscillation (harmonics
 at −64 dB) and none of the stage-by-stage compression of the per-stage models, which the comparison above holds to
-be what tells ladders apart. Whether it is heard on our patches was not tested.
+be what tells ladders apart.
+
+**A saturation in each stage, 2026-12-04** (`ladder_set_stages`, `mono`'s `stage_saturation`): the circuit's
+equation, the loop solved in one step with each gain taken from its stage's state (five divisions per internal
+sample). Measured at 2x against the default:
+
+| Case | Default | Stages |
+|---|---|---|
+| Small signal (−40 dB sine at a resonant cutoff) | 3.9 dB | 3.9 dB (within 0.05) |
+| Self-oscillation at 880 Hz: pitch, third harmonic | 0.0 cent, −64 dB | −17.7 cents, −57 dB |
+| A 100 Hz sine at +12 dB, cutoff 1 kHz: level, third harmonic | −5.0 dB, −17 dB | −2.4 dB, −14 dB |
+| A saw at 110 Hz, mixer drive 0: harmonics | – | within 0.4 to 2 dB rms |
+| The same, mixer drive 0.5 to 1 | – | 3 to 7 dB rms apart, up to 16 dB at the cutoff |
+| Cost, `mono`, ns per sample | 56.8 | 78.4 |
+
+So the two models are one sound while the mixer is low and two once it is pushed: `mono_d_overload` comes out
+4.4 dB louder with 6 to 7 dB more above 1 kHz, `mono_acid_classic` within 1 dB. Whether it is the better sound is
+for the ear; no recording of the instrument was compared.
 
 ### 3.3 Other topologies
 
@@ -469,7 +486,7 @@ By what is heard, then by cost. "Sound" says whether fingerprints change.
 | 6 | Master clipper through the existing half-band at 2x; reconsider its knee | +6 dBFS mix: −41 → −64 dB | 150 to 250 cycles per sample, 23 samples of latency | hot mixes |
 | 7 | Morph drive at 2x; scream and distortion at 4x above a drive threshold | −45 → about −75 dB; −47 → −91 dB; −26 → about −50 dB | only when driven | driven patches |
 | 8 | Piano. **Done:** the soundboard, each partial's level, the bass stiffness (5.2), the stretched tuning (`stretch`), the contact's end in time, a cubic for the sympathetic strings. Left: the dampers, the unison coupled by the bridge, the action's noise, the bass's top partials (5.1) | realism | none to small | piano |
-| 9 | Ladder: a per-stage nonlinearity as a "character" mode | a level-dependent resonance, a richer drive (to be judged by ear) | 60 to 80 cycles per tick | a new mode |
+| 9 | **Done as a mode of `mono`** (`stage_saturation`, off by default; `ladder_set_stages`; to be judged by ear; not in `va` and `wt`). Ladder: a per-stage nonlinearity as a "character" mode | a level-dependent resonance, a richer drive (to be judged by ear) | 60 to 80 cycles per tick | a new mode |
 | 10 | A diode ladder | the missing topology (acid) | as the ladder | new |
 | 11 | A compressor in the rack; a true-peak option in the limiter; a bucket-brigade chorus | glue; no overshoot; character | 60 to 100 cycles per sample each | new |
 | 12 | **Done:** `reso_tune` normalized. Left: the DC blocker at 5 Hz; matched designs for the static equalizer; wavetable levels chosen for 0.5 × SR | small | none | last bits |

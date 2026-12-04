@@ -881,7 +881,8 @@
         "tolerance": {"type": "float", "range": [0, 10], "default": 2, "unit": "cent", "realtime": false, "role": "voice.tolerance", "help": "static offset of each oscillator, drawn once (the tolerance of its parts): up to this many cents"},
         "drift_time": {"type": "float", "range": [0.5, 20], "default": 3, "unit": "s", "scale": "log", "realtime": false, "role": "voice.drift_time", "help": "time constant of the drift: how slowly each oscillator wanders"},
         "jitter": {"type": "float", "range": [0, 3], "default": 0.2, "unit": "cent", "realtime": false, "role": "voice.jitter", "help": "phase jitter: a little white noise on each oscillator's pitch, irregular beats (keep it very light)"},
-        "glide_mode": {"type": "enum", "choices": ["always", "legato"], "default": "always", "realtime": false, "role": "voice.glide_mode", "help": "always = every note glides from the one before (the original); legato = only a note tied to the one before glides, the others start on pitch (the slides of a bass line)"}
+        "glide_mode": {"type": "enum", "choices": ["always", "legato"], "default": "always", "realtime": false, "role": "voice.glide_mode", "help": "always = every note glides from the one before (the original); legato = only a note tied to the one before glides, the others start on pitch (the slides of a bass line)"},
+        "stage_saturation": {"type": "enum", "choices": ["input", "stages"], "default": "input", "realtime": false, "role": "filter.saturation", "help": "where the ladder saturates: input = once, before a linear ladder (the default); stages = in each of its four stages too, as the circuit's transistor pairs do: the same sound while the mixer is low, a different one once it is pushed (the stages compress one after the other, the resonance gives way to loud notes and sings as they fade, the self-oscillation sits a few cents flat); about twice the filter's cost"}
       }
     },
     "fm6": {

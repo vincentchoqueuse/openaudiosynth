@@ -54,6 +54,7 @@
     "filter.keytrack": "cutoff follows the keyboard",
     "filter.morph": "position in a table of filter shapes",
     "filter.oversample": "run the filter at 2x the sample rate",
+    "filter.saturation": "where the ladder saturates: its input, or each stage",
     "filter.resonance": "filter resonance (Q)",
     "filter.routing": "two filters in series or parallel",
     "filter.type": "filter response",

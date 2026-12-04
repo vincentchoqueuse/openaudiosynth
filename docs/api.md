@@ -208,7 +208,7 @@ vowel filter: three band-pass TPT state-variable filters in parallel at the form
 - `int hb_factor(int factor)` — The oversampling factor a caller asks for, made valid: 1, 2 or 4.
 
 ## `dsp/filter/ladder.h`
-4-pole transistor-ladder low-pass in zero-delay-feedback (TPT) form, with a saturating input stage, resonance up to self-oscillation, 24/18/12 dB outputs and optional 2x oversampling (47-tap polyphase half-band, -56 dB stopband) for the nonlinearity. References: V. Zavalishin, "The Art of VA Filter Design", ch. 5 (ladder, zero-delay feedback); A. Huovilainen, "Non-linear digital implementation of the Moog ladder filter" (DAFx 2004).
+4-pole transistor-ladder low-pass in zero-delay-feedback (TPT) form, resonance up to self-oscillation, 24/18/12 dB outputs and optional 2x or 4x oversampling (47-tap polyphase half-band, -56 dB stopband) for the nonlinearity. Two models of that nonlinearity: one saturation at the input of a linear ladder (the default), or one in each of the four stages plus the input, as the circuit's differential pairs (ladder_set_stages): the resonance then depends on the level and the stages compress one after the other. References: V. Zavalishin, "The Art of VA Filter Design", ch. 5 and 6 (ladder, zero-delay feedback, nonlinear loops solved in one step with the gains taken from the state); A. Huovilainen, "Non-linear digital implementation of the Moog ladder filter" (DAFx 2004), for the circuit's equation.
 - types: `ladder_mode_t`, `ladder_t`
 - `void ladder_init(ladder_t *l, float sample_rate)`
 - `void ladder_reset(ladder_t *l)`
@@ -216,6 +216,7 @@ vowel filter: three band-pass TPT state-variable filters in parallel at the form
 - `void ladder_set_oversampling(ladder_t *l, int factor)` — Runs the filter at 1, 2 or 4 times the sample rate: higher = less aliasing from the drive and the saturated resonance (cleaner self-oscillation high up), at about 2.5x then 5x the cost of 1x. Changing it restarts the ...
 - `void ladder_set(ladder_t *l, float cutoff_hz, float resonance, float drive)` — cutoff in Hz; resonance 0..1 (self-oscillation from ~0.95); drive 0..1 (input saturation).
 - `void ladder_set_compensation(ladder_t *l, float amount)` — How much of the passband loss caused by the resonance is made up (default 0.35; call before ladder_set). 0 = none, as in the transistor ladder itself: turning the resonance up thins the bass.
+- `void ladder_set_stages(ladder_t *l, int on)` — on: each stage saturates, as the circuit does: dV_i/dt = w (sat(V_i-1) - sat(V_i)) with sat(v) = 2 tanh(v / 2), the same curve and the same small-signal filter as the default model. Loud signals lower and widen the re...
 - `void ladder_process(ladder_t *l, const float *in, float *out, int n)` — in and out may be the same buffer. Coefficients are interpolated over the call (one block).
 - `void ladder_process_fb(ladder_t *l, const float *in, const float *post, float fb, float hp_coef, float *state, float *out, int n)` — The same with the output fed back into the input, one sample late at the internal rate (the loop closes inside the oversampling), through the caller's post gain (the amplifier that follows the filter): in + fb * hp(ou...
 

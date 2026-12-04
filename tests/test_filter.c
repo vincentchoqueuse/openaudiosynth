@@ -121,6 +121,69 @@ static void test_ladder(void)
         free(y1);
         free(y2);
     }
+    /* a saturation in each stage (ladder_set_stages): the same filter for a small signal, a self-oscillation a few
+     * cents flat that carries a third harmonic, bounded and deterministic under the same abuse at 1x, 2x and 4x,
+     * with the output fed back too */
+    {
+        const int n = 48000;
+        float *x = malloc(sizeof(float) * (size_t)n), *y[2];
+        y[0] = malloc(sizeof(float) * (size_t)n), y[1] = malloc(sizeof(float) * (size_t)n);
+        float g[2];
+        for (int st = 0; st < 2; st++) { /* a 1 kHz sine at -40 dB through a resonant 1 kHz filter */
+            ladder_t l;
+            ladder_init(&l, SR);
+            ladder_set_oversampling(&l, 2);
+            ladder_set_stages(&l, st);
+            ladder_set(&l, 1000.0f, 0.8f, 0.0f);
+            for (int i = 0; i < n; i++)
+                x[i] = 0.01f * sinf(6.2831853f * 1000.0f * (float)i / SR);
+            for (int i = 0; i < n; i += 32)
+                ladder_process(&l, x + i, y[st] + i, 32);
+            g[st] = 20.0f * log10f(rms(y[st] + n / 2, n / 2) / rms(x + n / 2, n / 2));
+        }
+        CHECK(fabsf(g[1] - g[0]) < 0.05f, "ladder stages: small-signal gain %.2f dB against %.2f", (double)g[1], (double)g[0]);
+        {
+            ladder_t l;
+            ladder_init(&l, SR);
+            ladder_set_oversampling(&l, 2);
+            ladder_set_stages(&l, 1);
+            ladder_set(&l, 880.0f, 1.0f, 0.0f);
+            memset(x, 0, sizeof(float) * (size_t)n);
+            x[0] = 0.01f;
+            for (int i = 0; i < n; i += 32)
+                ladder_process(&l, x + i, x + i, 32);
+            const float f = estimate_freq(x + n / 2, n / 2, SR), cents = 1200.0f * log2f(f / 880.0f);
+            printf("  ladder stages: self-oscillation %.1f Hz (%.1f cents), rms %.3f\n", (double)f, (double)cents,
+                   (double)rms(x + n / 2, n / 2));
+            CHECK(rms(x + n / 2, n / 2) > 0.05f, "ladder stages: no self-oscillation");
+            CHECK(cents < 0.0f && cents > -30.0f, "ladder stages: self-oscillation %.1f cents from the cutoff", (double)cents);
+        }
+        for (int os = 1; os <= 4; os *= 2) {
+            for (int fb = 0; fb < 2; fb++) {
+                for (int run = 0; run < 2; run++) {
+                    uint32_t r = 77u;
+                    float state[2] = {0.0f, 0.0f}, post[32];
+                    ladder_t l;
+                    ladder_init(&l, SR);
+                    ladder_set_oversampling(&l, os);
+                    ladder_set_stages(&l, 1);
+                    for (int i = 0; i < n; i += 32) {
+                        for (int j = 0; j < 32; j++)
+                            x[i + j] = 4.0f * dsp_rand_bipolar(&r), post[j] = 1.0f;
+                        ladder_set_mode(&l, (ladder_mode_t)((i / 9600) % LADDER_MODE_COUNT));
+                        ladder_set(&l, 20.0f * powf(1000.0f, dsp_rand_unipolar(&r)), dsp_rand_unipolar(&r), dsp_rand_unipolar(&r));
+                        if (fb)
+                            ladder_process_fb(&l, x + i, post, 1.0f, 0.003f, state, y[run] + i, 32);
+                        else
+                            ladder_process(&l, x + i, y[run] + i, 32);
+                    }
+                }
+                CHECK(all_finite_bounded(y[0], n, 6.0f), "ladder stages %dx fb %d: NaN or |y| = %.2f", os, fb, (double)max_abs(y[0], n));
+                CHECK(memcmp(y[0], y[1], sizeof(float) * (size_t)n) == 0, "ladder stages %dx fb %d: not deterministic", os, fb);
+            }
+        }
+        free(x), free(y[0]), free(y[1]);
+    }
     /* oversampling reduces the aliasing of a hard-driven sine, step by step (1x, 2x, 4x), in the ladder and in the
      * scream filter; the level of the note itself does not depend on the factor */
     {

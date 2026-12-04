@@ -4,6 +4,7 @@
 #include <time.h>
 
 #include "engines/fm6.h"
+#include "engines/mono.h"
 #include "engines/va.h"
 #include "engines/micro.h"
 #include "engines/piano.h"
@@ -87,6 +88,8 @@ static void bench_engine_os(const char *name, synth_engine_t eng, int voices, in
         synth_set_param(synth_default(), SYNTH_PARAM_SATURATION, 1.0f / 3.0f);
         synth_set_param(synth_default(), SYNTH_PARAM_LIMITER, 1.0f);
     }
+    if (eng == SYNTH_ENGINE_MONO && supersaw) /* a saturation in each stage of the ladder */
+        synth_set_param(synth_default(), param_find(mono_params, MONO_P_COUNT, "stage_saturation"), 1.0f);
     if (os >= 0) {
         const engine_ops_t *ops = engine_registry[eng];
         const int id = param_find(ops->params, ops->param_count, "oversample");
@@ -140,6 +143,7 @@ void run_bench(void)
     /* the oversample setting of the nonlinear filters */
     bench_engine_os("mono-1x", SYNTH_ENGINE_MONO, 1, 0, 0, 0);
     bench_engine_os("mono-4x", SYNTH_ENGINE_MONO, 1, 0, 0, 2);
+    bench_engine("mono-st", SYNTH_ENGINE_MONO, 1, 1, 0); /* the ladder's stages saturating, at 2x */
     bench_engine_os("wtu8-4x", SYNTH_ENGINE_WT, 8, 1, 0, 2);
     /* fm6 with its six operators sounding: at the sample rate, then every note at twice the rate */
     bench_engine_os("fm6-1x", SYNTH_ENGINE_FM6, 16, 1, 0, 0);

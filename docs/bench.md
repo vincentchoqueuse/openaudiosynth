@@ -147,3 +147,8 @@ Host, 16 voices, six sounding operators (bench lines `fm6-1x`, `fm6-2x`; the his
 operator, 17 ns): 73.8 ns per voice and sample at the sample rate, 148.0 ns with every note at 2x. Only the notes whose
 sidebands would fold run at 2x. Not measured on the board: a preset whose 16 voices are all high notes would cost
 about twice its present load.
+
+## 2026-12-04 — the ladder's stages saturating
+
+Host, `mono`, one voice at 2x: 56.8 ns per sample with the saturation at the input, 78.4 ns with one in each stage
+(bench line `mono-st`): five divisions per internal sample. Not measured on the board.

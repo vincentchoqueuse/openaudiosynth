@@ -810,6 +810,7 @@ classic monosynth (the early-70s portable one, panel by panel): 3 free-running o
 | `drift_time` | 0.5 .. 20 s | 3 |  | `voice.drift_time` | time constant of the drift: how slowly each oscillator wanders |
 | `jitter` | 0 .. 3 cent | 0.2 |  | `voice.jitter` | phase jitter: a little white noise on each oscillator's pitch, irregular beats (keep it very light) |
 | `glide_mode` | always, legato | always |  | `voice.glide_mode` | always = every note glides from the one before (the original); legato = only a note tied to the one before glides, the others start on pitch (the slides of a bass line) |
+| `stage_saturation` | input, stages | input |  | `filter.saturation` | where the ladder saturates: input = once, before a linear ladder (the default); stages = in each of its four stages too, as the circuit's transistor pairs do: the same sound while the mixer is low, a different one once it is pushed (the stages compress one after the other, the resonance gives way to loud notes and sings as they fade, the self-oscillation sits a few cents flat); about twice the filter's cost |
 
 ## Engine `fm6` (16 voices)
 

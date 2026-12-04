@@ -32,6 +32,7 @@ enum {
     /* analog imperfections of each oscillator (dsp/voice/analog.h); drift above is its walk's deviation */
     MONO_P_TOLERANCE, MONO_P_DRIFT_TIME, MONO_P_JITTER,
     MONO_P_GLIDE_MODE, /* always, or only between tied notes (a bass line's slides) */
+    MONO_P_SATURATION, /* where the ladder saturates: its input, or each of its stages */
     MONO_P_COUNT
 };
 extern const param_desc_t mono_params[MONO_P_COUNT];

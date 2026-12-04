@@ -3,7 +3,11 @@
  * Cascade: y4 = G^4 u + S, S = (1-G)(G^3 s1 + G^2 s2 + G s3 + s4); feedback u = x - k y4 solved
  * without delay: u = (x - k S) d, d = 1/(1 + k G^4). The input then goes through 2 tanh(u/2): unity
  * gain for small signals, bounded for large ones (this also bounds self-oscillation).
- * G, k and d are interpolated linearly per sample over the block (no division in the loop). */
+ * G, k and d are interpolated linearly per sample over the block (no division in the loop).
+ * With a saturation in each stage (ladder_set_stages), stage i obeys y_i = s_i + g (w_i-1 - w_i), w = sat(y) =
+ * t y with the gain t = sat(s) / s taken from the stage's state, as a ratio p / q (fm_tanh's own Pade). Then
+ * m_i = (1-G) s_i + G w_i-1, y_i = m_i q_i r_i, w_i = m_i p_i r_i, r_i = 1 / ((1-G) q_i + G p_i): linear in w_0,
+ * the saturated input node sat(x - k y_4), so y_4 = A + B w_0 closes the loop in one more division. */
 #include "ladder.h"
 #include "../core/fastmath.h"
 
@@ -14,6 +18,7 @@ void ladder_init(ladder_t *l, float sr)
     l->comp_amount = 0.35f;
     l->mode = LADDER_LP24;
     l->oversample = 1;
+    l->stages = 0;
     ladder_reset(l);
     ladder_set(l, 1000.0f, 0.0f, 0.0f);
     l->snap = 1;
@@ -29,14 +34,16 @@ void ladder_reset(ladder_t *l)
 
 void ladder_set_mode(ladder_t *l, ladder_mode_t mode)
 {
-    l->mode = (unsigned)mode < (unsigned)LADDER_MODE_COUNT ? (int)mode : LADDER_LP24;
+    l->mode = (int8_t)((unsigned)mode < (unsigned)LADDER_MODE_COUNT ? mode : LADDER_LP24);
 }
+
+void ladder_set_stages(ladder_t *l, int on) { l->stages = on != 0; }
 
 void ladder_set_oversampling(ladder_t *l, int factor)
 {
     factor = hb_factor(factor);
     if (factor != l->oversample) {
-        l->oversample = factor;
+        l->oversample = (int8_t)factor;
         hb4x_reset(&l->hb);
         l->snap = 1;
     }
@@ -65,14 +72,54 @@ void ladder_set(ladder_t *l, float cutoff_hz, float resonance, float drive)
 /* What a tick reads that does not change within a block, held in locals so the compiler keeps it in registers. */
 typedef struct {
     float drive, inv_drive, comp;
-    int mode;
+    int mode, stages;
 } blk_t;
 
-static inline blk_t blk_of(const ladder_t *l) { return (blk_t){l->drive, l->inv_drive, l->comp, l->mode}; }
+static inline blk_t blk_of(const ladder_t *l) { return (blk_t){l->drive, l->inv_drive, l->comp, l->mode, l->stages}; }
+
+/* The gain of sat(v) = 2 tanh(v / 2), sat(v) / v, as p / q: fm_tanh's Pade, and 1 / |v/2| once it is flat. */
+static inline void sat_gain(float v, float *p, float *q)
+{
+    const float z = 0.5f * v, z2 = z * z;
+    if (z2 >= 9.0f) {
+        *p = 1.0f, *q = dsp_absf(z);
+    } else {
+        *p = 27.0f + z2, *q = 27.0f + 9.0f * z2;
+    }
+}
+
+/* One sample with a saturation in each stage (see the top of the file). */
+static inline float tick_stages(float *restrict s, const blk_t *c, float x, float G, float k)
+{
+    const float b = 1.0f - G, xd = x * c->drive;
+    float p0, q0, P[4], Q[4];
+    sat_gain(xd - k * s[3], &p0, &q0); /* the input node, from the last output's state */
+    for (int i = 0; i < 4; i++) {
+        float p, q;
+        sat_gain(s[i], &p, &q);
+        const float r = 1.0f / (b * q + G * p);
+        P[i] = p * r, Q[i] = q * r;
+    }
+    /* y4 = A + B w0 */
+    const float A = Q[3] * (b * s[3] + G * P[2] * (b * s[2] + G * P[1] * (b * s[1] + G * P[0] * b * s[0])));
+    const float G2 = G * G, B = Q[3] * P[2] * P[1] * P[0] * G2 * G2;
+    float w = p0 * (xd - k * A) / (q0 + k * B * p0); /* w0 = sat(x - k y4) */
+    float y[4];
+    for (int i = 0; i < 4; i++) {
+        const float m = b * s[i] + G * w;
+        y[i] = m * Q[i];
+        w = m * P[i];
+        s[i] = 2.0f * y[i] - s[i];
+    }
+    const float out = c->mode == LADDER_LP24 ? y[3] : c->mode == LADDER_LP18 ? y[2] : y[1];
+    return out * c->inv_drive * c->comp;
+}
 
 /* One sample of the ladder at the internal rate; s: the four stage states (the caller's locals). */
 static inline float tick(float *restrict s, const blk_t *c, float x, float G, float k, float d)
 {
+    if (c->stages)
+        return tick_stages(s, c, x, G, k);
     const float b = 1.0f - G, G2 = G * G;
     const float S = b * (G2 * G * s[0] + G2 * s[1] + G * s[2] + s[3]);
     float u = (x * c->drive - k * S) * d;

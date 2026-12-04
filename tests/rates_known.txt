@@ -15,8 +15,3 @@ va_drum_snare 96000
 # By design: micro's space_delay is a number of samples (the engine is exact to the sample); with it at 0 the
 # patch matches to 0.0 dB.
 micro_ortho_field 96000
-
-# Not fixed: fm6's operators run at the sample rate, and what folds back at 48 kHz does not at 96 kHz
-# (docs/decisions.md, "Aliasing found by the engine suite").
-fm6_cold_cluster 96000
-fm6_metal_shards 96000

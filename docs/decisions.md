@@ -167,6 +167,15 @@ Newest first. Each entry: what was decided, and why.
   the cure is the oscillator, a 4-point BLEP), fm6 with a modulator at 99 -41 dB and with feedback 7 -28 dB (phase
   modulation is not band-limited and the operators run at the sample rate, as the original instrument's did;
   the cure would be operators at 2x, about twice the engine's cost).
+  2026-12-04: done. A note whose sidebands would pass half the sample rate (Carson's rule through the algorithm, at
+  note-on) runs its operators at twice the rate, then a half-band filter (`oversample`, 2x by default): the modulator
+  at 99 is at -94 dB. The feedback keeps its two delays in time, so feedback 7 keeps its sound and its -35 dB (the
+  loop oscillates by itself at a third of the base rate: not a fold). The pair of analog oscillators corrects
+  audio-rate PWM and the sync of a triangle or a sine (tests/test_osc.c).
+- **fm6 envelopes, 2026-12-04**: the instrument's documented law replaces the line in dB chosen by ear (falling
+  0.2819 x 2^(q/4) dB/s with q = rate x 41/64; rising: a jump to 40 dB above the floor, then the falling slope
+  times 2 + floor(distance to full scale / 6.02 dB)). The native patches' rates were converted; the pitch envelope
+  keeps its line.
 
 ## 2026-11-18 — fm6 (6-operator FM)
 - Native 0..99 parameter scales, so imported sysex voices map 1:1 and the help text explains each scale.

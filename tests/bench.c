@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <time.h>
 
+#include "engines/fm6.h"
 #include "engines/va.h"
 #include "engines/micro.h"
 #include "engines/piano.h"
@@ -67,6 +68,9 @@ static void bench_engine_os(const char *name, synth_engine_t eng, int voices, in
             synth_set_param(synth_default(), PIANO_P_OPTIMIZED, 1.0f);
         else if (supersaw)
             synth_set_param(synth_default(), PIANO_P_PARTIALS, param_to_norm(&piano_params[PIANO_P_PARTIALS], (float)supersaw));
+    } else if (eng == SYNTH_ENGINE_FM6 && supersaw) { /* worst case: the six operators sounding (a silent one costs no sine) */
+        for (int k = 1; k < FM6_OPS; k++)
+            synth_set_param(synth_default(), FM6_OP(k, FM6_LEVEL), 1.0f);
     } else { /* parameter 2 at its top, as the bench has always done for the other engines */
         synth_set_param(synth_default(), 2, 1.0f);
     }
@@ -137,4 +141,7 @@ void run_bench(void)
     bench_engine_os("mono-1x", SYNTH_ENGINE_MONO, 1, 0, 0, 0);
     bench_engine_os("mono-4x", SYNTH_ENGINE_MONO, 1, 0, 0, 2);
     bench_engine_os("wtu8-4x", SYNTH_ENGINE_WT, 8, 1, 0, 2);
+    /* fm6 with its six operators sounding: at the sample rate, then every note at twice the rate */
+    bench_engine_os("fm6-1x", SYNTH_ENGINE_FM6, 16, 1, 0, 0);
+    bench_engine_os("fm6-2x", SYNTH_ENGINE_FM6, 16, 1, 0, 1);
 }

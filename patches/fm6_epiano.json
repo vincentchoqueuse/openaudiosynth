@@ -6,20 +6,20 @@
   "tags": ["keys", "piano", "dark"],
   "fm": {
     "op1": {
-      "rate1": 96,
-      "rate2": 28,
-      "rate3": 22,
-      "rate4": 40,
+      "rate1": 85,
+      "rate2": 39,
+      "rate3": 33,
+      "rate4": 50,
       "level2": 88,
       "level3": 0,
       "rate_scaling": 2,
       "right_depth": 20
     },
     "op2": {
-      "rate1": 95,
-      "rate2": 42,
-      "rate3": 30,
-      "rate4": 40,
+      "rate1": 78,
+      "rate2": 51,
+      "rate3": 40,
+      "rate4": 50,
       "level2": 70,
       "level3": 0,
       "output": 82,
@@ -27,10 +27,10 @@
       "rate_scaling": 2
     },
     "op3": {
-      "rate1": 96,
-      "rate2": 30,
-      "rate3": 24,
-      "rate4": 40,
+      "rate1": 83,
+      "rate2": 40,
+      "rate3": 35,
+      "rate4": 50,
       "level2": 85,
       "level3": 0,
       "output": 92,
@@ -38,10 +38,10 @@
       "rate_scaling": 2
     },
     "op4": {
-      "rate1": 98,
-      "rate2": 75,
-      "rate3": 60,
-      "rate4": 50,
+      "rate1": 74,
+      "rate2": 78,
+      "rate3": 67,
+      "rate4": 58,
       "level2": 0,
       "level3": 0,
       "output": 68,
@@ -50,10 +50,10 @@
       "rate_scaling": 3
     },
     "op5": {
-      "rate1": 96,
-      "rate2": 32,
-      "rate3": 26,
-      "rate4": 40,
+      "rate1": 82,
+      "rate2": 42,
+      "rate3": 37,
+      "rate4": 50,
       "level2": 84,
       "level3": 0,
       "output": 88,
@@ -61,10 +61,10 @@
       "rate_scaling": 2
     },
     "op6": {
-      "rate1": 95,
-      "rate2": 50,
-      "rate3": 35,
-      "rate4": 40,
+      "rate1": 79,
+      "rate2": 58,
+      "rate3": 45,
+      "rate4": 50,
       "level2": 60,
       "level3": 0,
       "output": 72,

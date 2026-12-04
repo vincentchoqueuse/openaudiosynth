@@ -56,7 +56,7 @@ static int write_patch(const char *dir, const char *src, int index, const fm6_sy
     patch_setting_t set[FM6_P_COUNT];
     int n = 0;
     for (int i = 0; i < FM6_P_COUNT; i++) {
-        if (i == FM6_P_VOLUME || i == FM6_P_BEND_RANGE || i == FM6_P_SPREAD)
+        if (i == FM6_P_VOLUME || i == FM6_P_BEND_RANGE || i == FM6_P_SPREAD || i == FM6_P_OVERSAMPLE)
             continue;
         set[n].role = fm6_params[i].role;
         snprintf(set[n++].value, sizeof set[0].value, "%g", (double)v->p[i]);

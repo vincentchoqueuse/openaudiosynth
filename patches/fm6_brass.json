@@ -6,10 +6,10 @@
   "tags": ["brass", "dark"],
   "fm": {
     "op1": {
-      "rate1": 70,
-      "rate2": 40,
-      "rate3": 30,
-      "rate4": 60,
+      "rate1": 65,
+      "rate2": 50,
+      "rate3": 41,
+      "rate4": 67,
       "level1": 99,
       "level2": 92,
       "level3": 90,
@@ -28,10 +28,10 @@
       "right_curve": 0
     },
     "op2": {
-      "rate1": 55,
-      "rate2": 35,
-      "rate3": 30,
-      "rate4": 60,
+      "rate1": 46,
+      "rate2": 45,
+      "rate3": 41,
+      "rate4": 67,
       "level1": 99,
       "level2": 85,
       "level3": 80,
@@ -50,10 +50,10 @@
       "right_curve": 0
     },
     "op3": {
-      "rate1": 70,
-      "rate2": 40,
-      "rate3": 30,
-      "rate4": 60,
+      "rate1": 64,
+      "rate2": 50,
+      "rate3": 41,
+      "rate4": 67,
       "level1": 99,
       "level2": 90,
       "level3": 88,
@@ -72,10 +72,10 @@
       "right_curve": 0
     },
     "op4": {
-      "rate1": 70,
-      "rate2": 40,
-      "rate3": 30,
-      "rate4": 60,
+      "rate1": 64,
+      "rate2": 50,
+      "rate3": 41,
+      "rate4": 67,
       "level1": 99,
       "level2": 90,
       "level3": 88,
@@ -94,10 +94,10 @@
       "right_curve": 0
     },
     "op5": {
-      "rate1": 70,
-      "rate2": 40,
-      "rate3": 30,
-      "rate4": 60,
+      "rate1": 63,
+      "rate2": 50,
+      "rate3": 41,
+      "rate4": 67,
       "level1": 99,
       "level2": 90,
       "level3": 88,
@@ -116,10 +116,10 @@
       "right_curve": 0
     },
     "op6": {
-      "rate1": 50,
-      "rate2": 35,
-      "rate3": 30,
-      "rate4": 60,
+      "rate1": 42,
+      "rate2": 45,
+      "rate3": 41,
+      "rate4": 67,
       "level1": 99,
       "level2": 85,
       "level3": 80,

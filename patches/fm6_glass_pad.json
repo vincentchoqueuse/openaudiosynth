@@ -6,10 +6,10 @@
   "tags": ["bell", "ambient", "long-release", "dark"],
   "fm": {
     "op1": {
-      "rate1": 40,
-      "rate2": 30,
-      "rate3": 20,
-      "rate4": 30,
+      "rate1": 39,
+      "rate2": 41,
+      "rate3": 32,
+      "rate4": 41,
       "level1": 99,
       "level2": 90,
       "level3": 85,
@@ -28,10 +28,10 @@
       "right_curve": 0
     },
     "op2": {
-      "rate1": 35,
-      "rate2": 30,
-      "rate3": 25,
-      "rate4": 30,
+      "rate1": 21,
+      "rate2": 41,
+      "rate3": 37,
+      "rate4": 41,
       "level1": 90,
       "level2": 75,
       "level3": 70,
@@ -50,10 +50,10 @@
       "right_curve": 0
     },
     "op3": {
-      "rate1": 42,
-      "rate2": 30,
-      "rate3": 20,
-      "rate4": 30,
+      "rate1": 39,
+      "rate2": 41,
+      "rate3": 32,
+      "rate4": 41,
       "level1": 99,
       "level2": 90,
       "level3": 85,
@@ -72,10 +72,10 @@
       "right_curve": 0
     },
     "op4": {
-      "rate1": 30,
-      "rate2": 25,
-      "rate3": 25,
-      "rate4": 30,
+      "rate1": 6,
+      "rate2": 37,
+      "rate3": 37,
+      "rate4": 41,
       "level1": 85,
       "level2": 70,
       "level3": 60,
@@ -94,10 +94,10 @@
       "right_curve": 0
     },
     "op5": {
-      "rate1": 38,
-      "rate2": 30,
-      "rate3": 20,
-      "rate4": 30,
+      "rate1": 35,
+      "rate2": 41,
+      "rate3": 32,
+      "rate4": 41,
       "level1": 99,
       "level2": 88,
       "level3": 85,
@@ -116,10 +116,10 @@
       "right_curve": 0
     },
     "op6": {
-      "rate1": 36,
-      "rate2": 28,
-      "rate3": 25,
-      "rate4": 30,
+      "rate1": 20,
+      "rate2": 39,
+      "rate3": 37,
+      "rate4": 41,
       "level1": 90,
       "level2": 72,
       "level3": 65,
@@ -141,7 +141,7 @@
     "feedback": 2
   },
   "lfo": {"rate": 25, "delay": 40, "pitch_depth": 6, "pitch_sensitivity": 3},
-  "output": {"volume": 12.2},
+  "output": {"volume": 11.1},
   "voice": {"pan_spread": 0.8},
   "fx": {"chorus": {"mode": "ensemble", "mix": 0.4}, "reverb": {"mix": 0.4, "decay": 0.9}}
 }

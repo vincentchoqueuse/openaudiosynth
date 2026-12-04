@@ -68,6 +68,7 @@
     "filter_env.sustain": "filter envelope sustain",
     "fm.algorithm": "operator routing (algorithm number)",
     "fm.feedback": "operator self-feedback",
+    "fm.oversample": "run the operators of the notes that would alias at 2x the sample rate",
     "fm.op<n>.amp_mod": "LFO amplitude modulation sensitivity",
     "fm.op<n>.breakpoint": "keyboard level scaling break point",
     "fm.op<n>.coarse": "frequency ratio / fixed range",

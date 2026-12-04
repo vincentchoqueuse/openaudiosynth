@@ -6,10 +6,10 @@
   "tags": ["pluck"],
   "fm": {
     "op1": {
-      "rate1": 99,
-      "rate2": 78,
-      "rate3": 20,
-      "rate4": 75,
+      "rate1": 90,
+      "rate2": 82,
+      "rate3": 33,
+      "rate4": 80,
       "level1": 99,
       "level2": 0,
       "level3": 0,
@@ -28,10 +28,10 @@
       "right_curve": 0
     },
     "op2": {
-      "rate1": 99,
-      "rate2": 88,
-      "rate3": 25,
-      "rate4": 75,
+      "rate1": 83,
+      "rate2": 90,
+      "rate3": 37,
+      "rate4": 80,
       "level1": 99,
       "level2": 0,
       "level3": 0,
@@ -50,10 +50,10 @@
       "right_curve": 0
     },
     "op3": {
-      "rate1": 99,
-      "rate2": 78,
-      "rate3": 20,
-      "rate4": 75,
+      "rate1": 86,
+      "rate2": 82,
+      "rate3": 33,
+      "rate4": 80,
       "level1": 99,
       "level2": 0,
       "level3": 0,
@@ -72,10 +72,10 @@
       "right_curve": 0
     },
     "op4": {
-      "rate1": 99,
-      "rate2": 88,
-      "rate3": 30,
-      "rate4": 75,
+      "rate1": 83,
+      "rate2": 90,
+      "rate3": 41,
+      "rate4": 80,
       "level1": 99,
       "level2": 0,
       "level3": 0,
@@ -94,10 +94,10 @@
       "right_curve": 0
     },
     "op5": {
-      "rate1": 99,
-      "rate2": 88,
-      "rate3": 50,
-      "rate4": 75,
+      "rate1": 83,
+      "rate2": 90,
+      "rate3": 58,
+      "rate4": 80,
       "level1": 99,
       "level2": 0,
       "level3": 0,
@@ -116,10 +116,10 @@
       "right_curve": 0
     },
     "op6": {
-      "rate1": 99,
-      "rate2": 88,
-      "rate3": 50,
-      "rate4": 75,
+      "rate1": 81,
+      "rate2": 90,
+      "rate3": 58,
+      "rate4": 80,
       "level1": 99,
       "level2": 0,
       "level3": 0,

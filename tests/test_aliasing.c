@@ -1,8 +1,8 @@
 /* test_aliasing.c — aliasing of whole engines on high notes: what a harmonic sound has between its harmonics, below
  * 10 kHz, is what folded back. Covers the engines whose oscillators or non-linearities have no such test of their
  * own (osc, wt, the ladder's drive, the distortions and the pianos have): va, mono and fm6.
- * Criterion (docs/decisions.md): aliases below 10 kHz under -50 dB. Three cases are over it and are held at their
- * measured level until they are fixed. */
+ * Criterion (docs/decisions.md): aliases below 10 kHz under -50 dB. The cases over it are held at their measured
+ * level: fm6 with its oversampling off, and its feedback at 7 (the loop's own oscillation, not a fold). */
 #include <math.h>
 #include <stdlib.h>
 
@@ -99,13 +99,20 @@ void suite_aliasing(void)
     CASE("fm6 sine", 96, hz(96), -50.0f);
     fm6(), setp(FM6_OP(1, FM6_LEVEL), 80.0f);
     CASE("fm6 2 ops, modulator at 80", 96, hz(96), -50.0f);
+    /* phase modulation is not band-limited: at the sample rate (oversample off, as the instrument it follows ran)
+     * the sidebands fold; by default this note's operators run at twice the rate */
     fm6(), setp(FM6_OP(1, FM6_LEVEL), 99.0f);
-    /* over the criterion too: phase modulation is not band-limited, and the operators run at the sample rate (as
-     * the instrument it follows did); held where they are */
-    CASE("fm6 2 ops, modulator at 99", 96, hz(96), -38.0f);
+    CASE("fm6 2 ops, modulator at 99", 96, hz(96), -50.0f);
+    fm6(), setp(FM6_OP(1, FM6_LEVEL), 99.0f), setp(FM6_P_OVERSAMPLE, 0.0f);
+    CASE("fm6 2 ops, at 99, oversample off", 96, hz(96), -38.0f);
+    /* feedback 7 on a full-level operator: the averaged loop oscillates by itself at a third of the base rate and
+     * turns chaotic around it, at any rate: not a fold, and part of the setting's sound; held where it is */
     fm6(), setp(FM6_P_ALGORITHM, 32.0f), setp(FM6_OP(0, FM6_LEVEL), 0.0f), setp(FM6_OP(5, FM6_LEVEL), 99.0f),
         setp(FM6_P_FEEDBACK, 7.0f);
-    CASE("fm6 feedback 7", 96, hz(96), -25.0f);
+    CASE("fm6 feedback 7", 96, hz(96), -32.0f);
+    fm6(), setp(FM6_P_ALGORITHM, 32.0f), setp(FM6_OP(0, FM6_LEVEL), 0.0f), setp(FM6_OP(5, FM6_LEVEL), 99.0f),
+        setp(FM6_P_FEEDBACK, 6.0f);
+    CASE("fm6 feedback 6", 96, hz(96), -50.0f);
 #undef CASE
 
     free(L), free(R), free(db);

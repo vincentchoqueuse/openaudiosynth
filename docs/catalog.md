@@ -965,6 +965,7 @@ classic monosynth (the early-70s portable one, panel by panel): 3 free-running o
 | `volume` | -60 .. 24 dB | 0 | yes | `output.volume` | volume |
 | `bend_range` | 0 .. 12 st | 2 |  | `voice.bend_range` | pitch-bend range |
 | `pan_spread` | 0 .. 1 | 0.3 |  | `voice.pan_spread` | random stereo position per note (the original was mono) |
+| `oversample` | 1x, 2x | 2x |  | `fm.oversample` | 2x (default): the notes whose sidebands would fold back run their operators at twice the sample rate (clean high notes, up to twice the cost for those notes); 1x: never, the raw aliasing of the original |
 
 ## Engine `wt` (8 voices)
 

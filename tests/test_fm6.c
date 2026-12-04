@@ -1,6 +1,7 @@
 /* test_fm6.c — 6-operator FM engine and sysex import: init voice is an exact sine, fixed frequency,
  * a 1:1 modulator creates harmonics, every algorithm is bounded at full levels and feedback, envelope
- * release speed follows the rate, deterministic output; sysex bulk dump round trip with checksum. */
+ * release speed follows the rate, the documented envelope law (decay slope, attack ten times faster and nearly
+ * a line in amplitude), deterministic output; sysex bulk dump round trip with checksum. */
 #include <math.h>
 #include <stdlib.h>
 
@@ -109,6 +110,40 @@ void suite_fm6(void)
     }
     printf("  fm6 release to -40 dB: rate 70 %.3f s, rate 40 %.3f s\n", (double)t[0], (double)t[1]);
     CHECK(t[1] > 4.0f * t[0], "fm6 release rates: %.3f s vs %.3f s", (double)t[0], (double)t[1]);
+
+    /* the documented law: rate 50 falls by 0.2819 x 2^8 = 72.2 dB per second (96 dB in 1.33 s) */
+    CHECK(fabsf(env_rl_slope(50.0f) / 72.3f - 1.0f) < 0.01f, "env_rl_slope(50) = %.2f dB/s", (double)env_rl_slope(50.0f));
+    CHECK(fabsf(env_rl_slope(0.0f) - 0.2819f) < 1e-4f && fabsf(96.0f / env_rl_slope(99.0f) - 0.0056f) < 0.0005f,
+          "env_rl_slope at 0 and 99: %.4f, %.0f dB/s", (double)env_rl_slope(0.0f), (double)env_rl_slope(99.0f));
+    {
+        /* decay at rate 50 from full level to nothing: the level in dB is a line of that slope */
+        fm();
+        setp(FM6_OP(0, FM6_R2), 50.0f);
+        setp(FM6_OP(0, FM6_L2), 0.0f);
+        setp(FM6_OP(0, FM6_L3), 0.0f);
+        t_midi3(0x90, 69, 127);
+        t_render(L, R, n);
+        const float a = rms(L + 9600, 960), b = rms(L + 33600, 960); /* 0.2 s and 0.7 s */
+        const float slope = 20.0f * log10f(a / b) / 0.5f;
+        printf("  fm6 decay at rate 50: %.1f dB/s (documented 72.3)\n", (double)slope);
+        CHECK(fabsf(slope / 72.3f - 1.0f) < 0.03f, "fm6 decay slope at rate 50: %.1f dB/s", (double)slope);
+
+        /* attack at rate 30 (8.13 dB/s, a 11.8 s fall): heard at once, -46 dB after 50 ms (the jump to 40 dB above
+         * the floor, then the first steps), -21 dB at 0.5 s, full level after 1.38 s; a line in dB would take as
+         * long as the fall */
+        fm();
+        setp(FM6_OP(0, FM6_R1), 30.0f);
+        t_midi3(0x90, 69, 127);
+        t_render(L, R, n);
+        const float full = rms(L + 91200, 480); /* 1.9 s */
+        const float d50 = 20.0f * log10f(rms(L + 2400, 480) / full), d500 = 20.0f * log10f(rms(L + 24000, 480) / full),
+                    d1500 = 20.0f * log10f(rms(L + 72000, 480) / full);
+        printf("  fm6 attack at rate 30: %.1f dB at 50 ms, %.1f dB at 0.5 s, %.2f dB at 1.5 s\n", (double)d50, (double)d500,
+               (double)d1500);
+        CHECK(fabsf(d50 + 46.0f) < 2.0f, "fm6 attack: %.1f dB at 50 ms (expected -46)", (double)d50);
+        CHECK(fabsf(d500 + 21.0f) < 1.5f, "fm6 attack: %.1f dB at 0.5 s (expected -21)", (double)d500);
+        CHECK(fabsf(d1500) < 0.1f, "fm6 attack: %.2f dB at 1.5 s (expected full level)", (double)d1500);
+    }
 
     /* sysex: build a 32-voice bulk dump, parse it back */
     {

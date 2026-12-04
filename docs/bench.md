@@ -141,3 +141,9 @@ the three `sine_duel` presets (`selfosc`, 61 %, 87 % at worst): a 4x oversampled
 after the other, and half-band filters that sum their taps in a chain; going faster there means reordering
 sums, so a (tiny) change of sound.
 
+## 2026-12-04 — fm6 at twice the rate
+
+Host, 16 voices, six sounding operators (bench lines `fm6-1x`, `fm6-2x`; the historic `fm6` line has one sounding
+operator, 17 ns): 73.8 ns per voice and sample at the sample rate, 148.0 ns with every note at 2x. Only the notes whose
+sidebands would fold run at 2x. Not measured on the board: a preset whose 16 voices are all high notes would cost
+about twice its present load.

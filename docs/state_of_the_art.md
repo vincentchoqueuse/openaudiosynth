@@ -36,10 +36,10 @@ was at commit `2459daf`. Section 6 says what has been done since.
 | # | Gap | Measured | Section |
 |---|---|---|---|
 | 1 | Morph filter (`growl`, `classic` tables) can diverge under fast cutoff modulation | output 1e15 to 1e21, or NaN | 3.4 |
-| 2 | `fm6` envelopes are not the documented DX7's | decays 2.6 to 5.7 times too fast at rates 0 to 50; the attack swells late | 4.1 |
-| 3 | `fm6` sidebands fold above ~1.2 kHz at high index | −42 dB under 10 kHz at C7, level 99; 0 dB at 3.5 kHz | 2.3 |
+| 2 | `fm6` envelopes were not the documented DX7's | done on 2026-12-04; before: decays 2.6 to 5.7 times too fast at rates 0 to 50, the attack swelling late | 4.1 |
+| 3 | `fm6` sidebands folded above ~1.2 kHz at high index | done on 2026-12-04 (operators at 2x for the notes that need it): C7 at level 99, −41 → −94 dB under 10 kHz | 2.3 |
 | 4 | Oscillators near Nyquist: 2-point polyBLEP | −53 dB under 10 kHz at 1760 Hz; −31 dB over the whole band | 2.1 |
-| 5 | Audio-rate PWM and triangle hard sync are not corrected | at the level of a trivial oscillator (−27 dB at 1760 Hz) | 2.1 |
+| 5 | Audio-rate PWM and triangle hard sync were not corrected | done on 2026-12-04: PWM −30 → −58 dB, synced triangle −28 → −53 dB, synced sine −37 → −62 dB at 1760 Hz | 2.1 |
 | 6 | Master soft clipper runs at 1x | alias at −41 dB under the fundamental for a +6 dBFS mix | 4.2 |
 | 7 | Morph drive (no oversampling), scream at 2x, distortion above 18 dB of drive | −45, −47 and −26 dB of aliasing | 3.3, 3.4, 4.2 |
 | 8 | Piano: the soundboard's colour, the partials' evenness | done on 2026-12-03 (section 5) | 5 |
@@ -339,11 +339,15 @@ the distance to full scale `x` follows `x' = −r (2 + x / 256)`, so a full atta
 faster than a full decay at the same rate, where ours takes the same time. The page gives neither the level table
 nor the release, and states no licence.
 
-**Not changed yet, on purpose.** The native `fm6` patches were set by ear on the present law, and `fm6_tines` was
-fitted on it. Changing the law means converting every patch's rates (a rising stage and a falling one convert
-differently) and fitting again: a step of its own, to be decided. The decays alone could also be made right for
-imported patches only, by converting their rates at import: `rate' = 1.169 · rate − 18.3` gives our law the
-documented decay time.
+**Done on 2026-12-04.** `env_rl_step_db` follows the documented law: the falling slope above (measured 72.7 dB/s at
+rate 50 for 72.3), and a rising segment that starts 40 dB above the floor and climbs at the falling slope times
+`2 + floor(distance to full scale / 6.02 dB)`, on the operator's whole level (envelope, output level, keyboard
+scaling, velocity) as on the instrument, band by band so that the result does not depend on the block length. An
+imported voice's rates now mean what they meant. The ten native patches were converted, operator by operator and
+segment by segment: a falling segment keeps its duration (`rate' = 15.6 + 0.855 rate`), a rising one its 10 to 90 %
+rise time. What cannot be kept is the old attack's silence before the swell: a converted attack is heard at once.
+Not done: the level table under 20 (the page does not give it; ours stays 0.75 dB per step down to 1), and the pitch
+envelope, whose law the page does not give either (it keeps the line chosen by ear).
 
 ### 4.2 Saturation, clipper, limiter
 
@@ -458,10 +462,10 @@ By what is heard, then by cost. "Sound" says whether fingerprints change.
 | # | Change | Gain expected | Cost on the M7 (estimate) | Sound |
 |---|---|---|---|---|
 | 1 | **Done.** Morph filter: sections as state-variable filters with an output mix; a test with the cutoff hopping at each block (peak 0.27 for 0.1 in, NaN before) | no divergence, no 12 dB transients | the same | `va_morph_growl` |
-| 2 | `fm6` envelopes: the documented rate law and attack shape | imported patches decay and swell as they should | none | all of `fm6` |
+| 2 | **Done.** `fm6` envelopes: the documented rate law and attack shape (`env_rl_step_db`); the ten native patches' rates converted (a fall keeps its time, a rise its 10 to 90 % time) | imported patches decay and swell as they should | none | all of `fm6` |
 | 3 | **Done.** Oscillators: the 4-point cubic B-spline residual. Measured: saw at 2.5 kHz −53 → −81 dB under 10 kHz, −28.5 → −37 dB over the band; `mono` overdriven at C7 −45.5 → −56.7 dB; 0.1 to 0.4 dB less between 5 and 10 kHz | none measured on the host | 70 fingerprints |
-| 4 | PWM at audio rate and hard sync of triangle, sine and wavetable: the missing corrections | from a trivial oscillator's level to polyBLEP's (about 25 dB) | a few operations per event | those cases |
-| 5 | `fm6`: operators at twice the rate for the voices that need it (pitch × ratio × index, decided at note-on), or the index limited with the pitch | C7 at level 99: −42 → −140 dB | twice the operators for those voices only; none for the limit | high notes |
+| 4 | **Done for the analog oscillators** (`osc_process_pair`; the wavetable's sync warp is left). PWM at audio rate and hard sync of triangle and sine: the missing corrections. Measured at 1760 Hz, worst alias under 10 kHz: PWM −30 → −58 dB, synced triangle −28 → −53 dB, synced sine −37 → −62 dB, the pair's plain triangle −54 → −84 dB | from a trivial oscillator's level to polyBLEP's (about 25 dB) | a few operations per event | those cases |
+| 5 | **Done** (parameter `oversample`, 2x by default; measured C7 at level 99: −41 → −94 dB, feedback 6: −99.6 dB, feedback 7 stays at −35 dB, the loop's own oscillation; host cost 74 → 148 ns per voice and sample for a note at 2x with six sounding operators). `fm6`: operators at twice the rate for the voices that need it (pitch × ratio × index, decided at note-on), or the index limited with the pitch | C7 at level 99: −42 → −140 dB | twice the operators for those voices only; none for the limit | high notes |
 | 6 | Master clipper through the existing half-band at 2x; reconsider its knee | +6 dBFS mix: −41 → −64 dB | 150 to 250 cycles per sample, 23 samples of latency | hot mixes |
 | 7 | Morph drive at 2x; scream and distortion at 4x above a drive threshold | −45 → about −75 dB; −47 → −91 dB; −26 → about −50 dB | only when driven | driven patches |
 | 8 | Piano. **Done:** the soundboard, each partial's level, the bass stiffness (5.2), the stretched tuning (`stretch`), the contact's end in time, a cubic for the sympathetic strings. Left: the dampers, the unison coupled by the bridge, the action's noise, the bass's top partials (5.1) | realism | none to small | piano |

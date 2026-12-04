@@ -196,10 +196,12 @@ vowel filter: three band-pass TPT state-variable filters in parallel at the form
 
 ## `dsp/filter/halfband.h`
 2x and 4x oversampling for nonlinear stages: polyphase half-band FIR up (one input sample -> two at the double rate) and down (two -> one), 47 taps, Kaiser beta 8, about -56 dB stopband; 11.5 samples of latency each way. 4x cascades two 2x stages (the same filter works at any rate: its cutoff is a quarter of its own rate); the inner stage adds 5.75 base samples each way. Used by the ladder and the screaming 2-pole filter around their saturating feedback. Reference: polyphase half-band decimation/interpolation (e.g. R. Lyons, "Understanding DSP", ch. 10).
-- types: `hb2x_t`, `hb4x_t`
+- types: `hb2x_dn_t`, `hb2x_t`, `hb4x_t`
+- `void hb2x_dn_reset(hb2x_dn_t *h)`
 - `void hb2x_reset(hb2x_t *h)`
 - `void hb2x_up(hb2x_t *h, float in, float *a, float *b)` — One input sample -> two samples at 2x: *a first, then *b.
-- `float hb2x_down(hb2x_t *h, float ya, float yb)` — Two samples at 2x (ya first) -> one output sample.
+- `float hb2x_dn(hb2x_dn_t *h, float ya, float yb)` — Two samples at 2x (ya first) -> one output sample.
+- `float hb2x_down(hb2x_t *h, float ya, float yb)`
 - `void hb4x_reset(hb4x_t *h)`
 - `void hb4x_up(hb4x_t *h, float in, float out[4])` — One input sample -> four at 4x, in order.
 - `float hb4x_down(hb4x_t *h, const float y[4])` — Four samples at 4x -> one output sample.
@@ -288,10 +290,12 @@ ADSR envelope with analog-style exponential segments (RC charge/discharge). Each
 - `int adsr_active(const adsr_t *e)`
 
 ## `dsp/env/env_rl.h`
-4-rate / 4-level envelope of the classic digital FM instruments: from level 4, go to levels 1, 2, 3 at rates 1, 2, 3, hold level 3 until key-off, then go to level 4 at rate 4. Levels are in a linear domain chosen by the caller (dB for amplitude: exponential-sounding segments; semitones for pitch); rates 0..99 map to the time of a full-scale sweep (env_rl_time). Stepped once per block. Reference: published documentation of the 1983 6-operator FM instrument (rate/level envelopes).
+4-rate / 4-level envelope of the classic digital FM instruments: from level 4, go to levels 1, 2, 3 at rates 1, 2, 3, hold level 3 until key-off, then go to level 4 at rate 4. Stepped once per block. Two laws: env_rl_step_db for an operator's level in dB, which follows the instrument's documented envelope (a falling segment is a line in dB, a rising one jumps above the floor then slows down as it nears full scale); env_rl_step, a plain line in the caller's unit, for the pitch envelope (semitones). Reference: published documentation of the 1983 6-operator FM instrument (rate/level envelopes).
 - types: `env_rl_t`
-- `float env_rl_time(float rate)` — Seconds for a full-scale sweep at rate 0..99: 99 ~ 5 ms, 50 ~ 0.5 s, 30 ~ 3.5 s, 0 ~ 60 s.
-- `void env_rl_step(env_rl_t *e, const float rates[4], const float levels[4], float rate_add, float full_scale, float dt)` — Advances by dt seconds. rate_add: keyboard rate scaling added to every rate; full_scale: the sweep that env_rl_time refers to (96 for dB).
+- `float env_rl_time(float rate)` — Plain line. Seconds for a full-scale sweep at rate 0..99: 99 ~ 5 ms, 50 ~ 0.5 s, 30 ~ 3.5 s, 0 ~ 60 s.
+- `void env_rl_step(env_rl_t *e, const float rates[4], const float levels[4], float rate_add, float full_scale, float dt)` — Advances by dt seconds along a line. rate_add is added to every rate; full_scale: the sweep that env_rl_time refers to.
+- `float env_rl_slope(float rate)` — The documented law. dB per second of a falling segment at rate 0..99 (fractions allowed): 0.2819 x 2^floor(q / 4) x (1 + (q mod 4) / 4), q = rate x 41 / 64. 99: 96 dB in 6 ms; 50: 1.3 s; 0: 340 s.
+- `void env_rl_step_db(env_rl_t *e, const float rates[4], const float levels[4], float rate_add, float offset_db, float dt)` — Advances an operator's level (dB, 0 = full) by dt seconds. rate_add: keyboard rate scaling, added to every rate. offset_db: what the caller adds to the level to get the operator's output (output level, keyboard scalin...
 - `void env_rl_gate(env_rl_t *e, int on)` — Key-on restarts from the current level (no click); key-off goes to the release stage.
 
 ## `dsp/env/mseg.h`
@@ -618,7 +622,7 @@ the interface every synthesis engine implements, and the engine registry. synth.
 - `int engine_id(const engine_ops_t *e)` — Its synth_engine_t id, or -1.
 
 ## `dsp/engines/fm6.h`
-6-operator phase-modulation synthesizer in the spirit of the 1983 digital FM classic: 32 algorithms, 4-rate/4-level envelopes working in dB, output levels 0..99, ratio/fixed frequency with fine and detune, keyboard level and rate scaling, velocity sensitivity, self feedback averaged over 2 samples, pitch envelope, LFO (6 shapes, delay, pitch/amp modulation sensitivities), transpose, oscillator key sync. Parameters use the instrument's native 0..99 scales so voices imported from its documented sysex format map 1:1 (host/fm6_sysex.c). Behaviour reconstructed from public documentation (J. Chowning 1973 for FM; the instrument's published algorithm chart and data format).
+6-operator phase-modulation synthesizer in the spirit of the 1983 digital FM classic: 32 algorithms, 4-rate/4-level envelopes working in dB, output levels 0..99, ratio/fixed frequency with fine and detune, keyboard level and rate scaling, velocity sensitivity, self feedback averaged over 2 samples, pitch envelope, LFO (6 shapes, delay, pitch/amp modulation sensitivities), transpose, oscillator key sync. A note whose sidebands would pass half the sample rate has its operators computed at twice the rate, then brought down by a half-band filter (parameter oversample). Parameters use the instrument's native 0..99 scales so voices imported from its documented sysex format map 1:1 (host/fm6_sysex.c). Behaviour reconstructed from public documentation (J. Chowning 1973 for FM; the instrument's published algorithm chart and data format).
 - types: `fm6_voice_t`, `fm6_t`, `fm6_algorithm_t`
 - constants: `FM6_VOICES` = 16, `FM6_OPS` = 6
 - data: `const param_desc_t fm6_params[FM6_P_COUNT]`, `const engine_ops_t fm6_engine`, `const fm6_algorithm_t fm6_algorithms[32]`

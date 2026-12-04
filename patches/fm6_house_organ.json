@@ -6,10 +6,10 @@
   "tags": ["keys", "dark"],
   "fm": {
     "op1": {
-      "rate1": 99,
-      "rate2": 58,
-      "rate3": 42,
-      "rate4": 70,
+      "rate1": 89,
+      "rate2": 65,
+      "rate3": 51,
+      "rate4": 76,
       "level1": 99,
       "level2": 62,
       "level3": 0,
@@ -28,10 +28,10 @@
       "right_curve": 0
     },
     "op2": {
-      "rate1": 99,
-      "rate2": 58,
-      "rate3": 42,
-      "rate4": 70,
+      "rate1": 90,
+      "rate2": 65,
+      "rate3": 51,
+      "rate4": 76,
       "level1": 99,
       "level2": 62,
       "level3": 0,
@@ -50,10 +50,10 @@
       "right_curve": 0
     },
     "op3": {
-      "rate1": 99,
-      "rate2": 58,
-      "rate3": 42,
-      "rate4": 70,
+      "rate1": 87,
+      "rate2": 65,
+      "rate3": 51,
+      "rate4": 76,
       "level1": 99,
       "level2": 62,
       "level3": 0,
@@ -72,10 +72,10 @@
       "right_curve": 0
     },
     "op4": {
-      "rate1": 99,
-      "rate2": 58,
-      "rate3": 42,
-      "rate4": 70,
+      "rate1": 85,
+      "rate2": 65,
+      "rate3": 51,
+      "rate4": 76,
       "level1": 99,
       "level2": 62,
       "level3": 0,
@@ -94,10 +94,10 @@
       "right_curve": 0
     },
     "op5": {
-      "rate1": 99,
+      "rate1": 84,
       "rate2": 99,
       "rate3": 99,
-      "rate4": 85,
+      "rate4": 88,
       "level1": 99,
       "level2": 99,
       "level3": 99,
@@ -116,10 +116,10 @@
       "right_curve": 0
     },
     "op6": {
-      "rate1": 99,
+      "rate1": 83,
       "rate2": 99,
       "rate3": 99,
-      "rate4": 85,
+      "rate4": 88,
       "level1": 99,
       "level2": 99,
       "level3": 99,
@@ -141,7 +141,7 @@
     "feedback": 3
   },
   "lfo": {"rate": 38, "pitch_depth": 0, "waveform": "sine", "pitch_sensitivity": 3},
-  "output": {"volume": 19.2},
+  "output": {"volume": 18.3},
   "voice": {"pan_spread": 0.3},
   "fx": {
     "chorus": {"mode": "I+II", "mix": 0.3},

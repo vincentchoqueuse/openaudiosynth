@@ -11,10 +11,16 @@
 
 #define HB_N 24 /* history length of each polyphase branch */
 
+/* The way down alone, for a source that is computed at twice the rate (fm6's operators). */
 typedef struct {
-    float up[2 * HB_N]; /* double-length circular buffers: contiguous reads without wrapping */
-    float dn_e[2 * HB_N], dn_o[2 * HB_N];
-    int up_pos, dn_pos;
+    float e[2 * HB_N], o[2 * HB_N]; /* double-length circular buffers: contiguous reads without wrapping */
+    int pos;
+} hb2x_dn_t;
+
+typedef struct {
+    float up[2 * HB_N];
+    hb2x_dn_t dn;
+    int up_pos;
 } hb2x_t;
 
 /* Side coefficients c_j for offsets +/-(2j+1); centre tap 0.5. */
@@ -22,11 +28,19 @@ static const float hb2x_c[12] = {3.160629362e-01f, -9.953458363e-02f, 5.32395992
                                  1.951168259e-02f, -1.168538411e-02f, 6.670847582e-03f, -3.539467847e-03f,
                                  1.690651032e-03f, -6.900036008e-04f, 2.146042569e-04f, -3.236808785e-05f};
 
+static inline void hb2x_dn_reset(hb2x_dn_t *h)
+{
+    for (int i = 0; i < 2 * HB_N; i++)
+        h->e[i] = h->o[i] = 0.0f;
+    h->pos = 0;
+}
+
 static inline void hb2x_reset(hb2x_t *h)
 {
     for (int i = 0; i < 2 * HB_N; i++)
-        h->up[i] = h->dn_e[i] = h->dn_o[i] = 0.0f;
-    h->up_pos = h->dn_pos = 0;
+        h->up[i] = 0.0f;
+    hb2x_dn_reset(&h->dn);
+    h->up_pos = 0;
 }
 
 /* One input sample -> two samples at 2x: *a first, then *b. */
@@ -44,19 +58,20 @@ static inline void hb2x_up(hb2x_t *h, float in, float *a, float *b)
 }
 
 /* Two samples at 2x (ya first) -> one output sample. */
-static inline float hb2x_down(hb2x_t *h, float ya, float yb)
+static inline float hb2x_dn(hb2x_dn_t *h, float ya, float yb)
 {
-    const int q = h->dn_pos;
-    h->dn_e[q] = h->dn_e[q + HB_N] = ya;
-    h->dn_o[q] = h->dn_o[q + HB_N] = yb;
-    const float *e = &h->dn_e[q + HB_N], *o = &h->dn_o[q + HB_N];
+    const int q = h->pos;
+    h->e[q] = h->e[q + HB_N] = ya;
+    h->o[q] = h->o[q + HB_N] = yb;
+    const float *e = &h->e[q + HB_N], *o = &h->o[q + HB_N];
     float z = 0.0f;
     for (int j = 0; j < 12; j++)
         z += hb2x_c[j] * (e[-(11 - j)] + e[-(12 + j)]);
     z += 0.5f * o[-12];
-    h->dn_pos = (q + 1) % HB_N;
+    h->pos = (q + 1) % HB_N;
     return z;
 }
+static inline float hb2x_down(hb2x_t *h, float ya, float yb) { return hb2x_dn(&h->dn, ya, yb); }
 
 /* 4x: outer stage 1x <-> 2x, inner stage 2x <-> 4x. A 2x user takes only the outer stage. */
 typedef struct {

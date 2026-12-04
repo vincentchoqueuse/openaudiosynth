@@ -2,7 +2,10 @@
  * Per sample and voice, operators are computed from 6 down to 1 (in every algorithm a modulator has a
  * higher number than what it modulates): out_k = sin(2 pi (phase_k + mod_k)) * amp_k, mod_k = MOD_INDEX x
  * (sum of its modulators' outputs) + feedback. Envelopes, levels and frequencies are computed per block in
- * the instrument's dB-like domain (0.75 dB per level step) and interpolated per sample. */
+ * the instrument's dB-like domain (0.75 dB per level step) and interpolated per sample.
+ * Aliasing: phase modulation at the sample rate folds every sideband above half of it. A note whose sidebands would
+ * get there (Carson's rule through the algorithm, at note-on) runs its operators at twice the rate, where the loop
+ * of the feedback keeps its two delays in time (one and two samples of the base rate), so the timbre is the same. */
 #include "fm6.h"
 #include "../core/fastmath.h"
 
@@ -48,6 +51,7 @@ const fm6_algorithm_t fm6_algorithms[32] = {
 
 static const char *const mode_labels[] = {"ratio", "fixed", NULL};
 static const char *const curve_labels[] = {"neg_lin", "neg_exp", "pos_exp", "pos_lin", NULL};
+static const char *const os_labels[] = {"1x", "2x", NULL};
 static const char *const lfo_labels[] = {"triangle", "saw_down", "saw_up", "square", "sine", "sample_hold", NULL};
 
 #define OPP(N, K, name, role, mn, mx, df, curve, rt, labels, help) \
@@ -113,6 +117,9 @@ const param_desc_t fm6_params[FM6_P_COUNT] = {
     PARAM(FM6_P_BEND_RANGE, "bend_range", "voice.bend_range", 0.0f, 12.0f, 2.0f, PARAM_INT, "st", 0, NULL, "pitch-bend range"),
     PARAM(FM6_P_SPREAD, "pan_spread", "voice.pan_spread", 0.0f, 1.0f, 0.3f, PARAM_LIN, "", 0, NULL,
           "random stereo position per note (the original was mono)"),
+    PARAM(FM6_P_OVERSAMPLE, "oversample", "fm.oversample", 0.0f, 1.0f, 1.0f, PARAM_INT, "", 0, os_labels,
+          "2x (default): the notes whose sidebands would fold back run their operators at twice the sample rate "
+          "(clean high notes, up to twice the cost for those notes); 1x: never, the raw aliasing of the original"),
 };
 
 /* ---------------- tables and conversions ---------------- */
@@ -146,6 +153,43 @@ static float op_freq(const float *op, float hz)
     return hz * coarse * (1.0f + op[FM6_FINE] * 0.01f) * detune;
 }
 
+/* What an operator adds to its envelope for this note (dB): output level, keyboard scaling, velocity. */
+static float op_fixed_db(const float *op, int note, float vel)
+{
+    return level_db(op[FM6_LEVEL]) + level_scaling_db(op, note) - op[FM6_VEL_SENS] * (1.0f / 7.0f) * (1.0f - vel) * 30.0f;
+}
+
+static const float fb_scale[8] = {0.0f, 0.0078f, 0.0156f, 0.0313f, 0.0625f, 0.125f, 0.25f, 0.5f};
+
+/* Highest frequency (Hz) that the note's carriers hold at a level that matters: Carson's rule, carried through the
+ * algorithm from operator 6 down. A modulator of peak deviation I radians and bandwidth B widens what it modulates
+ * by (I + 1) B; a feedback of b radians gives about 1 + 12 b harmonics (a saw from b = 1). Levels at the peak of
+ * their envelopes; the pitch envelope's highest level and a third of an octave of margin for bend and LFO. */
+static float note_bandwidth(const fm6_t *e, int note, float vel)
+{
+    const float *p = e->p;
+    const fm6_algorithm_t *alg = &fm6_algorithms[dsp_clampi((int)p[FM6_P_ALGORITHM], 1, 32) - 1];
+    const float peg = dsp_maxf(dsp_maxf(p[FM6_P_PL1], p[FM6_P_PL2]), dsp_maxf(p[FM6_P_PL3], 50.0f)) - 50.0f;
+    const float hz = fm_mtof((float)note + (p[FM6_P_TRANSPOSE] - 24.0f) + peg * (48.0f / 49.0f) + 4.0f);
+    float band[FM6_OPS], index[FM6_OPS], top = 0.0f;
+    for (int k = FM6_OPS - 1; k >= 0; k--) {
+        const float *op = &p[FM6_OP(k, 0)];
+        const float peak = dsp_maxf(dsp_maxf(op[FM6_L1], op[FM6_L2]), dsp_maxf(op[FM6_L3], op[FM6_L4]));
+        const float db = level_db(peak) + op_fixed_db(op, note, vel);
+        index[k] = db <= -80.0f ? 0.0f : 6.2831853f * MOD_INDEX * fm_exp2(db * (1.0f / 6.0206f));
+        float b = op_freq(op, hz);
+        for (uint8_t m = alg->mod[k], j = 0; m; m >>= 1, j++)
+            if ((m & 1u) && index[j] > 0.0f)
+                b += (index[j] + 1.0f) * band[j];
+        if (k == alg->fb_dst)
+            b *= 1.0f + 12.0f * dsp_minf(fb_scale[dsp_clampi((int)p[FM6_P_FEEDBACK], 0, 7)] * index[alg->fb_src] * (1.0f / MOD_INDEX), 3.0f);
+        band[k] = b;
+        if ((alg->carriers & (1u << k)) && index[k] > 0.0f)
+            top = dsp_maxf(top, b);
+    }
+    return top;
+}
+
 /* ---------------- vpoly callbacks ---------------- */
 
 static void voice_start(void *eng, int vi, int note, float vel, int hard)
@@ -161,7 +205,11 @@ static void voice_start(void *eng, int vi, int note, float vel, int hard)
     if (hard) {
         for (int k = 0; k < FM6_OPS; k++)
             fm_op_reset(&v->op[k], (int)p[FM6_P_OSC_SYNC] ? 0.0f : dsp_rand_unipolar(&e->rng));
-        v->fb1 = v->fb2 = 0.0f;
+        v->fb[0] = v->fb[1] = v->fb[2] = v->fb[3] = 0.0f;
+        /* the rate of its operators, for the whole note (changing it under a sounding voice would click) */
+        v->os = (int)p[FM6_P_OVERSAMPLE] && note_bandwidth(e, note, v->vel) > 0.5f * e->sr;
+        if (v->os)
+            hb2x_dn_reset(&v->down);
     }
     for (int k = 0; k < FM6_OPS; k++) {
         if (hard)
@@ -236,6 +284,7 @@ static void fm6_init(void *st, float sr)
         e->v[i].pan_l = e->v[i].pan_r = VOICE_CENTER;
         e->v[i].gain_prev = 0.0f;
         e->v[i].note = 60;
+        e->v[i].os = 0;
     }
     vpoly_init(&e->poly, FM6_VOICES, sr, &fm6_poly_ops, e);
 }
@@ -251,6 +300,33 @@ static void fm6_set_param(void *st, int id, float norm)
 
 static void fm6_pitch_bend(void *st, float bend) { ((fm6_t *)st)->bend = dsp_clampf(bend, -1.0f, 1.0f); }
 static void fm6_mod_wheel(void *st, float v) { ((fm6_t *)st)->modwheel = dsp_clampf(v, 0.0f, 1.0f); }
+
+/* The operators of one voice, 6 -> 1, for n samples at their own rate into x. os: that rate is twice the base
+ * rate, and the feedback takes the outputs two and four samples back (one and two at the base rate). */
+static inline void voice_ops(fm6_voice_t *v, const fm6_algorithm_t *alg, float fb, float out_gain, int os, float *x, int n)
+{
+    float h0 = v->fb[0], h1 = v->fb[1], h2 = v->fb[2], h3 = v->fb[3];
+    for (int i = 0; i < n; i++) {
+        float out[FM6_OPS];
+        float y = 0.0f;
+        for (int k = FM6_OPS - 1; k >= 0; k--) {
+            float mod = 0.0f;
+            for (uint8_t m = alg->mod[k], j = 0; m; m >>= 1, j++)
+                if (m & 1u)
+                    mod += out[j];
+            mod *= MOD_INDEX;
+            if (k == alg->fb_dst)
+                mod += fb * 0.5f * (os ? h1 + h3 : h0 + h1); /* averaged over 2 samples, max +/- 0.5 cycle */
+            out[k] = fm_op_tick(&v->op[k], mod);
+            if (k == alg->fb_src)
+                h3 = h2, h2 = h1, h1 = h0, h0 = out[k];
+            if (alg->carriers & (1u << k))
+                y += out[k];
+        }
+        x[i] = y * out_gain;
+    }
+    v->fb[0] = h0, v->fb[1] = h1, v->fb[2] = h2, v->fb[3] = h3;
+}
 
 static DSP_FAST_CODE void voice_render(fm6_t *e, int vi, float lfo, float lfo_uni, float *L, float *R)
 {
@@ -279,25 +355,27 @@ static DSP_FAST_CODE void voice_render(fm6_t *e, int vi, float lfo, float lfo_un
     /* per operator: envelope (dB), level, scaling, velocity, LFO amp mod -> target amplitude; frequency */
     int sounding = 0;
     static const float ams_db[4] = {0.0f, 6.0f, 18.0f, 48.0f};
-    const float inv_n = 1.0f / (float)n, hz = fm_mtof(pitch);
+    const int os = v->os;
+    const float inv_n = 1.0f / (float)(os ? 2 * n : n), hz = fm_mtof(pitch); /* the operators' own samples */
+    const float inv_rate = os ? 0.5f / e->sr : 1.0f / e->sr;
     for (int k = 0; k < FM6_OPS; k++) {
         const float *op = &p[FM6_OP(k, 0)];
         const float rates[4] = {op[FM6_R1], op[FM6_R2], op[FM6_R3], op[FM6_R4]};
         const float targets[4] = {level_db(op[FM6_L1]), level_db(op[FM6_L2]), level_db(op[FM6_L3]), level_db(op[FM6_L4])};
         const float rate_add = op[FM6_RATE_SCALE] * (float)dsp_clampi(v->note - 21, 0, 88) * (6.0f / 88.0f);
-        env_rl_step(&v->eg[k], rates, targets, rate_add, 96.0f, dt);
-        const float db = v->eg[k].level + level_db(op[FM6_LEVEL]) + level_scaling_db(op, v->note) -
-                         op[FM6_VEL_SENS] * (1.0f / 7.0f) * (1.0f - v->vel) * 30.0f -
+        /* what the note adds to the envelope; the envelope shapes its attacks on the sum, as the instrument does */
+        const float fixed = op_fixed_db(op, v->note, v->vel);
+        env_rl_step_db(&v->eg[k], rates, targets, rate_add, fixed, dt);
+        const float db = v->eg[k].level + fixed -
                          lfo_uni * lfo_fade * p[FM6_P_LFO_AMD] * (1.0f / 99.0f) * ams_db[dsp_clampi((int)op[FM6_AMP_SENS], 0, 3)] +
                          ((alg->carriers & (1u << k)) ? 0.0f : 6.0f * vm[VM_BRIGHT]); /* brightness: modulator index */
-        const float a1 = db <= -90.0f ? 0.0f : fm_exp2(db * (1.0f / 6.0206f));
-        fm_op_block(&v->op[k], dsp_minf(op_freq(op, hz) / e->sr, 0.45f), a1, inv_n);
+        const float a1 = db <= ENV_RL_FLOOR_DB ? 0.0f : fm_exp2(db * (1.0f / 6.0206f));
+        fm_op_block(&v->op[k], dsp_minf(op_freq(op, hz) * inv_rate, 0.45f), a1, inv_n);
         if ((alg->carriers & (1u << k)) && (v->eg[k].stage < ENV_RL_IDLE || a1 > 0.0f))
             sounding = 1;
     }
 
     /* audio: operators 6 -> 1 */
-    static const float fb_scale[8] = {0.0f, 0.0078f, 0.0156f, 0.0313f, 0.0625f, 0.125f, 0.25f, 0.5f};
     const float fb = fb_scale[dsp_clampi((int)p[FM6_P_FEEDBACK], 0, 7)];
     float carriers = 0.0f;
     for (int k = 0; k < FM6_OPS; k++)
@@ -306,29 +384,14 @@ static DSP_FAST_CODE void voice_render(fm6_t *e, int vi, float lfo, float lfo_un
     static const float inv_sqrt[7] = {1.0f, 1.0f, 0.70710678f, 0.57735027f, 0.5f, 0.44721360f, 0.40824829f};
     const float out_gain = inv_sqrt[(int)carriers];
     float x[SYNTH_BLOCK];
-    float fb1 = v->fb1, fb2 = v->fb2;
-    for (int i = 0; i < n; i++) {
-        float out[FM6_OPS];
-        float y = 0.0f;
-        for (int k = FM6_OPS - 1; k >= 0; k--) {
-            float mod = 0.0f;
-            for (uint8_t m = alg->mod[k], j = 0; m; m >>= 1, j++)
-                if (m & 1u)
-                    mod += out[j];
-            mod *= MOD_INDEX;
-            if (k == alg->fb_dst)
-                mod += fb * 0.5f * (fb1 + fb2); /* averaged over 2 samples, max +/- 0.5 cycle */
-            out[k] = fm_op_tick(&v->op[k], mod);
-            if (k == alg->fb_src) {
-                fb2 = fb1;
-                fb1 = out[k];
-            }
-            if (alg->carriers & (1u << k))
-                y += out[k];
-        }
-        x[i] = y * out_gain;
+    if (os) {
+        float x2[2 * SYNTH_BLOCK];
+        voice_ops(v, alg, fb, out_gain, 1, x2, 2 * n);
+        for (int i = 0; i < n; i++)
+            x[i] = hb2x_dn(&v->down, x2[2 * i], x2[2 * i + 1]);
+    } else {
+        voice_ops(v, alg, fb, out_gain, 0, x, n);
     }
-    v->fb1 = fb1, v->fb2 = fb2;
 
     const float g1 = FM6_GAIN * fm_db2lin(p[FM6_P_VOLUME]);
     dsp_ramp_mul(x, v->gain_prev, g1, n);

@@ -1035,7 +1035,8 @@
         "pitch_mod_sens": {"type": "int", "range": [0, 7], "default": 3, "realtime": true, "role": "lfo.pitch_sensitivity", "help": "pitch modulation sensitivity (scales LFO pitch depth: 3 = vibrato, 7 = +/- an octave)"},
         "volume": {"type": "float", "range": [-60, 24], "default": 0, "unit": "dB", "realtime": true, "role": "output.volume", "help": "volume"},
         "bend_range": {"type": "int", "range": [0, 12], "default": 2, "unit": "st", "realtime": false, "role": "voice.bend_range", "help": "pitch-bend range"},
-        "pan_spread": {"type": "float", "range": [0, 1], "default": 0.3, "realtime": false, "role": "voice.pan_spread", "help": "random stereo position per note (the original was mono)"}
+        "pan_spread": {"type": "float", "range": [0, 1], "default": 0.3, "realtime": false, "role": "voice.pan_spread", "help": "random stereo position per note (the original was mono)"},
+        "oversample": {"type": "enum", "choices": ["1x", "2x"], "default": "2x", "realtime": false, "role": "fm.oversample", "help": "2x (default): the notes whose sidebands would fold back run their operators at twice the sample rate (clean high notes, up to twice the cost for those notes); 1x: never, the raw aliasing of the original"}
       }
     },
     "wt": {

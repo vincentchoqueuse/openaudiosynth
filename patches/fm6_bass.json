@@ -6,10 +6,10 @@
   "tags": ["aggressive", "dark", "bass"],
   "fm": {
     "op1": {
-      "rate1": 99,
-      "rate2": 40,
-      "rate3": 30,
-      "rate4": 70,
+      "rate1": 90,
+      "rate2": 50,
+      "rate3": 41,
+      "rate4": 75,
       "level1": 99,
       "level2": 90,
       "level3": 80,
@@ -28,10 +28,10 @@
       "right_curve": 0
     },
     "op2": {
-      "rate1": 99,
-      "rate2": 60,
-      "rate3": 45,
-      "rate4": 70,
+      "rate1": 84,
+      "rate2": 67,
+      "rate3": 54,
+      "rate4": 75,
       "level1": 99,
       "level2": 60,
       "level3": 30,
@@ -50,10 +50,10 @@
       "right_curve": 0
     },
     "op3": {
-      "rate1": 99,
-      "rate2": 45,
-      "rate3": 35,
-      "rate4": 70,
+      "rate1": 83,
+      "rate2": 54,
+      "rate3": 45,
+      "rate4": 75,
       "level1": 99,
       "level2": 80,
       "level3": 70,
@@ -72,10 +72,10 @@
       "right_curve": 0
     },
     "op4": {
-      "rate1": 99,
-      "rate2": 55,
-      "rate3": 40,
-      "rate4": 70,
+      "rate1": 81,
+      "rate2": 63,
+      "rate3": 50,
+      "rate4": 75,
       "level1": 99,
       "level2": 60,
       "level3": 40,
@@ -94,7 +94,7 @@
       "right_curve": 0
     },
     "op5": {
-      "rate1": 99,
+      "rate1": 90,
       "rate2": 99,
       "rate3": 99,
       "rate4": 99,
@@ -116,10 +116,10 @@
       "right_curve": 0
     },
     "op6": {
-      "rate1": 99,
-      "rate2": 50,
-      "rate3": 40,
-      "rate4": 70,
+      "rate1": 79,
+      "rate2": 58,
+      "rate3": 50,
+      "rate4": 75,
       "level1": 99,
       "level2": 70,
       "level3": 60,

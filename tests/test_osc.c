@@ -40,6 +40,31 @@ static float worst_alias_db(const float *db, int n, int k0, int kmax)
     return worst - db[k0];
 }
 
+/* The pair's driven oscillator: worst alias under 10 kHz, in dB under the strongest line. b (a sine) sits on bin kb
+ * and a's frequency is ratio times b's; with sync, or with a ratio that is whole, every wanted line is a multiple of
+ * kb. */
+static float pair_alias_db(int wave, float ratio, int kb, int sync, float pwm)
+{
+    const int N = 32768, n = N + 9600;
+    float *a = malloc(sizeof(float) * (size_t)n), *c = malloc(sizeof(float) * (size_t)n);
+    float *db = malloc(sizeof(float) * (size_t)(N / 2 + 1));
+    const float fb = (float)kb * SR / (float)N;
+    osc_t oa, ob;
+    osc_init(&oa, SR), osc_init(&ob, SR);
+    osc_set_wave(&oa, (osc_wave_t)wave), osc_set_wave(&ob, OSC_SINE);
+    for (int i = 0; i + 32 <= n; i += 32) {
+        osc_set(&oa, ratio * fb, 0.5f), osc_set(&ob, fb, 0.5f);
+        osc_process_pair(&oa, &ob, a + i, c + i, sync, 0.0f, pwm, 32);
+    }
+    spectrum_db(a + 9600, N, db);
+    float top = -300.0f;
+    for (int k = 8; k <= N / 2; k++)
+        top = fmaxf(top, db[k]);
+    const float w = worst_alias_db(db, N, kb, (int)(10000.0f * (float)N / SR)) + db[kb] - top;
+    free(a), free(c), free(db);
+    return w;
+}
+
 void suite_osc(void)
 {
     const int n = 48000;
@@ -197,6 +222,21 @@ void suite_osc(void)
             CHECK(all_finite_bounded(a, n, 2.5f), "pair poly-mod: NaN or |x| = %.3f", (double)max_abs(a, n));
         }
         free(c);
+    }
+
+    /* Pair: the corrections that the driven oscillator needs beyond its own wrap. Uncorrected, these four cases sat
+     * at -30, -28, -37 and -54 dB. */
+    {
+        const float pwm = pair_alias_db(OSC_PULSE, 2.0f, 600, 0, 0.3f);  /* a pulse at 1758 Hz, its width moved by 879 Hz */
+        const float tri = pair_alias_db(OSC_TRI, 2.37f, 1201, 1, 0.0f);  /* synced to 1759 Hz */
+        const float sine = pair_alias_db(OSC_SINE, 2.37f, 1201, 1, 0.0f);
+        const float alone = pair_alias_db(OSC_TRI, 1.0f, 1201, 0, 0.0f); /* its corners, as osc_process corrects them */
+        printf("  pair aliasing under 10 kHz: audio-rate PWM %.1f dB, synced triangle %.1f dB, synced sine %.1f dB, "
+               "triangle %.1f dB\n", (double)pwm, (double)tri, (double)sine, (double)alone);
+        CHECK(pwm < -52.0f, "pair: audio-rate PWM aliases at %.1f dB", (double)pwm);
+        CHECK(tri < -48.0f, "pair: synced triangle aliases at %.1f dB", (double)tri);
+        CHECK(sine < -56.0f, "pair: synced sine aliases at %.1f dB", (double)sine);
+        CHECK(alone < -78.0f, "pair: triangle aliases at %.1f dB", (double)alone);
     }
 
     /* Noise: mean ~0, values in [-1, 1), deterministic */

@@ -15,9 +15,10 @@ typedef struct {
     float dt_target; /* increment reached at the end of the next block */
     float pw, pw_target;
     float inv_sr, max_dt;
-    int wave;
-    int snap; /* 1: the next block starts directly at the target (note start) */
-    float yd; /* osc_process_pair: the driven oscillator's output one sample late (its steps corrected on both sides) */
+    int16_t wave;
+    int16_t snap; /* 1: the next block starts directly at the target (note start) */
+    float yd;  /* osc_process_pair: the driven oscillator's output one sample late (its steps corrected on both sides) */
+    float pwd; /* osc_process_pair: the pulse width its last sample was drawn with, < 0 after a reset */
 } osc_t;
 
 void osc_init(osc_t *o, float sample_rate);
@@ -29,8 +30,10 @@ void osc_set(osc_t *o, float freq_hz, float pw);
 void osc_process(osc_t *o, float *restrict out, int n);
 /* Two oscillators sample by sample, a driven by b: a restarts at every wrap of b when sync is set (hard sync), its
  * frequency follows b's output at audio rate (2^(fm_oct * b)) and its pulse width too (+ pwm * b). b runs as usual.
- * a's steps (its wrap, its pulse edge, the sync reset) are corrected by a two-point polyBLEP on both sides of the
- * step, so a comes out one sample late; saw and pulse are corrected, triangle and sine are not at a sync reset.
+ * a's steps (its wrap, its pulse edges, the sync reset of any wave) are corrected by a two-point polyBLEP on both
+ * sides of the step, and its slope breaks (the triangle's corners, the reset of a triangle or a sine) by a two-point
+ * polyBLAMP, so a comes out one sample late. A pulse edge is where the phase meets the width, both moving over the
+ * sample: a width that moves faster than the phase gives rising edges too, and each is placed and corrected.
  * Writes n samples of each into out_a and out_b. */
 void osc_process_pair(osc_t *a, osc_t *b, float *restrict out_a, float *restrict out_b, int sync, float fm_oct, float pwm, int n);
 

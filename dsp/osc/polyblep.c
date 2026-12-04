@@ -21,6 +21,7 @@ void osc_reset(osc_t *o, float phase)
 {
     o->phase = fm_frac(phase);
     o->yd = 0.0f;
+    o->pwd = -1.0f;
     if (o->phase >= 1.0f)
         o->phase = 0.0f;
     o->snap = 1;
@@ -28,7 +29,7 @@ void osc_reset(osc_t *o, float phase)
 
 void osc_set_wave(osc_t *o, osc_wave_t w)
 {
-    o->wave = ((unsigned)w < (unsigned)OSC_WAVE_COUNT) ? (int)w : OSC_SAW;
+    o->wave = (int16_t)(((unsigned)w < (unsigned)OSC_WAVE_COUNT) ? w : OSC_SAW);
 }
 
 void osc_set(osc_t *o, float freq_hz, float pw)
@@ -130,6 +131,14 @@ static inline void pair_step(float h, float d, float *prev, float *cur)
     *cur -= h * 0.5f * r * r;
 }
 
+/* The same for a slope that changed by mu (per sample): two-point polyBLAMP. */
+static inline void pair_bend(float mu, float d, float *prev, float *cur)
+{
+    const float r = 1.0f - d;
+    *prev += mu * (1.0f / 6.0f) * d * d * d;
+    *cur += mu * (1.0f / 6.0f) * r * r * r;
+}
+
 DSP_FAST_CODE void osc_process_pair(osc_t *a, osc_t *b, float *restrict out_a, float *restrict out_b, int sync, float fm_oct,
                                     float pwm, int n)
 {
@@ -142,8 +151,7 @@ DSP_FAST_CODE void osc_process_pair(osc_t *a, osc_t *b, float *restrict out_a, f
     const float idtb0 = 1.0f / dsp_maxf(dtb0, OSC_MIN_DT), idtb1 = 1.0f / dsp_maxf(b->dt_target, OSC_MIN_DT);
     const float didtb = (idtb1 - idtb0) * inv_n;
     const int wa = a->wave, wb = b->wave;
-    const int stepped = wa == OSC_SAW || wa == OSC_PULSE;
-    float pa = a->phase, pb = b->phase, yd = a->yd;
+    float pa = a->phase, pb = b->phase, yd = a->yd, pwp = a->pwd;
     float dta = dta0, pwa = pwa0, dtb = dtb0, idtb = idtb0, pwb = pwb0;
     for (int i = 0; i < n; i++) {
         dta += ddta, pwa += dpwa, dtb += ddtb, idtb += didtb, pwb += dpwb;
@@ -174,28 +182,59 @@ DSP_FAST_CODE void osc_process_pair(osc_t *a, osc_t *b, float *restrict out_a, f
         const float pw = pwm != 0.0f ? dsp_clampf(pwa + pwm * ob, 0.05f, 0.95f) : pwa;
         const float prev = pa;
         float corr = 0.0f;
-        pa += d_a;
+        if (pwp < 0.0f) /* first sample after a reset */
+            pwp = pw;
+        pa += d_a; /* not wrapped yet */
         if (sync && wrapped) {
             const float d = dsp_minf(pb * idtb, 1.0f); /* how long ago b wrapped, in samples */
             float aw = prev + d_a * (1.0f - d);       /* a's phase at that instant */
-            if (aw >= 1.0f)
+            float before;                             /* and its value just before */
+            if (aw >= 1.0f) { /* it had wrapped by itself earlier in this sample */
                 aw -= 1.0f;
-            if (stepped)
-                pair_step(pair_value(wa, 0.0f, pw) - pair_value(wa, aw, pw), d, &yd, &corr);
-            pa = d_a * d;
-        } else if (stepped && d_a > 0.0f) {
-            if (pa >= 1.0f) { /* its own wrap: saw -2, pulse +2 */
-                pa -= 1.0f;
-                pair_step(wa == OSC_SAW ? -2.0f : 2.0f, dsp_minf(pa / d_a, 1.0f), &yd, &corr);
+                if (wa == OSC_SAW)
+                    pair_step(-2.0f, dsp_minf(d + aw / d_a, 1.0f), &yd, &corr);
             }
-            if (wa == OSC_PULSE && prev < pw && pa >= pw) /* the falling edge */
+            if (wa == OSC_PULSE) {
+                before = prev < pwp ? 1.0f : -1.0f; /* the last sample's: an edge since then is merged into the reset */
+            } else {
+                before = pair_value(wa, aw, pw);
+                if (wa == OSC_TRI)
+                    pair_bend(aw < 0.5f ? 0.0f : 8.0f * d_a, d, &yd, &corr);
+                else if (wa == OSC_SINE)
+                    pair_bend(6.2831853f * (1.0f - fm_sin(aw + 0.25f)) * d_a, d, &yd, &corr);
+            }
+            pair_step(pair_value(wa, 0.0f, pw) - before, d, &yd, &corr);
+            pa = d_a * d;
+            if (wa == OSC_PULSE && pa >= pw) /* (a width that small against the step: the edge follows at once) */
                 pair_step(-2.0f, dsp_minf((pa - pw) / d_a, 1.0f), &yd, &corr);
+        } else if (wa == OSC_PULSE) {
+            /* an edge wherever phase - width changes sign over the sample: falling when it rises through zero */
+            const float g0 = prev - pwp, g1 = pa - pw;
+            if ((g0 < 0.0f) != (g1 < 0.0f))
+                pair_step(g1 < 0.0f ? 2.0f : -2.0f, g1 / (g1 - g0), &yd, &corr);
+            if (pa >= 1.0f) { /* its wrap, +2, and the falling edge again if the phase is already past the width */
+                pa -= 1.0f;
+                pair_step(2.0f, dsp_minf(pa / d_a, 1.0f), &yd, &corr);
+                const float h1 = pa - pw;
+                if (h1 >= 0.0f)
+                    pair_step(-2.0f, h1 / (h1 - (g0 - 1.0f)), &yd, &corr);
+            }
+        } else if (wa == OSC_TRI) {
+            if (prev < 0.5f && pa >= 0.5f) /* the peak: the slope goes from +4 to -4 per cycle */
+                pair_bend(-8.0f * d_a, dsp_minf((pa - 0.5f) / d_a, 1.0f), &yd, &corr);
+            if (pa >= 1.0f) {
+                pa -= 1.0f;
+                pair_bend(8.0f * d_a, dsp_minf(pa / d_a, 1.0f), &yd, &corr);
+            }
         } else if (pa >= 1.0f) {
             pa -= 1.0f;
+            if (wa == OSC_SAW)
+                pair_step(-2.0f, dsp_minf(pa / d_a, 1.0f), &yd, &corr);
         }
         out_a[i] = yd;
         yd = pair_value(wa, pa, pw) + corr;
+        pwp = pw;
     }
-    a->phase = pa, a->yd = yd, a->dt = a->dt_target, a->pw = a->pw_target;
+    a->phase = pa, a->yd = yd, a->pwd = pwp, a->dt = a->dt_target, a->pw = a->pw_target;
     b->phase = pb, b->dt = b->dt_target, b->pw = b->pw_target;
 }

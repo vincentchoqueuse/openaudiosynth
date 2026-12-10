@@ -53,7 +53,7 @@ export class Synth {
   async start() {
     const ctx = new AudioContext({ sampleRate: 48000, latencyHint: 'interactive' });
     try {
-      const [module] = await Promise.all([
+      const [module] = await Promise.all([ // kept: an export renders on a second instance of it (wavExport.js)
         WebAssembly.compileStreaming(fetch('synth.wasm')),
         ctx.audioWorklet.addModule('synth-worklet.js'),
       ]);
@@ -86,6 +86,7 @@ export class Synth {
       this.analyser.connect(this.volume);
       this.volume.connect(ctx.destination);
       this.ctx = ctx;
+      this.module = module;
       this.node = node;
       await ctx.resume();
       return this.catalog;

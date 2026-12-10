@@ -7,6 +7,8 @@ import { untrack } from 'svelte';
 import { session } from './session.svelte.js';
 import { scaleRows, buildSong, docText, fromDoc, fromCells, toDoc, acidLine } from './seqExport.js';
 import { toMidi, fromMidi } from './midifile.js';
+import { renderOffline, encodeWav } from './wavExport.js';
+import { dumps } from './patchjson.js';
 
 const KEY = 'synth.sequence.v2', OLD_KEY = 'synth.sequencer.v1';
 export const LOOPS = [1, 2, 4, 8, 16];
@@ -242,6 +244,27 @@ class Sequence {
       this.message = `Imported ${file.name}: ${m.notes.length} notes${m.pedal.length ? `, the pedal ${m.pedal.length} times` : ''}, ${m.length / 4} bars at ${Math.round(m.bpm)} bpm`;
       return true;
     } catch (e) { this.message = `${file.name}: ${e.message}`; return false; }
+  };
+
+  // ---- export: the clip played once on the current sound, as a WAV file (24 bits, 48 kHz), rendered off line until
+  // the sound has died away; an empty clip gives one note (C3 for a beat: a drum hit, a single tone) ----
+  exportWav = async () => {
+    if (!session.synth?.module) { this.message = 'Start the audio first'; return; }
+    const patch = session.currentPatch(), s = this.snap();
+    const clip = s.notes.length ? s : { bpm: s.bpm, length: 1, notes: [{ pitch: 48, start: 0, length: 1, velocity: 100 }], pedal: [] };
+    const name = (this.name && s.notes.length ? this.name : patch.name).replace(/\W+/g, '_');
+    try {
+      session.notify(`Rendering ${name}.wav…`);
+      const r = await renderOffline(session.synth.module, { patchText: dumps(patch), kit: patch.kit || session.engine?.name === 'sampler' ? session.kitData : null,
+        clip, sampleRate: 48000, pause: () => new Promise((res) => setTimeout(res)) });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([encodeWav(r.left, r.right, 48000, 24)], { type: 'audio/wav' }));
+      a.download = name + '.wav';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      const db = r.peak > 0 ? (20 * Math.log10(r.peak)).toFixed(1) : '-inf';
+      session.notify(`Exported ${name}.wav: ${r.seconds.toFixed(1)} s, peak ${db} dBFS${r.cut ? ' (still sounding after 30 s: faded out)' : ''}`);
+    } catch (e) { session.notify(`Export: ${e.message}`, 'error'); }
   };
 
   // ---- export: a song with the current sound inline ----

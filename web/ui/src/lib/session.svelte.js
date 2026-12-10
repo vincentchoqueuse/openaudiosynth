@@ -32,6 +32,7 @@ class Session {
   tags = $state([]); // words to find it by in the library (edited in the Info tab, saved with it)
   macroNames = $state(Array(8).fill('')); // the patch's "macros" names (their values live in parameters)
   kit = $state.raw(null); // the sample kit the synth plays (parsed, for display), null none
+  kitData = null; // its bytes, kept for an audio export
   kitName = $state(''); // its name when it comes from kits/ (a patch can name it), '' for dropped files
   seqPlaying = $state(false); // the sequence plays
   // the sequencer, set by sequence.svelte.js: take({name, clip}) puts a clip in it (a sound's demo), give() -> its clip
@@ -441,6 +442,7 @@ class Session {
     const r = await this.synth.loadKit(buf);
     if (r.count < 0) { this.notify('Not a valid kit', 'error'); return false; }
     this.kit = parseKit(buf);
+    this.kitData = buf.slice(0); // its bytes, for an export's own instance of the engine
     this.kitName = name;
     return true;
   }

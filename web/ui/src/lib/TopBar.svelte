@@ -3,7 +3,7 @@
      clip's are in the Menu on a phone). Middle: what plays, the sound's name between Previous and Next
      (through the library) and a dot when settings have moved since it was loaded (a click on it reverts). Right: playing, the CPU load and the output level (Meter, on a wide
      screen), the listening volume, the tempo and play / stop (Space); last, the Menu (Save to the library in
-     development, Export sound, Export song, Revert, Share, Undo / Redo, Shortcuts, Report a bug: a new GitHub issue
+     development, Export sound, Export audio (the clip on the sound, as a WAV file), Export song, Revert, Share, Undo / Redo, Shortcuts, Report a bug: a new GitHub issue
      from .github/ISSUE_TEMPLATE/web_bug.md, titled [web]). -->
 <script>
   import { session as s } from './session.svelte.js';
@@ -19,6 +19,7 @@
     ...(s.phone ? [{ label: 'Init (clear the clip)', run: q.clear }, { label: 'Randomize the clip', run: q.random }, '-'] : []),
     ...(s.canSave ? [{ label: 'Save to library…', run: s.openSave }] : []),
     { label: 'Export sound (JSON)', run: s.exportPatch },
+    { label: 'Export audio (WAV)', run: q.exportWav },
     { label: 'Export song', run: q.exportSong },
     { label: s.info ? 'Revert to saved' : 'Back to defaults', run: s.revert, disabled: !s.changedCount },
     { label: 'Share (QR code)…', run: () => (s.shareOpen = true) },

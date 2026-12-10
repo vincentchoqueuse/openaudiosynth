@@ -130,7 +130,9 @@ node web/test_wasm.mjs                      # smoke test: every patch loads and 
   is its loop (the brace on the ruler, drag its end, or the Length menu); the key colors the rows. It plays through
   the worklet's sample-accurate player (`w_notes`), edits take over in place, and it keeps playing while the sound
   is edited and through patch loads. Clips are kept in this browser (New, Save, the saved list; the step grids of
-  before are converted) and **Export song** writes a self-contained song (`songs/` format, the sound inline).
+  before are converted), **Export audio (WAV)** renders the clip once on the current sound, off line on a second
+  instance of the engine, until the sound has died away (24 bits, 48 kHz; an empty clip: one note; `lib/wavExport.js`),
+  and **Export song** writes a self-contained song (`songs/` format, the sound inline).
 - **Code tab**: the documents the page is made of, by file name in an explorer (`NAME.json`, the sound's patch;
   `NAME.clip.json`, its clip), opened
   in a code editor and applied back (Cmd/Ctrl+Enter). The clip is plain MIDI, one note per line:

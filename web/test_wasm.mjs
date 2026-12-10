@@ -4,6 +4,7 @@
 // engines' stage descriptions cover their parameters, and reports how fast wasm renders compared with real time.
 // Usage: node web/test_wasm.mjs [build-wasm/web/wasm/synth.wasm]
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { renderOffline, encodeWav } from './ui/src/lib/wavExport.js';
 
 const path = process.argv[2] ?? 'build-wasm/web/wasm/synth.wasm';
 const module = new WebAssembly.Module(readFileSync(path));
@@ -56,6 +57,19 @@ for (const f of readdirSync('patches').filter((f) => f.endsWith('.json')).sort()
     frames += N;
   }
   if (bad || peak < 1e-4 || peak > 1 || len <= 0) { console.log(`FAIL ${f}: peak ${peak} nan ${bad} len ${len}`); fail++; }
+}
+{ // the audio export: a pluck rendered off line ends in silence, soon after its last note, and makes a valid WAV file
+  const clip = { bpm: 120, length: 2, notes: [{ pitch: 48, start: 0, length: 0.5, velocity: 100 }, { pitch: 55, start: 1, length: 0.5, velocity: 100 }] };
+  const r = await renderOffline(module, { patchText: readFileSync('patches/va_arp_pluck.json', 'utf8'), clip, sampleRate: SR });
+  const wav = new DataView(encodeWav(r.left, r.right, SR, 24)), tag = (o) => String.fromCharCode(wav.getUint8(o), wav.getUint8(o + 1), wav.getUint8(o + 2), wav.getUint8(o + 3));
+  const tailPeak = Math.max(...r.left.subarray(r.left.length - 480).map(Math.abs));
+  const ok = r.seconds >= 1 && r.seconds < 31 && !r.cut && r.peak > 0.01 && r.peak <= 1 && tailPeak < 1e-3 &&
+    tag(0) === 'RIFF' && tag(8) === 'WAVE' && wav.getUint16(34, true) === 24 && wav.getUint32(40, true) === r.left.length * 6 && wav.byteLength === 44 + r.left.length * 6;
+  if (!ok) { console.log(`FAIL audio export: ${r.seconds.toFixed(2)} s, peak ${r.peak}, tail ${tailPeak}, cut ${r.cut}`); fail++; }
+  else console.log(`audio export: ${r.seconds.toFixed(2)} s, peak ${(20 * Math.log10(r.peak)).toFixed(1)} dBFS, ends in silence`);
+  let refused = false;
+  try { await renderOffline(module, { patchText: '{"version": 2, "engine": "nope"}', clip, sampleRate: SR }); } catch { refused = true; }
+  if (!refused) { console.log('FAIL audio export: a wrong patch is not refused'); fail++; }
 }
 const s = (performance.now() - t0) / 1000;
 console.log(`${fail ? 'FAILED' : 'ok'}: ${fail} failure(s); ${(frames / SR).toFixed(0)} s of audio in ${s.toFixed(1)} s (${(frames / SR / s).toFixed(0)}x real time)`);

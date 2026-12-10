@@ -3,13 +3,15 @@
  * nothing sounding they apply at once (patch loading stays exact). Modulation: 8 macros, 2 LFOs (free or tempo-synced),
  * 2 MSEGs, MIDI sources (mod wheel, aftertouch, pitch bend, velocity, note, random per note) and 8 routes
  * {source, destination, from, to, via} onto any `realtime` parameter of the part's engine. A route is a range: every
- * source is read 0..1 (the bipolar ones, LFOs, bend, note, random, wander, folded from -1..1), and takes its
+ * source is read 0..1 (the bipolar ones, LFOs, bend, note, random, wander, slip, folded from -1..1), and takes its
  * destination from `from` (source at 0) to `to` (source at 1), in the destination's normalized range. Evaluated once
  * per block: each modulated parameter gets base + the sum of each route's departure from base (one route: exactly its
  * range), times its via, clamped, through the engine's set_param; when a route goes away the base value is restored.
  * One value per part (all voices).
  * Wander: eight slow random walks, one per macro at rates that share no period; `wander` adds each to its macro
- * (the sound drifts through what its macros reach, never twice the same way), and the first is a source. */
+ * (the sound drifts through what its macros reach, never twice the same way), and the first is a source.
+ * Slip: a source that rests at 0, then now and then leaves for a random value and comes back (a bend, a dip, a
+ * dive), and rests again: pauses, chance, depth and curve are drawn within what its settings allow. */
 #ifndef PARTMOD_H
 #define PARTMOD_H
 
@@ -78,7 +80,13 @@ enum { PM_M_MACRO = 0, PM_M_DST, PM_M_FROM, PM_M_TO, PM_M_COUNT };
 #define PM_SEQ_STEPS 16
 enum { PM_SQ_STEPS = 0, PM_SQ_SYNC, PM_SQ_GLIDE, PM_SQ_VALUE, PM_SQ_N = PM_SQ_VALUE + PM_SEQ_STEPS };
 #define PM_SEQ(k, f) (PM_VROUTE_TO(VM_ROUTES) + (k) * PM_SQ_N + (f))
-#define PM_COUNT (PM_SEQ(PM_SEQS, 0))
+/* slip (appended): the mean pause between two movements (s), how much pauses and depths vary, the chance that a
+ * pause ends in a movement, how long a movement lasts (s, out and back), its curve and its direction */
+enum { PM_SL_PAUSE = 0, PM_SL_VARY, PM_SL_CHANCE, PM_SL_TIME, PM_SL_CURVE, PM_SL_DIR, PM_SL_COUNT };
+enum { PM_SLIP_LINEAR = 0, PM_SLIP_EXP, PM_SLIP_LOG, PM_SLIP_RANDOM };
+enum { PM_SLIP_BOTH = 0, PM_SLIP_UP, PM_SLIP_DOWN };
+#define PM_SLIP(f) (PM_SEQ(PM_SEQS, 0) + (f))
+#define PM_COUNT (PM_SLIP(PM_SL_COUNT))
 #define PM_WANDER_REACH 0.35f /* of a macro's travel, either way, at wander = 1 */
 #define PM_WAVE_FOURIER 5
 #define PM_WAVE_WIENER 6
@@ -86,13 +94,14 @@ enum { PM_SQ_STEPS = 0, PM_SQ_SYNC, PM_SQ_GLIDE, PM_SQ_VALUE, PM_SQ_N = PM_SQ_VA
 /* sources (index 0 = none) */
 enum { PM_SRC_NONE = 0, PM_SRC_MACRO1, PM_SRC_LFO1 = PM_SRC_MACRO1 + PM_MACROS, PM_SRC_MSEG1 = PM_SRC_LFO1 + PM_LFOS,
        PM_SRC_WHEEL = PM_SRC_MSEG1 + PM_MSEGS, PM_SRC_AFTERTOUCH, PM_SRC_BEND, PM_SRC_VELOCITY, PM_SRC_NOTE,
-       PM_SRC_RANDOM, PM_SRC_WANDER, PM_SRC_SEQ1, PM_SRC_COUNT = PM_SRC_SEQ1 + 2 }; /* the step sequencers: appended */
+       PM_SRC_RANDOM, PM_SRC_WANDER, PM_SRC_SEQ1, PM_SRC_SLIP = PM_SRC_SEQ1 + 2, /* the step sequencers, slip: appended */
+       PM_SRC_COUNT };
 
 /* the sources that swing either way (-1..1); a route reads them folded to 0..1 */
 static inline int pm_src_bipolar(int s)
 {
     return s == PM_SRC_LFO1 || s == PM_SRC_LFO1 + 1 || s == PM_SRC_BEND || s == PM_SRC_NOTE || s == PM_SRC_RANDOM ||
-           s == PM_SRC_WANDER;
+           s == PM_SRC_WANDER || s == PM_SRC_SLIP;
 }
 
 extern const param_desc_t partmod_params[PM_COUNT];
@@ -108,6 +117,10 @@ typedef struct {
     float wd_from[PM_MACROS], wd_to[PM_MACROS], wd_ph[PM_MACROS]; /* the walks: between two random points */
     float wd[PM_MACROS];  /* what each walk adds to its macro (0 while wander is 0) */
     uint32_t wd_rng;      /* their own generator: the rest of the part's randomness is untouched */
+    float sl_ph;          /* slip: what is left of its pause, in mean pauses */
+    float sl_t, sl_amp;   /* how far through its movement (0..1, < 0: at rest), and where the movement goes (-1..1) */
+    int sl_curve;         /* the movement's curve (PM_SLIP_LINEAR..PM_SLIP_LOG) */
+    uint32_t sl_rng;      /* its own generator */
     float base[PM_ENGINE_PARAMS]; /* unmodulated normalized value of each engine parameter */
     float cur[PM_ENGINE_PARAMS];  /* value last given to the engine */
     int16_t live[PM_LIVE_MAX];    /* parameters gliding to their target or modulated */

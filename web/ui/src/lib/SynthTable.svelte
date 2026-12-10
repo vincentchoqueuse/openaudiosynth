@@ -36,7 +36,7 @@
   // a modulator's pictogram says its kind, as in the Graph (graphmods.js): envelope, LFO, controller, random walk
   const iconOf = (r) => {
     if (r.tag !== 'modulation') return TYPE_ICON[r.tag];
-    if (r.key === 'wander') return 'dice';
+    if (r.key === 'wander' || r.key === 'slip') return 'dice';
     if (r.ctl) return MOD_ICON.ctl;
     if (r.type === 'step sequencer') return 'sequence';
     const env = r.type === 'envelope' || (r.kind === 'stage' && /env/i.test(r.title));
@@ -60,6 +60,7 @@
   function modLine(m) { // an LFO's wave and rate or division, an envelope's points and loop, Wander's amount
     if (m.key === 'wander') return `${(s.getP('wander') * 100).toFixed(0)} % · ${s.getP('wander_rate').toPrecision(2)} Hz`;
     if (m.ctl) return '';
+    if (m.key === 'slip') return `every ${s.getP('slip_pause').toPrecision(2)} s · ${s.getP('slip_time').toPrecision(2)} s · ${lab('slip_', 'direction') ?? ''}`;
     const p = m.prefix;
     if (m.type === 'Step sequencer') return `${Math.round(s.getP(p + 'steps'))} steps · ${lab(p, 'sync') ?? ''}${s.getP(p + 'glide') > 0 ? ' · glide' : ''}`;
     if (m.type === 'LFO') return `${lab(p, 'wave') ?? ''} · ${Math.round(s.getP(p + 'sync')) ? lab(p, 'sync') : `${s.getP(p + 'rate').toPrecision(3)} Hz`}`;
@@ -206,7 +207,7 @@
     {:else if c.id === 'cat'}<span class="muted">{r.cat}</span>
     {:else if c.id === 'now'}
       {@const i = srcIndex(r)}
-      {#if i > 0 && isOn(s, r)}{@const v = s.srcNow[i] ?? 0}{@const bi = /^mlfo/.test(srcLabels[i])}
+      {#if i > 0 && isOn(s, r)}{@const v = s.srcNow[i] ?? 0}{@const bi = /^(mlfo|slip)/.test(srcLabels[i])}
         <span class="now" class:bi title="now {bi ? v.toFixed(2) : Math.round(v * 100) + ' %'}" aria-hidden="true">
           <span class="fill" style={bi ? `left:${50 + Math.min(0, v) * 50}%; width:${Math.abs(v) * 50}%` : `left:0; width:${Math.max(0, Math.min(1, v)) * 100}%`}></span></span>{/if}
     {:else if c.id === 'sum' && r.kind === 'macro'}

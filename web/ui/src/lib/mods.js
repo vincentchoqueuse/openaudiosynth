@@ -12,8 +12,8 @@ export const MODS = [
 // does a modulator drive anything? (a route from it with a range)
 export const drives = (src, kind) => R.keys(kind).some((k) => { const x = R.get(s, k); return x.srcLabel === src && R.active(x); });
 
-// every source of modulation as a row of the Synth table and of the side panel: the six above, Wander (it moves
-// the macros), then the controllers a route can read (velocity, note, wheels, pressure...), each with the kinds of
+// every source of modulation as a row of the Synth table and of the side panel: the eight above, Wander (it moves
+// the macros), Slip (at rest, then a movement now and then), then the controllers a route can read (velocity, note, wheels, pressure...), each with the kinds of
 // route it feeds: 'part' (the whole sound's 8) and / or 'voice' (each note's 4)
 const CTL = ['velocity', 'note', 'random', 'mod_wheel', 'aftertouch', 'pitch_bend', 'pressure', 'slide'];
 const CTL_LABEL = { velocity: 'Velocity', note: 'Key tracking', random: 'Random per note', mod_wheel: 'Mod wheel', aftertouch: 'Aftertouch',
@@ -23,6 +23,7 @@ export function modRows() {
   return [
     ...MODS.map(([label, prefix, src, kind, ed], i) => ({ key: 'mod' + i, label, prefix, src, kinds: [kind], type: ed === 'env' ? 'Envelope' : ed === 'seq' ? 'Step sequencer' : 'LFO' })),
     ...(s.byName.wander ? [{ key: 'wander', label: 'Wander', src: 'wander', kinds: ['part'], type: 'Random walk' }] : []),
+    ...(s.byName.slip_pause ? [{ key: 'slip', label: 'Slip', prefix: 'slip_', src: 'slip', kinds: ['part'], type: 'Slip' }] : []),
     ...CTL.map((src) => ({ key: 'ctl:' + src, label: CTL_LABEL[src], src, ctl: true, type: 'Controller',
                           kinds: [...(part.includes(src) ? ['part'] : []), ...(voice.includes(src) ? ['voice'] : [])] }))
       .filter((r) => r.kinds.length),

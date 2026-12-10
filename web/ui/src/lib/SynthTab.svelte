@@ -61,7 +61,7 @@
                                  .map((d) => ({ d, label: human(d.name.slice(m.prefix.length)) }))
                     : m.key === 'wander' ? [{ d: s.byName.wander, label: 'Amount' }, { d: s.byName.wander_rate, label: 'Rate' }] : [];
       return { title: m.label, sub: `${m.type.toLowerCase()} · ${m.kinds.map((k) => (k === 'part' ? 'whole sound' : 'each note')).join(' and ')}`,
-               m, row: m, wide: !m.ctl && m.key !== 'wander', params,
+               m, row: m, wide: !m.ctl && m.key !== 'wander' && m.key !== 'slip', params,
                fields: [['Type', 'modulation'], ['Kind', m.type], ['Scope', m.kinds.map((k) => (k === 'part' ? 'the whole sound' : 'each note')).join(' and ')],
                         ['State', isOn(s, { ...m, kind: 'mod' }) ? 'on' : 'off'], ['Moves', moves.join(', ') || 'nothing yet']] };
     }

@@ -31,6 +31,7 @@ const MOD = {
   vmseg: 'An envelope of up to 16 points that starts again on every note: each note has its own. It moves pitch, level, pan, brightness or timbre through its routes.',
   mlfo: 'A slow oscillator for the whole sound, free in Hz or on the tempo. Its shape can be drawn from harmonics. It moves any setting through its routes.',
   vlfo: 'A slow oscillator that starts on every note: each note has its own. It moves pitch, level, pan, brightness or timbre through its routes.',
+  slip: 'A source that rests, then now and then leaves for a random value and comes back: a bend, a dip, a dive. Between two movements nothing moves. On a pitch setting it is a tape that slips; it moves any setting through its routes.',
   wander: 'Eight slow random walks added to the eight macros: the sound drifts through what its macros reach, without anyone touching it.',
 };
 const CTL = {

@@ -4,9 +4,12 @@
 
 static const char *const src_labels[] = {"none", "macro1", "macro2", "macro3", "macro4", "macro5", "macro6", "macro7",
                                          "macro8", "mlfo1", "mlfo2", "mseg1", "mseg2", "mod_wheel", "aftertouch",
-                                         "pitch_bend", "velocity", "note", "random", "wander", "seq1", "seq2", NULL};
+                                         "pitch_bend", "velocity", "note", "random", "wander", "seq1", "seq2", "slip",
+                                         NULL};
 static const char *const wave_labels[] = {"sine", "tri", "saw", "square", "sh", "fourier", "wiener", NULL};
 static const char *const mlfo_wave_labels[] = {"sine", "tri", "saw", "square", "sh", "fourier", "wiener", NULL};
+static const char *const slip_curve_labels[] = {"linear", "exp", "log", "random", NULL};
+static const char *const slip_dir_labels[] = {"both", "up", "down", NULL};
 static const char *const mode_labels[] = {"oneshot", "loop_held", "loop_free", NULL};
 static const char *const time_labels[] = {"seconds", "beats", NULL};
 static const char *const vsrc_labels[] = {"none", "vmseg", "vlfo", "velocity", "note", "random", "pressure",
@@ -182,6 +185,19 @@ const param_desc_t partmod_params[PM_COUNT] = {
     ROUTE_TO(1), ROUTE_TO(2), ROUTE_TO(3), ROUTE_TO(4), ROUTE_TO(5), ROUTE_TO(6), ROUTE_TO(7), ROUTE_TO(8),
     VROUTE_TO(1), VROUTE_TO(2), VROUTE_TO(3), VROUTE_TO(4),
     SEQ(1, 8.0f), SEQ(2, 16.0f),
+    PARAM(PM_SLIP(PM_SL_PAUSE), "slip_pause", "slip.pause", 0.1f, 60.0f, 4.0f, PARAM_EXP, "s", 1, NULL,
+          "slip, a source that rests then moves now and then: the mean rest between two movements (0.5 s restless, 4 s now and then, 20 s and more rare events)"),
+    PARAM(PM_SLIP(PM_SL_VARY), "slip_vary", "slip.vary", 0.0f, 1.0f, 0.6f, PARAM_LIN, "", 1, NULL,
+          "how much each rest and each depth is left to chance: 0 a regular movement always as deep, 1 rests from nothing to twice the mean and depths from nothing to full"),
+    PARAM(PM_SLIP(PM_SL_CHANCE), "slip_chance", "slip.chance", 0.0f, 1.0f, 1.0f, PARAM_LIN, "", 1, NULL,
+          "the chance that a rest ends in a movement (1: always, 0.5: one time in two, 0: never)"),
+    PARAM(PM_SLIP(PM_SL_TIME), "slip_time", "slip.time", 0.02f, 10.0f, 0.5f, PARAM_EXP, "s", 1, NULL,
+          "how long a movement lasts, out and back (0.05 s a hiccup, 0.5 s a bend, 3 s and more a slow dive)"),
+    PARAM(PM_SLIP(PM_SL_CURVE), "slip_curve", "slip.curve", 0.0f, 3.0f, 0.0f, PARAM_INT, "", 0, slip_curve_labels,
+          "the way out and back: a line, exp (leaves slowly, arrives fast: a drop), log (leaves at once, settles: a "
+          "bend), or one of the three drawn at each movement"),
+    PARAM(PM_SLIP(PM_SL_DIR), "slip_direction", "slip.direction", 0.0f, 2.0f, 0.0f, PARAM_INT, "", 0, slip_dir_labels,
+          "which way the movements go: either way, only above the rest value or only below it"),
 };
 _Static_assert(VM_ROUTES == 4, "partmod_params lists 4 per-voice routes");
 
@@ -279,6 +295,8 @@ void partmod_init(partmod_t *m, float sample_rate, uint32_t seed)
         m->wd_ph[k] = 0.5f * (dsp_rand_bipolar(&m->wd_rng) + 1.0f);
         m->wd[k] = 0.0f;
     }
+    m->sl_rng = dsp_seed(seed * 257u + 0x51D9u);
+    m->sl_ph = 1.0f, m->sl_t = -1.0f, m->sl_amp = 0.0f, m->sl_curve = PM_SLIP_LINEAR;
     for (int k = 0; k <= PM_LFOS; k++) /* a different walk for each LFO, the same at every start */
         voicemod_wiener_build(m->wiener[k], seed * 31u + 0x5717u + (uint32_t)k);
     for (int i = 0; i < VM_WIENER_N; i++)
@@ -426,6 +444,42 @@ static void wander_step(partmod_t *m, float dt_s)
     }
 }
 
+/* Slip: at rest (0) for a pause drawn around the mean, then, if chance allows, one movement: out to a drawn depth
+ * over the first half of its time along its curve, and back the same way over the second. Pause and time are read
+ * as it goes, so a knob turned shortens or lengthens the one under way. */
+static void slip_step(partmod_t *m, float dt_s)
+{
+    const float *q = &m->p[PM_SLIP(0)];
+    float v = 0.0f;
+    if (m->sl_t < 0.0f) {
+        m->sl_ph -= dt_s / q[PM_SL_PAUSE];
+        if (m->sl_ph <= 0.0f) {
+            const float vary = q[PM_SL_VARY];
+            const int dir = (int)q[PM_SL_DIR], curve = (int)q[PM_SL_CURVE];
+            const float len = 1.0f + vary * dsp_rand_bipolar(&m->sl_rng); /* every movement draws the same four */
+            const float depth = 1.0f - vary * dsp_rand_unipolar(&m->sl_rng);
+            const uint32_t coin = dsp_rand_u32(&m->sl_rng);
+            const float luck = dsp_rand_unipolar(&m->sl_rng);
+            m->sl_ph = len < 0.05f ? 0.05f : len;
+            if (luck < q[PM_SL_CHANCE]) {
+                m->sl_t = 0.0f;
+                m->sl_amp = dir == PM_SLIP_UP ? depth : dir == PM_SLIP_DOWN ? -depth : (coin & 1u) ? depth : -depth;
+                m->sl_curve = curve == PM_SLIP_RANDOM ? (int)((coin >> 8) % 3u) : curve;
+            }
+        }
+    }
+    if (m->sl_t >= 0.0f) {
+        m->sl_t += dt_s / q[PM_SL_TIME];
+        if (m->sl_t >= 1.0f)
+            m->sl_t = -1.0f;
+        else {
+            const float x = m->sl_t < 0.5f ? 2.0f * m->sl_t : 2.0f - 2.0f * m->sl_t, y = 1.0f - x;
+            v = m->sl_amp * (m->sl_curve == PM_SLIP_EXP ? x * x * x : m->sl_curve == PM_SLIP_LOG ? 1.0f - y * y * y : x);
+        }
+    }
+    m->src[PM_SRC_SLIP] = v;
+}
+
 /* The block's value of every source: the macros, the LFOs, the MSEGs and the step sequencers (on the tempo grid: the
  * step the beat is in, gliding into the next over its last part). */
 static void sources_step(partmod_t *m, const tempo_t *t, float dt_s)
@@ -549,6 +603,7 @@ void partmod_block(partmod_t *m, const tempo_t *t, int n, const engine_ops_t *op
     m->vcfg.dt = dt_s;
     m->vcfg.beats_per_s = t->bpm * (1.0f / 60.0f);
     wander_step(m, dt_s);
+    slip_step(m, dt_s);
     sources_step(m, t, dt_s);
     if (!ops || (m->n_routes == 0 && m->n_live == 0 && m->n_maps == 0))
         return; /* nothing moving: the engine is untouched */

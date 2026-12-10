@@ -291,6 +291,80 @@ static void step_seq(void)
 #undef SETP
 }
 
+/* slip: at rest between movements, each movement out and back within -1..1; without variation a regular movement to
+ * full depth every pause + time; its direction and its chance are obeyed; the same at every start */
+static void slip_moves(void)
+{
+    static partmod_t m, m2;
+    static tempo_t tp;
+    tempo_init(&tp, SR, 120.0f);
+#define SETP(id, v) partmod_set(&m, (id), param_to_norm(&partmod_params[(id)], (v)))
+    const float dt = 32.0f / SR;
+    const int blocks = (int)(60.0f / dt); /* a minute */
+    partmod_init(&m, SR, 1);
+    SETP(PM_SLIP(PM_SL_PAUSE), 1.0f);
+    SETP(PM_SLIP(PM_SL_TIME), 0.5f);
+    SETP(PM_SLIP(PM_SL_VARY), 0.0f);
+    SETP(PM_SLIP(PM_SL_DIR), (float)PM_SLIP_DOWN);
+    int starts = 0, rest = 0, first = -1, last = -1;
+    float low = 0.0f, high = 0.0f, prev = 0.0f, jump = 0.0f;
+    for (int b = 0; b < blocks; b++) {
+        partmod_block(&m, &tp, 32, 0, 0);
+        const float v = m.src[PM_SRC_SLIP];
+        if (v != 0.0f && prev == 0.0f) {
+            starts++;
+            if (first < 0)
+                first = b;
+            last = b;
+        }
+        rest += v == 0.0f;
+        low = fminf(low, v), high = fmaxf(high, v), jump = fmaxf(jump, fabsf(v - prev));
+        prev = v;
+    }
+    const float period = (float)(last - first) * dt / (float)(starts - 1);
+    CHECK(starts == 40 && fabsf(period - 1.5f) < 0.01f, "slip, regular: %d movements a minute, one every %.3f s (40, 1.5 s)",
+          starts, (double)period);
+    CHECK(low < -0.98f && high == 0.0f, "slip, downward at full depth: from %.3f to %.3f", (double)low, (double)high);
+    CHECK(fabsf((float)rest / (float)blocks - 2.0f / 3.0f) < 0.01f, "slip at rest %.3f of the time (2/3)",
+          (double)rest / (double)blocks);
+    CHECK(jump < 0.01f, "slip moves smoothly: largest step %.4f", (double)jump);
+
+    partmod_init(&m, SR, 1); /* left to chance: either way, never beyond 1, rests of every length */
+    partmod_init(&m2, SR, 1);
+    SETP(PM_SLIP(PM_SL_PAUSE), 0.5f);
+    SETP(PM_SLIP(PM_SL_TIME), 0.1f);
+    SETP(PM_SLIP(PM_SL_VARY), 1.0f);
+    SETP(PM_SLIP(PM_SL_CURVE), (float)PM_SLIP_RANDOM);
+    for (int i = 0; i < PM_SL_COUNT; i++)
+        m2.p[PM_SLIP(i)] = m.p[PM_SLIP(i)];
+    int same = 1, ups = 0, downs = 0;
+    low = high = prev = 0.0f;
+    for (int b = 0; b < blocks; b++) {
+        partmod_block(&m, &tp, 32, 0, 0);
+        partmod_block(&m2, &tp, 32, 0, 0);
+        const float v = m.src[PM_SRC_SLIP];
+        same &= v == m2.src[PM_SRC_SLIP];
+        ups += v > 0.0f && prev == 0.0f, downs += v < 0.0f && prev == 0.0f;
+        low = fminf(low, v), high = fmaxf(high, v);
+        prev = v;
+    }
+    CHECK(same, "slip is the same at every start");
+    CHECK(ups > 20 && downs > 20 && ups + downs > 70 && ups + downs < 130, "slip, by chance: %d up, %d down in a minute (about 100)",
+          ups, downs);
+    CHECK(low >= -1.0f && high <= 1.0f && low < -0.8f && high > 0.8f, "slip stays within -1..1: %.3f .. %.3f", (double)low,
+          (double)high);
+    SETP(PM_SLIP(PM_SL_CHANCE), 0.0f);
+    for (int b = 0; b < (int)(1.0f / dt); b++) /* the movement under way ends */
+        partmod_block(&m, &tp, 32, 0, 0);
+    int moved = 0;
+    for (int b = 0; b < blocks; b++) {
+        partmod_block(&m, &tp, 32, 0, 0);
+        moved |= m.src[PM_SRC_SLIP] != 0.0f;
+    }
+    CHECK(!moved, "slip with no chance never moves");
+#undef SETP
+}
+
 static void mseg_lock(void)
 {
     static partmod_t m;
@@ -324,6 +398,7 @@ void suite_mod(void)
     wander_walks();
     mseg_lock();
     step_seq();
+    slip_moves();
     routes_engine_switch();
     macro_targets();
     macro_global_and_cc();

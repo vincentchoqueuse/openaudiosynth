@@ -1,0 +1,17 @@
+{
+  "version": 2,
+  "engine": "va",
+  "name": "va_slip_pad",
+  "description": "The warm two-saw pad on a worn tape: it holds its pitch, then every few seconds both oscillators dip up to a quarter tone and come back (slip), never at the same moment twice.",
+  "tags": ["warm", "slow-attack", "evolving", "unstable"],
+  "osc2": {"detune": 11, "level": 0.9},
+  "filter": {"cutoff": 500, "resonance": 1.5, "envelope_amount": 2},
+  "amp": {"attack": 0.6, "decay": 1, "sustain": 0.9, "release": 1.8},
+  "filter_env": {"attack": 1.2, "decay": 2.5, "sustain": 0.4},
+  "lfo": {"rate": 0.25, "to_cutoff": 0.5},
+  "output": {"volume": 1.9},
+  "voice": {"drift": 6, "pan_spread": 0.9},
+  "slip": {"pause": 2.5, "vary": 0.7, "time": 0.7, "curve": "random", "direction": "down"},
+  "route1": {"source": "slip", "destination": "osc1.detune", "from": -45, "to": 45},
+  "route2": {"source": "slip", "destination": "osc2.detune", "from": -28, "to": 50}
+}

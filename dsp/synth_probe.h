@@ -11,7 +11,7 @@
 float synth_probe_mseg(const synth_t *s, int part, int which);
 
 /* What a source of a part's modulation routes gives now (its value of the last block): src indexes the route
- * sources as their labels list them (1 = macro 1 ... the last = wander; dsp/mod/partmod.h PM_SRC_*): macros and
+ * sources as their labels list them (1 = macro 1 ... the last = slip; dsp/mod/partmod.h PM_SRC_*): macros and
  * envelopes 0..1, LFOs -1..1. 0 for a source out of range. */
 float synth_probe_source(const synth_t *s, int part, int src);
 

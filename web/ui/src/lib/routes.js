@@ -1,7 +1,7 @@
 // routes.js — the modulation routes of a sound, read and written by key: 'p1'..'p8' the whole sound's (source,
 // destination: any live setting of the instrument, the master or the effects, a range from..to, via) and 'v1'..'v4'
 // each note's (source, one of the note's destinations, a range). A route is a range: its source is read 0..1 (the
-// LFOs, the bend, the key, random and wander folded from -1..1) and takes its setting from `from` (source at 0) to
+// LFOs, the bend, the key, random, wander and slip folded from -1..1) and takes its setting from `from` (source at 0) to
 // `to` (source at 1), in the setting's normalized range for the whole sound's, in fractions of the destination's full
 // scale for each note's (dsp/mod/partmod.h). Shared by the Modulation page's tables, the side panel and the setting
 // rows (their lanes: lanes()).
@@ -9,19 +9,19 @@ import { human } from './naming.js';
 import { toNorm, fromNorm, format } from './synth.js';
 
 const LABEL = { mlfo1: 'Global LFO 1', mlfo2: 'Global LFO 2', mseg1: 'Global env 1', mseg2: 'Global env 2', vmseg: 'Note env', vlfo: 'Note LFO',
-  mod_wheel: 'Mod wheel', pitch_bend: 'Pitch bend', wander: 'Wander', seq1: 'Step seq 1', seq2: 'Step seq 2' };
+  mod_wheel: 'Mod wheel', pitch_bend: 'Pitch bend', wander: 'Wander', seq1: 'Step seq 1', seq2: 'Step seq 2', slip: 'Slip' };
 export const srcName = (l) => (!l || l === 'none' ? '—' : LABEL[l] ?? l.replace(/^macro(\d)$/, 'Macro $1').replace(/^./, (c) => c.toUpperCase()));
 // the same, short enough for the chip at the end of a setting's row
 const SHORT = { mlfo1: 'LFO 1', mlfo2: 'LFO 2', mseg1: 'Env 1', mseg2: 'Env 2', vmseg: 'N env', vlfo: 'N LFO', mod_wheel: 'Wheel',
   pitch_bend: 'Bend', aftertouch: 'Touch', velocity: 'Vel', note: 'Key', random: 'Rand', wander: 'Wand', pressure: 'Press', slide: 'Slide',
-  seq1: 'Seq 1', seq2: 'Seq 2' };
+  seq1: 'Seq 1', seq2: 'Seq 2', slip: 'Slip' };
 export const srcShort = (l) => SHORT[l] ?? l?.replace(/^macro(\d)$/, 'M $1') ?? '';
 
 // the color of each kind of modulator, the same wherever it shows: envelopes, LFOs, step sequencers, macros,
 // controllers, chance
 const COLOR = { env: '#22a67a', lfo: '#7f6ff0', seq: '#1fa6b8', macro: '#e09422', ctl: '#3b8fd9', rnd: '#d6588c' };
 export const srcKind = (l) => (/^(mseg|vmseg)/.test(l) ? 'env' : /^(mlfo|vlfo)/.test(l) ? 'lfo' : /^seq/.test(l) ? 'seq' : /^macro/.test(l) ? 'macro'
-  : /^(random|wander)$/.test(l) ? 'rnd' : 'ctl');
+  : /^(random|wander|slip)$/.test(l) ? 'rnd' : 'ctl');
 export const srcColor = (l) => COLOR[srcKind(l)];
 
 export const parse = (key) => ({ kind: key[0] === 'p' ? 'part' : 'voice', r: +key.slice(1), pre: key[0] === 'p' ? 'route' : 'vroute' });
@@ -66,7 +66,7 @@ export const free = (s, kind) => keys(kind).find((k) => !inUse(s, k));
 // there up (down near its top) for the others, a quarter of its travel
 export function startRange(s, d, srcLabel) {
   const v = toNorm(d, s.values[d.id] ?? d.def), span = 0.25;
-  if (/^(mlfo|vlfo|pitch_bend|note|random|wander)/.test(srcLabel ?? '')) {
+  if (/^(mlfo|vlfo|pitch_bend|note|random|wander|slip)/.test(srcLabel ?? '')) {
     const lo = Math.min(1 - span, Math.max(0, v - span / 2));
     return [lo, lo + span];
   }
@@ -137,7 +137,7 @@ export function lanes(s) {
   const out = {};
   const at = (d) => (out[d.id] ??= { base: toNorm(d, s.values[d.id] ?? d.def), live: null, move: 0, maps: null, lanes: [] });
   const now = s.srcNow?.length ? s.srcNow : null;
-  const bi = (l) => /^(mlfo|pitch_bend|note|random|wander)/.test(l ?? '');
+  const bi = (l) => /^(mlfo|pitch_bend|note|random|wander|slip)/.test(l ?? '');
   for (const key of keys('part')) {
     const x = get(s, key), d = active(x) ? dstParam(s, x) : null;
     if (!d || d.labels) continue;

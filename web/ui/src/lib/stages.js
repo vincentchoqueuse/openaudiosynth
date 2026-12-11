@@ -84,6 +84,7 @@ const DEPTHS = {
   wt: { matrix: [1, 2, 3, 4, 5, 6].map((k) => `mod${k}_amount`) },
   drone: { motion: ['depth'] },
   micro: { pitch_env: ['pitch_amount'] },
+  kick: { pitch_env: ['pitch_range'] },
   modal: { motion: ['variation'] },
 };
 export function depthsOf(s, st) {

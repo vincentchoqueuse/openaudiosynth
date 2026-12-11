@@ -1477,3 +1477,76 @@ modal piano: per note up to 96 inharmonic string modes struck by a nonlinear fel
 | `sympathy` | 0 .. 1 | 0.5 | yes | `piano.sympathy` | the undamped strings ringing with the ones struck: under the sustain pedal every string answers the partials it shares (the halo of a pedalled piano), and the top strings, which have no dampers, always; 0 = none |
 | `optimized` | off, on | off |  | `piano.optimized` | a lighter piano (about a third less work): what cannot be heard is no longer computed, the partials once 70 dB under the note's blow and the phantom partials once 40 dB down; the same sound, for the boards' budget |
 | `stretch` | 0 .. 1 | 1 |  | `piano.stretch` | the tuner's stretch (acoustic model): octaves tuned on the strings' own stretched partials, so the bass sits a few cents low and the treble a few cents high, as on every piano (about -6 cents at A1, +5 at C6); 0 = strict equal temperament, as a synth beside it |
+
+## Engine `kick` (2 voices)
+
+kick drum designer: a sine body whose pitch and level each follow a drawn envelope of up to 8 points, a click (noise band or impulse), a drive, a length; fixed frequency or tuned to the key; every hit the same waveform, exact to the sample (2 voices: a hit fades the previous one out)
+
+| name | range / choices | default | live | role | what it does |
+|---|---|---|---|---|---|
+| `volume` | -60 .. 12 dB | 0 | yes | `output.volume` | engine volume |
+| `velocity` | 0 .. 1 | 0.3 | yes | `amp.velocity` | how much the velocity sets the level (0: every hit as loud) |
+| `pitch_mode` | fixed, key | fixed |  | `kick.pitch_mode` | fixed: the body ends on `freq` whatever the key; key: it ends on the note played (a kick tuned to the song) |
+| `freq` | 20 .. 200 Hz | 48 | yes | `kick.freq` | the frequency the body falls to, in the fixed mode (40-50 Hz deep, 55-65 Hz punchy) |
+| `tune` | -24 .. 24 st | 0 | yes | `kick.tune` | transposition of the body, in both pitch modes |
+| `pitch_range` | 0 .. 96 st | 36 | yes | `kick.pitch_range` | how far above its final pitch the body starts: the pitch envelope's full height (24 soft, 36-48 a punchy sweep, 60 and more a laser) |
+| `phase` | 0 .. 1 | 0 |  | `kick.phase` | where in its cycle the body starts, the same on every hit: 0 from zero going up (the softest start), 0.25 from its top (a hard edge), 0.5 from zero going down |
+| `length` | 0.25 .. 4 x | 1 | yes | `kick.length` | stretches both envelopes: 0.5 half as long and tight, 2 twice as long |
+| `click_type` | off, noise, impulse | noise |  | `kick.click.type` | the attack layer: a short band of noise (a beater on a skin) or a filtered impulse (a tick); the same on every hit |
+| `click_level` | 0 .. 1 | 0.25 | yes | `kick.click.level` | level of the click against the body |
+| `click_tone` | 200 .. 12000 Hz | 3000 | yes | `kick.click.tone` | where the click sits: the centre of the noise band, or the impulse's low-pass |
+| `click_decay` | 0.001 .. 0.2 s | 0.012 | yes | `kick.click.decay` | length of the click (to -60 dB): 3 ms a tick, 15 ms a beater, 80 ms a breath of noise |
+| `drive_shape` | off, soft, tube, hard, fold | off |  | `kick.drive.mode` | saturation of the body (the click stays clean): soft and tube thicken it, hard squares it, fold adds metallic harmonics |
+| `drive` | 0 .. 36 dB | 12 | yes | `kick.drive.amount` | gain into the shaper |
+| `drive_filter` | 200 .. 18000 Hz | 8000 | yes | `kick.drive.tone` | low-pass after the shaper |
+| `drive_blend` | 0 .. 1 | 1 | yes | `kick.drive.mix` | share of the saturated body |
+| `pitch_env_points` | 2 .. 8 | 3 |  | `kick.pitch_env.points` | number of points of the pitch envelope (1 = pitch_range above the final pitch, 0 = the final pitch) |
+| `pitch_env_t1` | 0 .. 4 s | 0 |  | `kick.pitch_env.point1.time` | time to reach point 1 from the previous one (before the length setting) |
+| `pitch_env_l1` | 0 .. 1 | 1 |  | `kick.pitch_env.point1.level` | level of point 1 |
+| `pitch_env_c1` | -1 .. 1 | 0 |  | `kick.pitch_env.point1.curve` | curve of the segment ending at point 1 (0 straight, + fast start, - slow start) |
+| `pitch_env_t2` | 0 .. 4 s | 0.035 |  | `kick.pitch_env.point2.time` | time to reach point 2 from the previous one (before the length setting) |
+| `pitch_env_l2` | 0 .. 1 | 0.2 |  | `kick.pitch_env.point2.level` | level of point 2 |
+| `pitch_env_c2` | -1 .. 1 | 0.6 |  | `kick.pitch_env.point2.curve` | curve of the segment ending at point 2 (0 straight, + fast start, - slow start) |
+| `pitch_env_t3` | 0 .. 4 s | 0.2 |  | `kick.pitch_env.point3.time` | time to reach point 3 from the previous one (before the length setting) |
+| `pitch_env_l3` | 0 .. 1 | 0 |  | `kick.pitch_env.point3.level` | level of point 3 |
+| `pitch_env_c3` | -1 .. 1 | 0.5 |  | `kick.pitch_env.point3.curve` | curve of the segment ending at point 3 (0 straight, + fast start, - slow start) |
+| `pitch_env_t4` | 0 .. 4 s | 0.1 |  | `kick.pitch_env.point4.time` | time to reach point 4 from the previous one (before the length setting) |
+| `pitch_env_l4` | 0 .. 1 | 0 |  | `kick.pitch_env.point4.level` | level of point 4 |
+| `pitch_env_c4` | -1 .. 1 | 0 |  | `kick.pitch_env.point4.curve` | curve of the segment ending at point 4 (0 straight, + fast start, - slow start) |
+| `pitch_env_t5` | 0 .. 4 s | 0.1 |  | `kick.pitch_env.point5.time` | time to reach point 5 from the previous one (before the length setting) |
+| `pitch_env_l5` | 0 .. 1 | 0 |  | `kick.pitch_env.point5.level` | level of point 5 |
+| `pitch_env_c5` | -1 .. 1 | 0 |  | `kick.pitch_env.point5.curve` | curve of the segment ending at point 5 (0 straight, + fast start, - slow start) |
+| `pitch_env_t6` | 0 .. 4 s | 0.1 |  | `kick.pitch_env.point6.time` | time to reach point 6 from the previous one (before the length setting) |
+| `pitch_env_l6` | 0 .. 1 | 0 |  | `kick.pitch_env.point6.level` | level of point 6 |
+| `pitch_env_c6` | -1 .. 1 | 0 |  | `kick.pitch_env.point6.curve` | curve of the segment ending at point 6 (0 straight, + fast start, - slow start) |
+| `pitch_env_t7` | 0 .. 4 s | 0.1 |  | `kick.pitch_env.point7.time` | time to reach point 7 from the previous one (before the length setting) |
+| `pitch_env_l7` | 0 .. 1 | 0 |  | `kick.pitch_env.point7.level` | level of point 7 |
+| `pitch_env_c7` | -1 .. 1 | 0 |  | `kick.pitch_env.point7.curve` | curve of the segment ending at point 7 (0 straight, + fast start, - slow start) |
+| `pitch_env_t8` | 0 .. 4 s | 0.1 |  | `kick.pitch_env.point8.time` | time to reach point 8 from the previous one (before the length setting) |
+| `pitch_env_l8` | 0 .. 1 | 0 |  | `kick.pitch_env.point8.level` | level of point 8 |
+| `pitch_env_c8` | -1 .. 1 | 0 |  | `kick.pitch_env.point8.curve` | curve of the segment ending at point 8 (0 straight, + fast start, - slow start) |
+| `amp_env_points` | 2 .. 8 | 3 |  | `kick.amp_env.points` | number of points of the level envelope (the hit ends at its last point, read as silence) |
+| `amp_env_t1` | 0 .. 4 s | 0 |  | `kick.amp_env.point1.time` | time to reach point 1 from the previous one (before the length setting) |
+| `amp_env_l1` | 0 .. 1 | 1 |  | `kick.amp_env.point1.level` | level of point 1 |
+| `amp_env_c1` | -1 .. 1 | 0 |  | `kick.amp_env.point1.curve` | curve of the segment ending at point 1 (0 straight, + fast start, - slow start) |
+| `amp_env_t2` | 0 .. 4 s | 0.12 |  | `kick.amp_env.point2.time` | time to reach point 2 from the previous one (before the length setting) |
+| `amp_env_l2` | 0 .. 1 | 0.75 |  | `kick.amp_env.point2.level` | level of point 2 |
+| `amp_env_c2` | -1 .. 1 | 0 |  | `kick.amp_env.point2.curve` | curve of the segment ending at point 2 (0 straight, + fast start, - slow start) |
+| `amp_env_t3` | 0 .. 4 s | 0.33 |  | `kick.amp_env.point3.time` | time to reach point 3 from the previous one (before the length setting) |
+| `amp_env_l3` | 0 .. 1 | 0 |  | `kick.amp_env.point3.level` | level of point 3 |
+| `amp_env_c3` | -1 .. 1 | 0.5 |  | `kick.amp_env.point3.curve` | curve of the segment ending at point 3 (0 straight, + fast start, - slow start) |
+| `amp_env_t4` | 0 .. 4 s | 0.1 |  | `kick.amp_env.point4.time` | time to reach point 4 from the previous one (before the length setting) |
+| `amp_env_l4` | 0 .. 1 | 0 |  | `kick.amp_env.point4.level` | level of point 4 |
+| `amp_env_c4` | -1 .. 1 | 0 |  | `kick.amp_env.point4.curve` | curve of the segment ending at point 4 (0 straight, + fast start, - slow start) |
+| `amp_env_t5` | 0 .. 4 s | 0.1 |  | `kick.amp_env.point5.time` | time to reach point 5 from the previous one (before the length setting) |
+| `amp_env_l5` | 0 .. 1 | 0 |  | `kick.amp_env.point5.level` | level of point 5 |
+| `amp_env_c5` | -1 .. 1 | 0 |  | `kick.amp_env.point5.curve` | curve of the segment ending at point 5 (0 straight, + fast start, - slow start) |
+| `amp_env_t6` | 0 .. 4 s | 0.1 |  | `kick.amp_env.point6.time` | time to reach point 6 from the previous one (before the length setting) |
+| `amp_env_l6` | 0 .. 1 | 0 |  | `kick.amp_env.point6.level` | level of point 6 |
+| `amp_env_c6` | -1 .. 1 | 0 |  | `kick.amp_env.point6.curve` | curve of the segment ending at point 6 (0 straight, + fast start, - slow start) |
+| `amp_env_t7` | 0 .. 4 s | 0.1 |  | `kick.amp_env.point7.time` | time to reach point 7 from the previous one (before the length setting) |
+| `amp_env_l7` | 0 .. 1 | 0 |  | `kick.amp_env.point7.level` | level of point 7 |
+| `amp_env_c7` | -1 .. 1 | 0 |  | `kick.amp_env.point7.curve` | curve of the segment ending at point 7 (0 straight, + fast start, - slow start) |
+| `amp_env_t8` | 0 .. 4 s | 0.1 |  | `kick.amp_env.point8.time` | time to reach point 8 from the previous one (before the length setting) |
+| `amp_env_l8` | 0 .. 1 | 0 |  | `kick.amp_env.point8.level` | level of point 8 |
+| `amp_env_c8` | -1 .. 1 | 0 |  | `kick.amp_env.point8.curve` | curve of the segment ending at point 8 (0 straight, + fast start, - slow start) |

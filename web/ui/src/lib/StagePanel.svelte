@@ -1,5 +1,5 @@
 <!-- StagePanel.svelte — the Settings tab of the side panel for a stage of the instrument or of the effect chain: its
-     drawing (StageViz: a wave, a filter's response, an envelope, an LFO; a wavetable oscillator its table: WavetableView), every one of its settings as a table
+     drawing (StageViz: a wave, a filter's response, an envelope, an LFO; a wavetable oscillator its table: WavetableView; a drawn envelope its editor: MsegEditor), every one of its settings as a table
      (setting, control, value; the engine's main ones first, those its present choices do not use hidden: engineui.js),
      then, for one of the instrument's modulators, Moves: what it moves (its slots of the instrument's matrix:
      RouteList, or the stages it acts on), and Moved by: what moves its settings (ModLinks), each section with its
@@ -15,6 +15,7 @@
   import RouteList from './RouteList.svelte';
   import * as M from './matrix.js';
   import WavetableView from './WavetableView.svelte';
+  import MsegEditor from './MsegEditor.svelte';
   import Section from './Section.svelte';
   import { session as s } from './session.svelte.js';
   import { placeOf, labelOf } from './stages.js';
@@ -33,7 +34,10 @@
   const mixFirst = (ps) => ps.map((p, i) => [p, i]).sort(([a, i], [b, j]) => rank(a.d) - rank(b.d) || i - j)
     .map(([p]) => ({ ...p, label: MIX.test(p.d.name) ? 'Dry / wet' : LABEL[p.d.name] ?? p.label }));
   const shown = $derived(mixFirst(named([...row.ps.filter(({ d }) => place(d) === 'main'), ...row.ps.filter(({ d }) => place(d) === 'more')]))
-    .filter(({ d }) => !zoneHidden(d.name, s.getP))); // a key zone's notes only while its filter is on
+    .filter(({ d }) => !zoneHidden(d.name, s.getP)) // a key zone's notes only while its filter is on
+    .filter(({ d }) => !(envPrefix && d.name.startsWith(envPrefix)))); // an envelope's points are set on its drawing
+  // a stage with a drawn envelope of its own (the kick's pitch and level): the prefix of its points' settings
+  const envPrefix = $derived(engine ? ['pitch_env_', 'amp_env_'].find((p) => row.ps.some(({ d }) => d.name === p + 'points')) : null);
   const moved = $derived(row.ps.some(({ d }) => Math.abs((s.values[d.id] ?? d.def) - d.def) > 1e-9));
   const reset = () => { for (const { d } of row.ps) if (Math.abs((s.values[d.id] ?? d.def) - d.def) > 1e-9) s.setValue(d, d.def); };
   // what an instrument's modulator moves: its slots of the matrix, or the stages it is wired to
@@ -44,6 +48,7 @@
 
 {#if s.engine?.name === 'wt' && (row.key === 'osca' || row.key === 'oscb')}
   <Section icon="shape" title="Wavetable"><WavetableView osc={row.key === 'osca' ? 0 : 1} prefix={row.key === 'osca' ? 'a_' : 'b_'} /></Section>
+{:else if envPrefix}<Section icon="shape" title="Envelope"><MsegEditor prefix={envPrefix} simple /></Section>
 {:else if row.key === 'eq'}<Section icon="shape" title="Response"><EqView /></Section>
 {:else if row.key === 'drive'}<Section icon="shape" title="Curve"><DriveView /></Section>
 {:else if row.key === 'delay'}<Section icon="shape" title="Echoes"><DelayView /></Section>

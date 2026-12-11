@@ -1,0 +1,7 @@
+{
+  "version": 2,
+  "engine": "kick",
+  "name": "kick_classic",
+  "description": "The starting point: a 48 Hz body that falls three octaves in a fifth of a second, a short beater click, half a second long.",
+  "tags": ["drum", "kick", "punchy"]
+}

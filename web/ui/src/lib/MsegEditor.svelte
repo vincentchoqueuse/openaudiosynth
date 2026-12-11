@@ -9,7 +9,11 @@
   import Seg from './Seg.svelte';
   import Pills from './Pills.svelte';
   import { session } from './session.svelte.js';
-  let { prefix } = $props(); // "mseg1_", "mseg2_" or "vmseg_"
+  // prefix: "mseg1_", "mseg2_" or "vmseg_"; simple: an instrument's own one-shot envelope (the kick's "pitch_env_",
+  // "amp_env_"): points and curves only, as many points and as long as its settings allow
+  let { prefix, simple = false } = $props();
+  const maxPts = $derived(simple ? session.byName[prefix + 'points']?.max ?? MAX_POINTS : MAX_POINTS);
+  const maxT = $derived(simple ? session.byName[prefix + 't2']?.max ?? MAX_TIME : MAX_TIME);
   const get = session.getP, set = session.setP;
   // the playhead: where the envelope runs now (the part's, or the newest note's), from the engine
   const which = $derived({ mseg1_: 0, mseg2_: 1, vmseg_: 2 }[prefix] ?? -1);
@@ -78,7 +82,7 @@
     const next = clone(s), i = drag.i;
     if (drag.kind === 'pt') {
       next.pts[i].l = snapL(L(py), e);
-      if (i > 0) next.pts[i].t = Math.min(MAX_TIME, Math.max(MIN_TIME, snapT(T(px), e) - x[i - 1]));
+      if (i > 0) next.pts[i].t = Math.min(maxT, Math.max(MIN_TIME, snapT(T(px), e) - x[i - 1]));
     } else {
       const a = s.pts[i - 1].l, b = s.pts[i].l;
       if (Math.abs(b - a) < 0.02) return;
@@ -89,6 +93,7 @@
   function up() { drag = null; }
 
   function dbl(e) {
+    if (s.pts.length >= maxPts) return;
     const [px, py] = svgPoint(e);
     const tx = Math.max(MIN_TIME, T(px));
     const next = insertPoint(s, tx, L(py));
@@ -123,15 +128,15 @@
 
 <div class="mseg">
   <div class="mseg-bar">
-    <Seg items={MODES} value={s.mode} onpick={(mode) => commit({ ...clone(s), mode })} label="Mode" />
+    {#if !simple}<Seg items={MODES} value={s.mode} onpick={(mode) => commit({ ...clone(s), mode })} label="Mode" />
     <span class="vsep" aria-hidden="true"></span>
     <Pills items={SHAPES} value={null} onpick={(p) => { commit(fromPreset(p, s)); if (lockable) set(prefix + 'lock', presetLocks(p) ? 1 : 0); sel = -1; }} size="icon" label="Start from a shape" />
     <span class="vsep" aria-hidden="true"></span>
-    <Seg items={UNITS} value={s.sync} onpick={(sync) => commit({ ...clone(s), sync })} label="Time unit" />
+    <Seg items={UNITS} value={s.sync} onpick={(sync) => commit({ ...clone(s), sync })} label="Time unit" />{/if}
     {#if lockable}<span class="vsep" aria-hidden="true"></span>
       <Switch label="Grid" on={locked} onchange={(v) => set(prefix + 'lock', v ? 1 : 0)}
               title="Locked to the tempo grid: the whole shape repeats over its length from the song's start, whatever the notes (a periodic envelope)" />{/if}
-    <span class="muted info">{s.pts.length}/{MAX_POINTS} points · {fmtT(total)}</span>
+    <span class="muted info">{s.pts.length}/{maxPts} points · {fmtT(total)}</span>
   </div>
 
   <div class="mseg-canvas" bind:clientWidth={W}>
@@ -176,12 +181,12 @@
   <div class="mseg-bar">
     {#if sel >= 0 && sel < s.pts.length}
       <span class="info">Point {sel + 1}: level {s.pts[sel].l.toFixed(2)}{sel ? ` · ${fmtT(s.pts[sel].t)} after point ${sel}` : ''}</span>
-      <button class="chip" class:on={s.sustain === sel} onclick={() => toggle('sustain')}>Sustain</button>
+      {#if !simple}<button class="chip" class:on={s.sustain === sel} onclick={() => toggle('sustain')}>Sustain</button>
       <button class="chip" class:on={s.loopStart === sel} onclick={() => toggle('loopStart')}>Loop start</button>
-      <button class="chip" class:on={s.loopEnd === sel} onclick={() => toggle('loopEnd')}>Loop end</button>
+      <button class="chip" class:on={s.loopEnd === sel} onclick={() => toggle('loopEnd')}>Loop end</button>{/if}
       {#if sel > 0}<button class="chip" onclick={() => remove(sel)}>Remove</button>{/if}
     {:else}
-      <span class="muted info">Drag points and curve handles (Shift snaps) · double-click to add or remove · click a point to set sustain or loop</span>
+      <span class="muted info">Drag points and curve handles (Shift snaps) · double-click to add or remove{simple ? '' : ' · click a point to set sustain or loop'}</span>
     {/if}
   </div>
 </div>

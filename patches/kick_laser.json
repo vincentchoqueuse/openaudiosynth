@@ -1,0 +1,51 @@
+{
+  "version": 2,
+  "engine": "kick",
+  "name": "kick_laser",
+  "description": "A laser kick: the body starts seven octaves up and takes a quarter of a second to come down, no click.",
+  "tags": [
+    "drum",
+    "kick",
+    "zap",
+    "electro"
+  ],
+  "kick": {
+    "freq": 50,
+    "pitch_range": 84,
+    "click": {
+      "type": "off"
+    },
+    "pitch_env": {
+      "points": 3,
+      "point1": {
+        "level": 1
+      },
+      "point2": {
+        "time": 0.25,
+        "level": 0.1,
+        "curve": 0.8
+      },
+      "point3": {
+        "time": 0.2,
+        "level": 0,
+        "curve": 0.3
+      }
+    },
+    "amp_env": {
+      "points": 3,
+      "point1": {
+        "level": 1
+      },
+      "point2": {
+        "time": 0.3,
+        "level": 0.6,
+        "curve": 0
+      },
+      "point3": {
+        "time": 0.4,
+        "level": 0,
+        "curve": 0.5
+      }
+    }
+  }
+}

@@ -38,6 +38,9 @@ enum {
 #ifndef SYNTH_NO_PIANO
                    | 1 << SYNTH_ENGINE_PIANO
 #endif
+#ifndef SYNTH_NO_KICK
+                   | 1 << SYNTH_ENGINE_KICK
+#endif
 };
 
 #endif /* ENGINE_BUILT_H */

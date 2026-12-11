@@ -1,0 +1,59 @@
+{
+  "version": 2,
+  "engine": "kick",
+  "name": "kick_folded",
+  "description": "A folded kick: the body through the wavefolder, growling while its level falls, a short noise beater.",
+  "tags": [
+    "drum",
+    "kick",
+    "distorted",
+    "industrial"
+  ],
+  "kick": {
+    "freq": 58,
+    "pitch_range": 40,
+    "click": {
+      "level": 0.3,
+      "tone": 3500,
+      "decay": 0.02
+    },
+    "drive": {
+      "mode": "fold",
+      "amount": 16,
+      "tone": 5000,
+      "mix": 0.8
+    },
+    "pitch_env": {
+      "points": 3,
+      "point1": {
+        "level": 1
+      },
+      "point2": {
+        "time": 0.04,
+        "level": 0.25,
+        "curve": 0.6
+      },
+      "point3": {
+        "time": 0.2,
+        "level": 0,
+        "curve": 0.5
+      }
+    },
+    "amp_env": {
+      "points": 3,
+      "point1": {
+        "level": 1
+      },
+      "point2": {
+        "time": 0.15,
+        "level": 0.9,
+        "curve": 0
+      },
+      "point3": {
+        "time": 0.35,
+        "level": 0,
+        "curve": 0.2
+      }
+    }
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "version": 2,
+  "engine": "kick",
+  "name": "kick_hard_techno",
+  "description": "A hard techno kick: 52 Hz, a four-octave sweep, held at full level for 90 ms then cut, squared by the hard shaper, a bright beater.",
+  "tags": [
+    "drum",
+    "kick",
+    "hard",
+    "techno"
+  ],
+  "kick": {
+    "freq": 52,
+    "pitch_range": 48,
+    "click": {
+      "level": 0.4,
+      "tone": 5000,
+      "decay": 0.01
+    },
+    "drive": {
+      "mode": "hard",
+      "amount": 18,
+      "tone": 6000
+    },
+    "pitch_env": {
+      "points": 3,
+      "point1": {
+        "level": 1
+      },
+      "point2": {
+        "time": 0.03,
+        "level": 0.22,
+        "curve": 0.7
+      },
+      "point3": {
+        "time": 0.16,
+        "level": 0,
+        "curve": 0.5
+      }
+    },
+    "amp_env": {
+      "points": 3,
+      "point1": {
+        "level": 1
+      },
+      "point2": {
+        "time": 0.09,
+        "level": 1,
+        "curve": 0
+      },
+      "point3": {
+        "time": 0.22,
+        "level": 0,
+        "curve": 0.3
+      }
+    }
+  }
+}

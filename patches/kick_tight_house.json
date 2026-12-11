@@ -1,0 +1,55 @@
+{
+  "version": 2,
+  "engine": "kick",
+  "name": "kick_tight_house",
+  "description": "A tight house kick: 56 Hz, a short sweep, a tick instead of a beater, over in a quarter of a second.",
+  "tags": [
+    "drum",
+    "kick",
+    "tight",
+    "house"
+  ],
+  "kick": {
+    "freq": 56,
+    "pitch_range": 30,
+    "length": 0.6,
+    "click": {
+      "type": "impulse",
+      "level": 0.5,
+      "tone": 4000,
+      "decay": 0.004
+    },
+    "pitch_env": {
+      "points": 3,
+      "point1": {
+        "level": 1
+      },
+      "point2": {
+        "time": 0.03,
+        "level": 0.2,
+        "curve": 0.6
+      },
+      "point3": {
+        "time": 0.15,
+        "level": 0,
+        "curve": 0.5
+      }
+    },
+    "amp_env": {
+      "points": 3,
+      "point1": {
+        "level": 1
+      },
+      "point2": {
+        "time": 0.12,
+        "level": 0.7,
+        "curve": 0
+      },
+      "point3": {
+        "time": 0.3,
+        "level": 0,
+        "curve": 0.5
+      }
+    }
+  }
+}

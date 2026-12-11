@@ -22,6 +22,7 @@ typedef enum {
     SYNTH_ENGINE_DRONE,    /* drone machine: wandering partials, warm body, air, sparkles; glacial .. warm */
     SYNTH_ENGINE_MICRO,    /* precision sines: per-sample envelopes, fixed pitch, clicks, bursts, ratchets, gates */
     SYNTH_ENGINE_PIANO,    /* modal piano: inharmonic string modes struck by a nonlinear felt hammer, unison, dampers */
+    SYNTH_ENGINE_KICK,     /* kick drum designer: a sine body under drawn pitch and level envelopes, click, drive */
     SYNTH_ENGINE_COUNT
 } synth_engine_t;
 

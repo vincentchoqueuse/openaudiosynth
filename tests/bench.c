@@ -135,6 +135,7 @@ void run_bench(void)
     bench_engine("wt-u8", SYNTH_ENGINE_WT, 8, 1, 0);
     bench_engine("drone", SYNTH_ENGINE_DRONE, 8, 0, 0);
     bench_engine("micro", SYNTH_ENGINE_MICRO, 8, 0, 0);
+    bench_engine("kick", SYNTH_ENGINE_KICK, 2, 0, 0);
     bench_engine("piano", SYNTH_ENGINE_PIANO, PIANO_VOICES, 0, 0);
     bench_engine("pno-96", SYNTH_ENGINE_PIANO, PIANO_VOICES, 96, 0);
     bench_engine("pno-32", SYNTH_ENGINE_PIANO, PIANO_VOICES, 32, 0);

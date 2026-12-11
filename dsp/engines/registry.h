@@ -24,6 +24,9 @@
 #ifndef SYNTH_NO_MONO
 #include "mono.h"
 #endif
+#ifndef SYNTH_NO_KICK
+#include "kick.h"
+#endif
 #ifndef SYNTH_NO_PIANO
 #include "piano.h"
 #endif
@@ -64,6 +67,9 @@ typedef union {
 #endif
 #ifndef SYNTH_NO_MICRO
     micro_t micro;
+#endif
+#ifndef SYNTH_NO_KICK
+    kick_t kick;
 #endif
 #ifndef SYNTH_NO_PIANO
     piano_t piano;

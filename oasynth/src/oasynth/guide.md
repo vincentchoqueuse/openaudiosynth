@@ -44,6 +44,7 @@ One track is one instrument and one strip of the mixing desk.
 | `patch` | a bundled patch's name, a patch file next to the song, or the patch itself as an object |
 | `level` | dB, -60 .. 12 (0) |
 | `trim` | dB added to the level and to every point of a level automation of this track: moves the whole track without rewriting its curves |
+| `humanize_ms`, `humanize_velocity` | each note a little early or late (about so many ms) and a little louder or softer (up to so much velocity); random but the same at every render. 3 to 8 ms and 6 to 15 on hats, percussion and plucks; leave the kick and the sub at 0 |
 | `pan` | -1 left .. 1 right |
 | `mute` | true or false |
 | `out` | `"master"` (default) or a bus's name |

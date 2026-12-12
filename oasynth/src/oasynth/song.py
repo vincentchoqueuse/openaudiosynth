@@ -3,6 +3,7 @@ automation. This module reads it, checks it, and lays it out in time (beats); re
 described in guide.md."""
 import json
 import math
+import random
 from pathlib import Path
 
 from . import paths
@@ -38,6 +39,8 @@ FORMAT = {
         "set": '{"PARAM": value}: parameters of the instrument, in their units, over the patch',
         "macros": '{"MACRO": 0 .. 1}: the patch\'s macros by name',
         "transpose": "semitones, -48 .. 48",
+        "humanize_ms": "0 .. 30 (0): each note of the track starts a little early or late, by a random amount of about this many milliseconds; the same song always gives the same result",
+        "humanize_velocity": "0 .. 40 (0): each note's velocity moves by up to this much, up or down",
     },
     "bus": {
         "level": "dB, -60 .. 12 (0)",
@@ -330,7 +333,9 @@ class Song:
                 "sends": {b: float(a) for b, a in sends.items()}, "fx": chain, "fx_ordered": ordered, "key": key,
                 "set": t.get("set", {}), "macros": t.get("macros", {}),
                 "transpose": int(_number(t, "transpose", 0, where, -48, 48)),
-                "trim": _number(t, "trim", 0.0, where, -24.0, 24.0)}
+                "trim": _number(t, "trim", 0.0, where, -24.0, 24.0),
+                "humanize_ms": _number(t, "humanize_ms", 0.0, where, 0.0, 30.0),
+                "humanize_velocity": _number(t, "humanize_velocity", 0.0, where, 0.0, 40.0)}
         for name, b in buses.items():
             where = f"buses.{name}"
             _keys(b, BUS_KEYS, where)
@@ -398,6 +403,26 @@ class Song:
         for k, a in enumerate(autos):
             self.automation.append(Automation(a, f"automation[{k}]", 0.0, names))
         self.notes.sort(key=lambda n: n[1])
+        self._humanize()
+        self.notes.sort(key=lambda n: n[1])
+
+    def _humanize(self):
+        """Moves each note of a humanized track in time and velocity. One generator per track, seeded by the track's
+        place, drawn in the order of the notes: the same song gives the same notes."""
+        tracks = self.tracks
+        rngs = {n: random.Random(7919 * (i + 1)) for i, (n, t) in enumerate(tracks.items())
+                if t["humanize_ms"] or t["humanize_velocity"]}
+        if not rngs:
+            return
+        beats_per_ms = self.bpm / 60000.0
+        for k, (track, start, length, note, vel) in enumerate(self.notes):
+            rng = rngs.get(track)
+            if rng is None:
+                continue
+            t = tracks[track]
+            dt = max(-2.0, min(2.0, rng.gauss(0.0, 1.0))) * t["humanize_ms"] * beats_per_ms
+            dv = rng.uniform(-1.0, 1.0) * t["humanize_velocity"]
+            self.notes[k] = (track, max(0.0, start + dt), length, note, int(max(1, min(127, round(vel + dv)))))
 
     def _lay(self, track, patterns, start, length):
         """The patterns one after the other, again and again, from `start` for `length` beats; a note that would

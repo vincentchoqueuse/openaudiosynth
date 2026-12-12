@@ -208,6 +208,15 @@ class Info(unittest.TestCase):
         _, r = audition("mono_prog_pluck", ["A3"], held_beats=0.25)
         self.assertLess(r["notes"]["A3"]["attack_ms"], 50)
 
+    def test_humanize(self):
+        tr = {"lead": {"patch": "va_saw_pad", "humanize_ms": 10, "humanize_velocity": 20}}
+        a, b, plain = song(tracks=tr), song(tracks=tr), song()
+        self.assertEqual(a.notes, b.notes)  # the same song, the same notes
+        self.assertNotEqual(a.notes, plain.notes)
+        self.assertEqual(len(a.notes), len(plain.notes))
+        late = max(abs(x[1] - y[1]) for x, y in zip(sorted(a.notes, key=lambda n: (n[3], n[1])), sorted(plain.notes, key=lambda n: (n[3], n[1]))))
+        self.assertLess(late, 0.021 * a.bpm / 60.0)  # never more than two standard deviations
+
     def test_patch_by_file(self):
         import json, tempfile
         p = dict(json.loads((paths.patches_dir() / "va_saw_pad.json").read_text()), name="mine")

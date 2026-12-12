@@ -21,6 +21,7 @@
 #include "fx/eq.h"
 #include "fx/spatial.h"
 #include "fx/rotary.h"
+#include "fx/comp.h"
 #include "engines/micro.h"
 #include "global_params.h"
 #include "fx/busfx.h"
@@ -754,6 +755,165 @@ static void test_spatial(void)
           "width 2: the side not doubled or the mid moved");
 }
 
+/* a tone of `amp` at `hz` through the compressor for `secs`: the output peak over the last 100 ms (the reduction, in
+ * dB, in *gr); key_amp >= 0 gives a key signal, a 1 kHz tone of that level, instead of the sound itself */
+static float comp_tone(comp_t *c, float hz, float amp, float secs, float key_amp, float *gr)
+{
+    const int n = (int)(secs * 48000.0f) / SYNTH_BLOCK * SYNTH_BLOCK;
+    const float w = 6.2831853f * hz / 48000.0f, wk = 6.2831853f * 1000.0f / 48000.0f;
+    float pk = 0.0f;
+    for (int i = 0; i < n; i += SYNTH_BLOCK) {
+        float L[SYNTH_BLOCK], R[SYNTH_BLOCK], K[SYNTH_BLOCK];
+        for (int k = 0; k < SYNTH_BLOCK; k++) {
+            L[k] = R[k] = amp * sinf(w * (float)(i + k));
+            K[k] = key_amp * sinf(wk * (float)(i + k));
+        }
+        comp_process(c, L, R, key_amp >= 0.0f ? K : NULL, key_amp >= 0.0f ? K : NULL, SYNTH_BLOCK);
+        if (i >= n - 4800)
+            for (int k = 0; k < SYNTH_BLOCK; k++)
+                pk = fmaxf(pk, fabsf(L[k]));
+    }
+    if (gr)
+        *gr = comp_reduction_db(c);
+    return pk;
+}
+
+/* the compressor: untouched at mix 0; the static curve where the threshold, the ratio and the knee put it; the
+ * attack and the release take the times set; the automatic release lets a peak go sooner than a long passage; the
+ * key's high-pass leaves the lows out of the measure; a key signal ducks the sound; both sides get the same gain;
+ * the mix blends the dry sound in; finite and deterministic. */
+static void test_comp(void)
+{
+    static comp_t c;
+    comp_init(&c, 48000.0f);
+    { /* off */
+        float L[SYNTH_BLOCK], R[SYNTH_BLOCK], L2[SYNTH_BLOCK];
+        for (int k = 0; k < SYNTH_BLOCK; k++)
+            L[k] = R[k] = L2[k] = 0.9f * sinf(0.3f * (float)k);
+        comp_process(&c, L, R, NULL, NULL, SYNTH_BLOCK);
+        CHECK(memcmp(L, L2, sizeof L) == 0, "compressor at mix 0 changed the sound");
+    }
+    /* static curve: threshold -20 dB, ratio 4, hard knee, no make-up */
+    comp_set(&c, 1.0f, -20.0f, 4.0f, 0.0f, 0.005f, 0.1f, 0, 0.0f, 0, COMP_PEAK, 20.0f);
+    for (int in = -40; in <= 0; in += 10) {
+        const float out = 20.0f * log10f(comp_tone(&c, 1000.0f, powf(10.0f, (float)in / 20.0f), 1.5f, -1.0f, NULL));
+        const float want = in < -20 ? (float)in : -20.0f + (float)(in + 20) / 4.0f;
+        CHECK(fabsf(out - want) < 0.2f, "compressor 4:1 at -20 dB: %d dB in gives %.2f dB (%.2f expected)", in,
+              (double)out, (double)want);
+    }
+    /* RMS detector: a sine's RMS is 3 dB under its peak, so the same tone is held 3 dB / (1 - 1/4) less */
+    comp_set(&c, 1.0f, -20.0f, 4.0f, 0.0f, 0.005f, 0.1f, 0, 0.0f, 0, COMP_RMS, 20.0f);
+    comp_reset(&c);
+    {
+        const float out = 20.0f * log10f(comp_tone(&c, 1000.0f, 1.0f, 1.5f, -1.0f, NULL));
+        CHECK(fabsf(out - (-20.0f + 16.99f / 4.0f + 3.01f)) < 0.3f, "compressor on RMS: 0 dB in gives %.2f dB", (double)out);
+    }
+    /* soft knee of 12 dB: at the threshold the reduction is slope * knee / 8 = 1.125 dB; smooth below and above */
+    comp_set(&c, 1.0f, -20.0f, 4.0f, 12.0f, 0.005f, 0.1f, 0, 0.0f, 0, COMP_PEAK, 20.0f);
+    comp_reset(&c);
+    {
+        float gr;
+        comp_tone(&c, 1000.0f, 0.1f, 1.5f, -1.0f, &gr);
+        CHECK(fabsf(gr + 1.125f) < 0.15f, "compressor's knee: %.2f dB of reduction at the threshold (-1.125 expected)", (double)gr);
+        comp_tone(&c, 1000.0f, 0.04f, 1.5f, -1.0f, &gr); /* -28 dB: below the knee */
+        CHECK(gr > -0.02f, "compressor's knee: %.2f dB of reduction below it", (double)gr);
+    }
+    /* attack and release: a step from -40 dB to 0 dB and back; the reduction (final -15 dB) covers 63 % of the way
+     * in the time set */
+    comp_set(&c, 1.0f, -20.0f, 4.0f, 0.0f, 0.010f, 0.200f, 0, 0.0f, 0, COMP_PEAK, 20.0f);
+    comp_reset(&c);
+    comp_tone(&c, 1000.0f, 0.01f, 0.5f, -1.0f, NULL);
+    {
+        float att = -1.0f, rel = -1.0f, gr = 0.0f;
+        for (int i = 1; i <= 100 && att < 0.0f; i++) {
+            comp_tone(&c, 1000.0f, 1.0f, 0.001f, -1.0f, &gr); /* (1 ms: one block and a half, rounded down to one) */
+            if (gr < -0.632f * 15.0f)
+                att = (float)i * (float)SYNTH_BLOCK / 48.0f;
+        }
+        comp_tone(&c, 1000.0f, 1.0f, 1.0f, -1.0f, &gr);
+        CHECK(fabsf(gr + 15.0f) < 0.2f, "compressor: %.2f dB of reduction on a full-scale tone (-15 expected)", (double)gr);
+        for (int i = 1; i <= 1000 && rel < 0.0f; i++) {
+            comp_tone(&c, 1000.0f, 0.01f, 0.001f, -1.0f, &gr);
+            if (gr > -0.368f * 15.0f)
+                rel = (float)i * (float)SYNTH_BLOCK / 48.0f;
+        }
+        printf("  compressor: attack %.1f ms (10 set), release %.0f ms (200 set, after the peak's 20 ms hold)\n",
+               (double)att, (double)rel);
+        CHECK(att > 8.0f && att < 13.0f, "compressor's attack: %.1f ms (10 set)", (double)att);
+        CHECK(rel > 190.0f && rel < 260.0f, "compressor's release: %.0f ms (200 set)", (double)rel);
+    }
+    /* automatic release: 100 ms after the sound stops, a 20 ms burst has been let go further than a 3 s passage */
+    {
+        float after[2];
+        for (int k = 0; k < 2; k++) {
+            comp_set(&c, 1.0f, -20.0f, 4.0f, 0.0f, 0.002f, 0.050f, 1, 0.0f, 0, COMP_PEAK, 20.0f);
+            comp_reset(&c);
+            comp_tone(&c, 1000.0f, 1.0f, k ? 3.0f : 0.02f, -1.0f, NULL);
+            comp_tone(&c, 1000.0f, 0.001f, 0.1f, -1.0f, &after[k]);
+        }
+        printf("  compressor, automatic release: 100 ms later %.1f dB after a burst, %.1f dB after a passage\n",
+               (double)after[0], (double)after[1]);
+        CHECK(after[0] > -4.0f && after[1] < -8.0f, "compressor's automatic release: %.1f dB after a burst, %.1f after a passage",
+              (double)after[0], (double)after[1]);
+    }
+    /* the key's high-pass: a full-scale 40 Hz tone is held with the high-pass at 20 Hz, much less at 400 Hz */
+    {
+        float lo, hi;
+        comp_set(&c, 1.0f, -20.0f, 4.0f, 0.0f, 0.005f, 0.1f, 0, 0.0f, 0, COMP_PEAK, 20.0f);
+        comp_reset(&c);
+        comp_tone(&c, 40.0f, 1.0f, 1.5f, -1.0f, &lo);
+        comp_set(&c, 1.0f, -20.0f, 4.0f, 0.0f, 0.005f, 0.1f, 0, 0.0f, 0, COMP_PEAK, 400.0f);
+        comp_reset(&c);
+        comp_tone(&c, 40.0f, 1.0f, 1.5f, -1.0f, &hi);
+        CHECK(lo < -11.0f && hi > -3.0f, "compressor's sidechain filter: %.1f dB at 20 Hz, %.1f dB at 400 Hz on a 40 Hz tone",
+              (double)lo, (double)hi);
+    }
+    /* a key signal: a quiet sound (-30 dB, under the threshold) is turned down by a loud key, left alone by a quiet one */
+    {
+        comp_set(&c, 1.0f, -20.0f, 4.0f, 0.0f, 0.005f, 0.1f, 0, 0.0f, 0, COMP_PEAK, 20.0f);
+        comp_reset(&c);
+        const float ducked = 20.0f * log10f(comp_tone(&c, 300.0f, 0.0316f, 1.0f, 1.0f, NULL));
+        comp_reset(&c);
+        const float alone = 20.0f * log10f(comp_tone(&c, 300.0f, 0.0316f, 1.0f, 0.0f, NULL));
+        CHECK(fabsf(ducked + 45.0f) < 0.3f && fabsf(alone + 30.0f) < 0.1f, "compressor's key: %.1f dB ducked, %.1f dB alone",
+              (double)ducked, (double)alone);
+    }
+    /* stereo: a loud left and a quiet right get the same gain; automatic make-up: half of the 15 dB a full-scale
+     * sound loses; mix 0.5: half dry, half compressed; finite, deterministic */
+    {
+        enum { N = 48000 };
+        static float L[N], R[N], L2[N], R2[N];
+        for (int pass = 0; pass < 2; pass++) {
+            float *l = pass ? L2 : L, *r = pass ? R2 : R;
+            for (int i = 0; i < N; i++)
+                l[i] = sinf(0.1309f * (float)i), r[i] = 0.01f * sinf(0.2618f * (float)i);
+            comp_set(&c, 1.0f, -20.0f, 4.0f, 0.0f, 0.005f, 0.1f, 0, 0.0f, 0, COMP_PEAK, 20.0f);
+            comp_reset(&c);
+            for (int i = 0; i < N; i += SYNTH_BLOCK)
+                comp_process(&c, l + i, r + i, NULL, NULL, SYNTH_BLOCK);
+        }
+        CHECK(memcmp(L, L2, sizeof L) == 0 && memcmp(R, R2, sizeof R) == 0, "compressor: not deterministic");
+        float pl = 0.0f, pr = 0.0f;
+        int finite = 1;
+        for (int i = 0; i < N; i++)
+            finite &= isfinite(L[i]) && isfinite(R[i]);
+        for (int i = N - 4800; i < N; i++)
+            pl = fmaxf(pl, fabsf(L[i])), pr = fmaxf(pr, fabsf(R[i]));
+        CHECK(finite, "compressor: not finite");
+        CHECK(fabsf(20.0f * log10f(pl) + 15.0f) < 0.2f && fabsf(20.0f * log10f(pr) + 55.0f) < 0.3f,
+              "compressor's stereo link: left %.1f dB, right %.1f dB (-15 and -55 expected)", (double)(20.0f * log10f(pl)),
+              (double)(20.0f * log10f(pr)));
+        comp_set(&c, 1.0f, -20.0f, 4.0f, 0.0f, 0.005f, 0.1f, 0, 0.0f, 1, COMP_PEAK, 20.0f);
+        comp_reset(&c);
+        const float made = 20.0f * log10f(comp_tone(&c, 1000.0f, 1.0f, 1.5f, -1.0f, NULL));
+        CHECK(fabsf(made + 7.5f) < 0.2f, "compressor's automatic make-up: %.2f dB out (-7.5 expected)", (double)made);
+        comp_set(&c, 0.5f, -20.0f, 4.0f, 0.0f, 0.005f, 0.1f, 0, 0.0f, 0, COMP_PEAK, 20.0f);
+        comp_reset(&c);
+        const float half = comp_tone(&c, 1000.0f, 1.0f, 1.5f, -1.0f, NULL);
+        CHECK(fabsf(half - 0.5f * (1.0f + 0.1778f)) < 0.01f, "compressor at mix 0.5: peak %.3f (0.589 expected)", (double)half);
+    }
+}
+
 /* the rotary speaker: untouched at mix 0; on a 3 kHz tone (the horn's) at fast speed, a tremolo near 6.7 Hz of
  * several dB and a Doppler vibrato; the horn reaches its fast speed within a second, the drum takes longer;
  * spread 0 is mono, 1 wide; finite and deterministic. */
@@ -1376,6 +1536,7 @@ void suite_fx(void)
     test_eq();
     test_spatial();
     test_rotary();
+    test_comp();
     test_outfilter();
     test_modfx();
     test_dist();

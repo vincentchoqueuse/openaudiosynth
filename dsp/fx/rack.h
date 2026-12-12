@@ -1,6 +1,6 @@
 /* rack.h — the synth's effect rack: effects on the bus (phaser, flanger, chorus, tape delay, reverb of four types
  * with its shimmer, tape machine, gain, distortion, a four-band equalizer, an auto-pan, a stereo width, a rotary
- * speaker, and the output
+ * speaker, a compressor, and the output
  * filter, crush and limiter of the mix) run in the order of its places, with their parameter descriptors. The delay and
  * the reverb add their wet to the signal; the reverb takes what reaches it, the echoes too when it follows the
  * delay. Delay, reverb, shimmer and tape memory comes from a caller-provided arena; if it is too small the reverb
@@ -13,6 +13,7 @@
 #include "../mod/params.h"
 #include "busfx.h"
 #include "chorus.h"
+#include "comp.h"
 #include "delay.h"
 #include "dist.h"
 #include "eq.h"
@@ -54,18 +55,21 @@ enum {
     RACK_P_ROTARY_MIX, RACK_P_ROTARY_SPEED, RACK_P_ROTARY_ACCEL, RACK_P_ROTARY_DRIVE, RACK_P_ROTARY_BALANCE,
     RACK_P_ROTARY_SPREAD,
     RACK_P_ROTARY_SLOW, RACK_P_ROTARY_FAST, /* the horn's speeds (the drum's follow), appended: the ids stay */
+    RACK_P_SLOT_16, /* the place of the compressor */
+    RACK_P_COMP_MIX, RACK_P_COMP_THRESHOLD, RACK_P_COMP_RATIO, RACK_P_COMP_KNEE, RACK_P_COMP_ATTACK, RACK_P_COMP_RELEASE,
+    RACK_P_COMP_AUTO_RELEASE, RACK_P_COMP_MAKEUP, RACK_P_COMP_AUTO_MAKEUP, RACK_P_COMP_DETECTOR, RACK_P_COMP_SIDECHAIN,
     RACK_P_COUNT
 };
 extern const param_desc_t rack_params[RACK_P_COUNT];
 /* the effects, by the value of a place (RACK_P_SLOT_n) */
 enum { RACK_PHASER = 0, RACK_FLANGER, RACK_CHORUS, RACK_DELAY, RACK_REVERB, RACK_TAPE, RACK_GAIN, RACK_DRIVE,
-       RACK_OUTFILTER, RACK_CRUSH, RACK_LIMITER, RACK_EQ, RACK_AUTOPAN, RACK_WIDTH, RACK_ROTARY, RACK_UNITS };
+       RACK_OUTFILTER, RACK_CRUSH, RACK_LIMITER, RACK_EQ, RACK_AUTOPAN, RACK_WIDTH, RACK_ROTARY, RACK_COMP, RACK_UNITS };
 /* (the master's saturation is the distortion now) */
 /* the parameter of place k (0..RACK_UNITS-1) */
 static inline int rack_slot_param(int k)
 {
     return k < 6 ? RACK_P_SLOT_1 + k : k == 6 ? RACK_P_SLOT_7 : k == 7 ? RACK_P_SLOT_8 : k < 12 ? RACK_P_SLOT_9 + k - 8
-                                                                                           : RACK_P_SLOT_13 + k - 12;
+                                                                         : k < 15 ? RACK_P_SLOT_13 + k - 12 : RACK_P_SLOT_16;
 }
 
 #define RACK_SHIMMER_LEN 4096 /* a power of two: the transposer's window, in samples at 48 kHz (85 ms) */
@@ -84,6 +88,7 @@ typedef struct {
     float glide_k;              /* one-pole coefficient per block, 5 ms */
     autopan_t autopan;
     rotary_t rotary;
+    comp_t comp;
     float width_prev;
     float beat, bpm;            /* where the tempo is (beats) and how fast (bpm), set by the synth each block */
     int has_tape;

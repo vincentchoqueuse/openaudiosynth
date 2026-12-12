@@ -9,6 +9,7 @@ set(H745_DRIVERS ${CMAKE_CURRENT_LIST_DIR}/../Drivers)
 # (the 12 MB arena of `wt` needs the SDRAM, a later step).
 set(SYNTH_BOARD_DEFINES
     SYNTH_PARTS=1
+    CHORUS_BUF=1024 # the chorus's line: 21 ms at the board's 48 kHz for taps of 6.6 ms at most (4 KB of DTCM back)
     SYNTH_FX_MEM_FLOATS=112288 # the tape's line (8192 floats) and the delay's 0.2 s
     SYNTH_FX_REVERB_SIZE=1.5f
     SYNTH_ENGINE_MEM_FLOATS=1

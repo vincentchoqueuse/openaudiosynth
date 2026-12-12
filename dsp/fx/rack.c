@@ -14,18 +14,19 @@ static const char *const chorus_labels[] = {"off", "I", "II", "I+II", "ensemble"
 static const char *const phaser_stage_labels[] = {"2", "4", "6", "8", "10", "12", NULL};
 /* the effects of the rack, by the id of their stage (synth_fx_stages) */
 static const char *const rack_labels[] = {"phaser", "flanger", "chorus", "delay", "reverb", "tape", "gain", "drive",
-                                          "outfilter", "crush", "limiter", "eq", "autopan", "width", "rotary", "none", NULL};
+                                          "outfilter", "crush", "limiter", "eq", "autopan", "width", "rotary", "comp", "none", NULL};
 static const char *const drive_labels[] = {"soft", "tube", "hard", "fold", NULL};
 static const char *const shimmer_labels[] = {"octave_up", "fifth_up", "twelfth_up", "octave_down", NULL};
 static const float shimmer_semitones[4] = {12.0f, 7.0f, 19.0f, -12.0f};
-/* a place's default names the effect of its number; the places 9 .. 15 name none (so the output filter and the
+/* a place's default names the effect of its number; the places 9 .. 16 name none (so the output filter and the
  * crush stay in front, the equalizer and the limiter at the end) */
-#define SLOT(K, N) PARAM((K) < 6 ? RACK_P_SLOT_1 + (K) : (K) == 6 ? RACK_P_SLOT_7 : (K) == 7 ? RACK_P_SLOT_8 : (K) < 12 ? RACK_P_SLOT_9 + (K) - 8 : RACK_P_SLOT_13 + (K) - 12, "fx_slot" #N, "fx.rack.slot" #N, 0.0f, (float)RACK_UNITS, (K) < 8 ? (float)(K) : (float)RACK_UNITS, PARAM_INT, "", 0, \
+#define SLOT(K, N) PARAM((K) < 6 ? RACK_P_SLOT_1 + (K) : (K) == 6 ? RACK_P_SLOT_7 : (K) == 7 ? RACK_P_SLOT_8 : (K) < 12 ? RACK_P_SLOT_9 + (K) - 8 : (K) < 15 ? RACK_P_SLOT_13 + (K) - 12 : RACK_P_SLOT_16, "fx_slot" #N, "fx.rack.slot" #N, 0.0f, (float)RACK_UNITS, (K) < 8 ? (float)(K) : (float)RACK_UNITS, PARAM_INT, "", 0, \
                            rack_labels, "the effect at this place of the rack (the signal goes through the places in order); an effect named twice keeps its first place, one not named goes just before the effect that usually follows it")
 
 static const char *const reverb_type_labels[] = {"plate", "room", "hall", "spring", "concert", NULL};
 static const char *const pan_shape_labels[] = {"sine", "triangle", NULL};
 static const char *const rotary_speed_labels[] = {"stop", "slow", "fast", NULL};
+static const char *const comp_detector_labels[] = {"peak", "rms", NULL};
 const param_desc_t rack_params[RACK_P_COUNT] = {
     PARAM(RACK_P_CHORUS_MODE, "chorus_mode", "fx.chorus.mode", 0.0f, 4.0f, 0.0f, PARAM_INT, "", 0, chorus_labels,
           "chorus: I = slow and deep, II = faster, I+II = both, ensemble = 3-phase string-machine shimmer"),
@@ -184,6 +185,35 @@ const param_desc_t rack_params[RACK_P_COUNT] = {
           "how fast the horn turns at the slow speed (chorale): 0.8 Hz as the cabinet; the drum a little slower"),
     PARAM(RACK_P_ROTARY_FAST, "rotary_fast", "fx.rotary.fast", 2.0f, 10.0f, 6.7f, PARAM_EXP, "Hz", 1, NULL,
           "how fast the horn turns at the fast speed (tremolo): 6.7 Hz as the cabinet; the drum a little slower"),
+    SLOT(15, 16),
+    PARAM(RACK_P_COMP_MIX, "comp_mix", "fx.comp.mix", 0.0f, 1.0f, 0.0f, PARAM_LIN, "", 1, NULL,
+          "how much of the sound is the compressed one: 0 off, 1 all of it, between the two parallel compression "
+          "(the dry sound keeps its transients, the compressed one fills in under it)"),
+    PARAM(RACK_P_COMP_THRESHOLD, "comp_threshold", "fx.comp.threshold", -60.0f, 0.0f, -18.0f, PARAM_LIN, "dB", 1, NULL,
+          "the level (dBFS) above which the compressor turns the sound down: lower = more of the sound is held"),
+    PARAM(RACK_P_COMP_RATIO, "comp_ratio", "fx.comp.ratio", 1.0f, 20.0f, 4.0f, PARAM_EXP, "", 1, NULL,
+          "how firmly: above the threshold the level rises 1 dB for this many dB coming in (2 gentle glue, 4 firm, "
+          "10 and more close to a limiter)"),
+    PARAM(RACK_P_COMP_KNEE, "comp_knee", "fx.comp.knee", 0.0f, 24.0f, 6.0f, PARAM_LIN, "dB", 1, NULL,
+          "how gradually the compression starts around the threshold: 0 at once (audible, punchy), 6-12 dB smooth"),
+    PARAM(RACK_P_COMP_ATTACK, "comp_attack", "fx.comp.attack", 0.0001f, 0.3f, 0.010f, PARAM_EXP, "s", 1, NULL,
+          "time to turn down when the sound gets louder: short (1 ms) catches the transients, 10-30 ms lets them "
+          "through (punch)"),
+    PARAM(RACK_P_COMP_RELEASE, "comp_release", "fx.comp.release", 0.01f, 2.0f, 0.15f, PARAM_EXP, "s", 1, NULL,
+          "time to come back when the sound gets quieter: short = louder and denser but pumping, long = smooth"),
+    PARAM(RACK_P_COMP_AUTO_RELEASE, "comp_auto_release", "fx.comp.auto_release", 0.0f, 1.0f, 1.0f, PARAM_INT, "", 0,
+          param_onoff_labels, "two releases at once: a peak is let go at the release time, a dense passage is held "
+          "ten times longer, so the mix does not breathe"),
+    PARAM(RACK_P_COMP_MAKEUP, "comp_makeup", "fx.comp.makeup", -12.0f, 24.0f, 0.0f, PARAM_LIN, "dB", 1, NULL,
+          "gain after the compression, to bring the level back"),
+    PARAM(RACK_P_COMP_AUTO_MAKEUP, "comp_auto_makeup", "fx.comp.auto_makeup", 0.0f, 1.0f, 1.0f, PARAM_INT, "", 0,
+          param_onoff_labels, "adds half of what the threshold and the ratio take off a full-scale sound, so that "
+          "turning the compressor on keeps about the same loudness"),
+    PARAM(RACK_P_COMP_DETECTOR, "comp_detector", "fx.comp.detector", 0.0f, 1.0f, 0.0f, PARAM_INT, "", 0,
+          comp_detector_labels, "what is measured: the peaks (exact, firm) or the RMS over 10 ms (closer to the "
+          "loudness, gentler)"),
+    PARAM(RACK_P_COMP_SIDECHAIN, "comp_sidechain", "fx.comp.sidechain", 20.0f, 500.0f, 60.0f, PARAM_EXP, "Hz", 1, NULL,
+          "the lows below this are not measured (they still play): higher = the kick and the bass pump the mix less"),
 };
 
 static void apply_extra(rack_t *f, int id);
@@ -216,6 +246,7 @@ void rack_init(rack_t *f, float sr, float *mem, size_t mem_floats, float max_del
     f->drive_mix = f->drive_x = 0.0f, f->drive_lev = 1.0f;
     autopan_init(&f->autopan, sr);
     rotary_init(&f->rotary, sr);
+    comp_init(&f->comp, sr);
     f->width_prev = 1.0f;
     f->beat = 0.0f, f->bpm = 120.0f;
     f->glide_k = fm_onepole((float)SYNTH_BLOCK / (0.005f * sr));
@@ -293,7 +324,7 @@ static void set_tape(rack_t *f)
  * values are. */
 static const uint8_t USUAL[RACK_UNITS] = {RACK_OUTFILTER, RACK_CRUSH, RACK_PHASER, RACK_FLANGER, RACK_CHORUS, RACK_ROTARY,
                                           RACK_DELAY, RACK_REVERB, RACK_TAPE, RACK_GAIN, RACK_DRIVE, RACK_EQ, RACK_AUTOPAN,
-                                          RACK_WIDTH, RACK_LIMITER};
+                                          RACK_WIDTH, RACK_COMP, RACK_LIMITER};
 #define USUAL_HEAD 2 /* the output filter and the crush */
 
 static void rack_resolve(rack_t *f)
@@ -347,6 +378,12 @@ static void apply_extra(rack_t *f, int id)
     else if (id == RACK_P_TAPE_MIX)
         return; /* read each block, ramped */
     else if (id == RACK_P_SLOT_8)
+        rack_resolve(f);
+    else if (id >= RACK_P_COMP_MIX)
+        comp_set(&f->comp, p[RACK_P_COMP_MIX], p[RACK_P_COMP_THRESHOLD], p[RACK_P_COMP_RATIO], p[RACK_P_COMP_KNEE],
+                 p[RACK_P_COMP_ATTACK], p[RACK_P_COMP_RELEASE], (int)p[RACK_P_COMP_AUTO_RELEASE], p[RACK_P_COMP_MAKEUP],
+                 (int)p[RACK_P_COMP_AUTO_MAKEUP], (int)p[RACK_P_COMP_DETECTOR], p[RACK_P_COMP_SIDECHAIN]);
+    else if (id == RACK_P_SLOT_16)
         rack_resolve(f);
     else if (id >= RACK_P_ROTARY_MIX)
         rotary_set(&f->rotary, p[RACK_P_ROTARY_MIX], (int)p[RACK_P_ROTARY_SPEED], p[RACK_P_ROTARY_ACCEL],
@@ -641,6 +678,12 @@ DSP_FAST_CODE void rack_process(rack_t *f, float *L, float *R, int n)
             if (f->rotary.mix > 0.0f || f->rotary.mix_prev > 0.0f) { /* off (its default): untouched */
                 flush(f, L, R, n);
                 rotary_process(&f->rotary, L, R, n);
+            }
+            break;
+        case RACK_COMP:
+            if (f->comp.mix > 0.0f || f->comp.mix_prev > 0.0f) { /* off (its default): untouched */
+                flush(f, L, R, n);
+                comp_process(&f->comp, L, R, NULL, NULL, n);
             }
             break;
         case RACK_OUTFILTER:

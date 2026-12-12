@@ -122,7 +122,15 @@ Three tools for ambient and electronica, on any engine:
 | infinite pad | play, then `reverb_freeze` on (CC 69): the tail holds, new notes play dry on top |
 | glue, warmth | `saturation` soft or tube, `saturation_drive` 3–6 dB; tape: `saturation_tone` 8–12 kHz |
 | driven mix | `saturation` tube or hard, `saturation_drive` 12–18 dB |
+| hold a mix together | `comp_mix` 1, `comp_threshold` -18 to -24 dB, `comp_ratio` 2–4, `comp_attack` 10–30 ms (the transients pass), automatic release |
+| tame peaks | `comp_attack` 0.5–1 ms, `comp_ratio` 4–8, `comp_knee` 6 dB (the first half millisecond of a click still passes: the limiter is for that) |
+| parallel (dense but alive) | `comp_mix` 0.3–0.5, `comp_threshold` -36 dB, `comp_ratio` 10, `comp_attack` 1 ms |
+| less pumping from kick and bass | `comp_sidechain` 100–200 Hz |
 | louder, no clipping | `limiter` on, `limiter_gain` 3–6 dB, `limiter_ceiling` -1 dB, `limiter_release` 0.1–0.2 s |
+
+The compressor (`comp_*`, off at `comp_mix` 0) sits after the width and before the limiter by default, like any
+effect of the rack it can be moved. Its automatic make-up adds half of what a full-scale sound would lose: check the
+level after turning it on (`tools/analyze.py`).
 
 Songs also have their own shared reverb (`"reverb"` block); the per-patch bus reverb is for the
 sound itself (and for live play).

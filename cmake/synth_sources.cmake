@@ -54,6 +54,7 @@ set(SYNTH_DSP_SOURCES
   dsp/fx/eq.c
   dsp/fx/spatial.c
   dsp/fx/rotary.c
+  dsp/fx/comp.c
   dsp/fx/limiter.c
   dsp/fx/phaser.c
   dsp/fx/tape.c

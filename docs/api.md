@@ -485,6 +485,15 @@ analog-style chorus/ensemble on short modulated delay lines (mono in, stereo out
 - `void chorus_set(chorus_t *c, chorus_mode_t mode, float mix)` — mix: wet amount 0..1 added to the dry signal (dry stays at unity).
 - `void chorus_process(chorus_t *c, const float *inL, const float *inR, float *outL, float *outR, int n)` — outL/outR may alias inL/inR.
 
+## `dsp/fx/comp.h`
+a stereo compressor for a mix: feed-forward, working on the level in decibels. The level of a key signal (the sound itself, or another one: a kick ducking a bass) is taken through a high-pass (so that the lows do not pump the whole sound), as its peak or its RMS over 10 ms, the louder of the two sides (the stereo image does not move). A gain computer with a soft knee gives the reduction; it is smoothed in decibels with an attack and a release. With the automatic release two followers run together, a quick one for the transients and a slow one for what lasts, and the deeper of the two is applied: a peak is let go at once, a dense passage is held without breathing. Make-up gain (set, or computed from the threshold and the ratio), and a mix for parallel compression. Untouched while its mix is and was 0. Reference: D. Giannoulis, M. Massberg & J. Reiss, "Digital dynamic range compressor design: a tutorial and analysis" (JAES 2012): the log-domain detector, the soft knee, the smooth decoupled ballistics.
+- types: `comp_t`
+- `void comp_init(comp_t *c, float sample_rate)`
+- `void comp_reset(comp_t *c)`
+- `void comp_set(comp_t *c, float mix, float threshold_db, float ratio, float knee_db, float attack_s, float release_s, int auto_release, float makeup_db, int auto_makeup, int detector, float sidechain_hz)` — mix 0..1 (0 off: untouched; 1 all compressed; between: parallel compression); threshold in dBFS; ratio >= 1; knee: width in dB of the soft knee centred on the threshold (0 hard); attack and release in seconds: the tim...
+- `void comp_process(comp_t *c, float *L, float *R, const float *keyL, const float *keyR, int n)` — In place. keyL / keyR: the signal whose level drives the reduction (NULL: L and R themselves).
+- `float comp_reduction_db(const comp_t *c)` — Reduction being applied, in dB (0 none .. negative), for a meter.
+
 ## `dsp/fx/concert.h`
 a concert hall: the early reflections of a shoebox hall by the image-source method (Allen & Berkley, JASA 65(4), 1979), orders 1 and 2, heard by a near-coincident pair of cardioids in the stalls; then a diffuse tail from an 8-line feedback delay network with a Hadamard matrix and per-line absorption filters that set the decay time at low and high frequencies (Jot & Chaigne, AES 90th Convention, 1991), its lines slowly modulated. Wet only, stereo out. Its memory is the caller's (in the reverb, the plate tank's, which this type does not use).
 - types: `concert_t`
@@ -551,7 +560,7 @@ stereo phaser: a chain of first-order all-pass filters (TPT, Zavalishin) whose b
 - `void phaser_process(phaser_t *p, float *L, float *R, int n)` — in place allowed; passes the signal through untouched while the mix is and was 0
 
 ## `dsp/fx/rack.h`
-the synth's effect rack: effects on the bus (phaser, flanger, chorus, tape delay, reverb of four types with its shimmer, tape machine, gain, distortion, a four-band equalizer, an auto-pan, a stereo width, a rotary speaker, and the output filter, crush and limiter of the mix) run in the order of its places, with their parameter descriptors. The delay and the reverb add their wet to the signal; the reverb takes what reaches it, the echoes too when it follows the delay. Delay, reverb, shimmer and tape memory comes from a caller-provided arena; if it is too small the reverb size and the maximum delay time shrink. An effect whose mix stays at 0 is fed silence, then stops being computed after its tail (CPU).
+the synth's effect rack: effects on the bus (phaser, flanger, chorus, tape delay, reverb of four types with its shimmer, tape machine, gain, distortion, a four-band equalizer, an auto-pan, a stereo width, a rotary speaker, a compressor, and the output filter, crush and limiter of the mix) run in the order of its places, with their parameter descriptors. The delay and the reverb add their wet to the signal; the reverb takes what reaches it, the echoes too when it follows the delay. Delay, reverb, shimmer and tape memory comes from a caller-provided arena; if it is too small the reverb size and the maximum delay time shrink. An effect whose mix stays at 0 is fed silence, then stops being computed after its tail (CPU).
 - types: `rack_t`
 - data: `const param_desc_t rack_params[RACK_P_COUNT]`
 - `int rack_slot_param(int k)` — the parameter of place k (0..RACK_UNITS-1)

@@ -89,7 +89,7 @@ enum {
     SYNTH_PARAM_FLANGER_DEPTH,   /* 0 .. 1 */
     SYNTH_PARAM_FLANGER_FEEDBACK, /* -0.9 .. 0.9 */
     /* the effect rack: which effect sits at each place of the bus, in the order the signal goes through */
-    SYNTH_PARAM_FX_SLOT_1,       /* phaser, flanger, chorus, delay, reverb, tape, gain, drive, outfilter, crush, limiter, eq, autopan, width, rotary (default: in that order; the 7th to 15th places: SYNTH_PARAM_FX_SLOT_7 .. _15) */
+    SYNTH_PARAM_FX_SLOT_1,       /* phaser, flanger, chorus, delay, reverb, tape, gain, drive, outfilter, crush, limiter, eq, autopan, width, rotary, comp (default: in that order; the 7th to 15th places: SYNTH_PARAM_FX_SLOT_7 .. _15) */
     SYNTH_PARAM_FX_SLOT_6 = SYNTH_PARAM_FX_SLOT_1 + 5,
     /* tape: wow, flutter, saturation, loss of highs and hiss on the whole signal (a place of the rack) */
     SYNTH_PARAM_TAPE,            /* off, on */
@@ -154,6 +154,19 @@ enum {
     SYNTH_PARAM_ROTARY_SPREAD,   /* 0 (mono) .. 1 (microphones on opposite sides), 0.8 */
     SYNTH_PARAM_ROTARY_SLOW,     /* the horn's slow speed, 0.2 .. 3 Hz (0.8); the drum turns a little slower */
     SYNTH_PARAM_ROTARY_FAST,     /* the horn's fast speed, 2 .. 10 Hz (6.7) */
+    SYNTH_PARAM_FX_SLOT_16,      /* place 16 of the rack (default: none) */
+    /* a compressor (by default after the width, before the limiter); off at mix 0 */
+    SYNTH_PARAM_COMP_MIX,        /* 0 (off, default) .. 1 (all compressed); between: parallel compression */
+    SYNTH_PARAM_COMP_THRESHOLD,  /* -60 .. 0 dBFS (-18) */
+    SYNTH_PARAM_COMP_RATIO,      /* 1 .. 20 (4) */
+    SYNTH_PARAM_COMP_KNEE,       /* 0 (hard) .. 24 dB (6): the width of the soft knee */
+    SYNTH_PARAM_COMP_ATTACK,     /* 0.0001 .. 0.3 s (0.01) */
+    SYNTH_PARAM_COMP_RELEASE,    /* 0.01 .. 2 s (0.15) */
+    SYNTH_PARAM_COMP_AUTO_RELEASE, /* off, on (default): a quick and a slow release together */
+    SYNTH_PARAM_COMP_MAKEUP,     /* -12 .. 24 dB (0) after the compression */
+    SYNTH_PARAM_COMP_AUTO_MAKEUP, /* off, on (default): half the reduction of a full-scale sound added back */
+    SYNTH_PARAM_COMP_DETECTOR,   /* peak (default), rms */
+    SYNTH_PARAM_COMP_SIDECHAIN,  /* 20 .. 500 Hz (60): the lows left out of the measure */
     SYNTH_PARAM_GLOBAL_END
 };
 

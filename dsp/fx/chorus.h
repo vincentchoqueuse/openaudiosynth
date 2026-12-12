@@ -8,7 +8,9 @@
 
 #include "../core/dsp.h"
 
-#define CHORUS_BUF 2048 /* power of 2, >= 20 ms at 96 kHz */
+#ifndef CHORUS_BUF
+#define CHORUS_BUF 2048 /* power of 2, >= 20 ms at 96 kHz; a target may lower it: the longest tap is 6.6 ms */
+#endif
 
 typedef enum { CHORUS_OFF = 0, CHORUS_I, CHORUS_II, CHORUS_I_II, CHORUS_ENSEMBLE, CHORUS_MODE_COUNT } chorus_mode_t;
 

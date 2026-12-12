@@ -49,7 +49,6 @@ patches/ clips/ songs/ controllers/ spec/   # format ouvert OID (patchs, clips d
 docs/           # api.md et catalog.md (générés), architecture, décisions, bench, progress.md
 web/            # browser prototype: wasm (emscripten) + AudioWorklet + Svelte UI (web/README.md)
 oasynth/        # Python package and `oasynth` command: songs as JSON (tracks, mix, patterns, sections, automation), render, listening report (oasynth/README.md); calls the engine through host/oasynth.h
-session/        # Rust crate and `oasession` command: compose by clips and scenes (harmony, Euclidean rhythms, early chord changes, clip envelopes, LFOs), compiled into an oasynth song (session/README.md)
 plugin/         # CLAP plugin (OASynth.clap) and its test host (plugin/README.md); SDK headers in third_party/clap
 examples/ cmake/                     # minimal uses of the API ; toolchain ARM
 target/h745/                         # projet CubeMX (2 cœurs) + app/ (audio du M7) ; target/f746/ prévu
@@ -180,6 +179,7 @@ Détail et historique : `docs/progress.md`.
 - [x] Hôtes en plus de macOS : prototype navigateur (`web/`, wasm + AudioWorklet + Svelte) et plugin CLAP (`plugin/`).
 - Non testé en conditions réelles : `synth_play` avec le MiniLab 3.
 - Composition : projet séparé `~/Code/oacompose` (morceaux en JSON, styles, goûts de l'auteur, skills `compose` et `mix`), qui utilise la commande `oasynth` de ce dépôt par lien direct tant que le format bouge. Ne pas mettre ses morceaux ni ses skills ici ; ici, un seul exemple pour les tests (`oasynth/examples/first_light.json`).
+- Orchestration : projet séparé `~/Code/oasession` (Rust ; harmonie, clips, scènes, arrangement, enveloppes de clip et LFO, compilés en morceau oasynth, rendu par la commande `oasynth`). Moteur et orchestrateur restent séparés : ne pas mettre son code ici.
 - Séquenceur et routage : projet séparé `~/Code/oahub` (DAW MIDI en Rust, clips et scènes, Launchpad X, page iPad, API Python), qui pilote les cartes par le protocole de `docs/link.md`. Ne pas mettre son code ici.
 
 ## Références

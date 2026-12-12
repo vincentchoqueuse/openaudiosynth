@@ -1,6 +1,5 @@
 # builds (recreate with: just setup, or cmake --preset <name>)
 build-*/
-session/target/
 web/ui/dist/
 web/ui/node_modules/
 # environments and caches

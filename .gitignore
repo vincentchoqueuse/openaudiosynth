@@ -5,6 +5,7 @@ web/ui/node_modules/
 # environments and caches
 .venv/
 __pycache__/
+*.egg-info/
 *.pyc
 .DS_Store
 # local Claude Code settings (launch.json is shared)

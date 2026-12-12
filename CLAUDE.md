@@ -48,6 +48,7 @@ tools/          # Python : analyse, validation, règles, index d'API, empreintes
 patches/ clips/ songs/ controllers/ spec/   # format ouvert OID (patchs, clips de démo, morceaux, cartes de contrôleurs, schémas)
 docs/           # api.md et catalog.md (générés), architecture, décisions, bench, progress.md
 web/            # browser prototype: wasm (emscripten) + AudioWorklet + Svelte UI (web/README.md)
+oasynth/        # Python package and `oasynth` command: songs as JSON (tracks, mix, patterns, sections, automation), render, listening report (oasynth/README.md); calls the engine through host/oasynth.h
 plugin/         # CLAP plugin (OASynth.clap) and its test host (plugin/README.md); SDK headers in third_party/clap
 examples/ cmake/                     # minimal uses of the API ; toolchain ARM
 target/h745/                         # projet CubeMX (2 cœurs) + app/ (audio du M7) ; target/f746/ prévu
@@ -120,7 +121,7 @@ just setup        # une fois : venv Python, npm, configuration des presets host,
 just build        # = cmake --build --preset host -j  (régénère aussi docs/catalog.* et docs/api.md)
 just test         # = ctest --preset host
 just check        # tout ce qui doit passer avant de rendre la main (host, Debug, ASan, ARM, wasm)
-just render va_acid_bass / just song NOM                # rendu WAV dans build-host/renders/ et écoute
+just render va_acid_bass / just song FICHIER.json       # rendu WAV dans build-host/renders/ et écoute (morceau : format oasynth)
 just play va      # jouer en temps réel avec le MiniLab
 just golden       # enregistrer un changement de son voulu
 just web          # prototype navigateur (http://localhost:5173) ; just plugin-install : le plugin CLAP
@@ -167,7 +168,7 @@ Détail et historique : `docs/progress.md`.
 - [x] **M4** : `fm6` (32 algorithmes, enveloppes rate/level, keyboard scaling, import sysex).
 - [~] **M5** : MSEG (`dsp/env/mseg`), modulation par part pour tous les moteurs (8 macros, 2 LFO synchronisables, 2 MSEG, 8 routes, `dsp/mod/partmod`), matrice de `wt` ; restent les presets sur carte.
 - [x] Parts multitimbrales (`synth_part_engine`, `synth_part_param`), tempo et horloge MIDI (`dsp/mod/tempo`), delay synchronisé.
-- [~] Table de mixage (`dsp/mix/mixer`, `synth_mixer_attach`, `synth_mix_param`) : une tranche par part et 4 bus, chacun avec son rack d'effets, envois, groupes, sidechain du compresseur ; optionnelle (mémoire fournie par l'hôte, absente de la carte et du plugin). Restent le format de morceau qui la décrit et l'outil de composition.
+- [~] Table de mixage (`dsp/mix/mixer`, `synth_mixer_attach`, `synth_mix_param`) : une tranche par part et 4 bus, chacun avec son rack d'effets, envois, groupes, sidechain du compresseur ; optionnelle (mémoire fournie par l'hôte, absente de la carte et du plugin). Le format de morceau qui la décrit et l'outil de composition : paquet Python `oasynth/` (pistes, bus, master, motifs, sections, automations ; commande `oasynth list | describe | validate | render | analyze | guide` ; rapport d'écoute chiffré), sur la bibliothèque partagée `liboasynth` (`host/oasynth.h`, 16 pistes) ; installé en local, non publié. Restent le skill de composition et le serveur MCP.
 - [x] Lissage commun des paramètres (5 ms, tous moteurs), modulation par voix (`dsp/voice/voicemod`, MSEG et LFO par note, 4 routes), microtonalité (tempéraments, Scala), MPE ; filtre en peigne (`dsp/filter/comb`, dans `wt`). Filtres formant et MS-20 (`dsp/filter/formant`, `scream`, slot commun `vfilter`) dans `va` et `wt`, second filtre de `va` en série ou parallèle, suréchantillonnage partagé `dsp/filter/halfband.h`. Table de filtres morphables (`dsp/filter/morph`, tables classic et growl, drive, suiveur d'enveloppe, boucle de feedback saturée) dans le filtre 1 de `va`.
 - [x] **M6** : effets (chorus, delay, réverb, freeze), saturation et limiteur du master. Rack d'effets à ordre libre (`fx_slot1..16` : phaser, flanger, chorus, delay, réverb, tape, gain, distorsion, égaliseur paramétrique à 4 bandes `dsp/fx/eq`, cabine à haut-parleur rotatif `dsp/fx/rotary`, compresseur `dsp/fx/comp`, et les effets du mix), réverb shimmer, effet tape (`dsp/fx/tape`), dérive lente des macros (`wander`, dans `dsp/mod/partmod`).
 - [~] **M7** : portage H745 ; fait : projet CubeMX, le M7 rend le synthé dans l'interruption audio (`target/h745/app`, `just h745`, `just flash`) ; joue et sonne sur la carte ; sélecteur de presets sur l'écran tactile (M4, boîte aux lettres en SRAM4) ; Ethernet sur le M4 (notes, CC, paramètres, presets, kits d'échantillons ; `docs/link.md` ; essayé sur la carte : les 81 presets joués par le réseau, client Python `tools/board.py`) ; USB MIDI hôte sur le M4 (contrôleur class-compliant, essayé avec un Launch Control ; `board_config.h`) ; potards sur les 8 macros avec reprise douce et vue Contrôles à l'écran (`app/knobs.c`) ; niveau de sortie `BOARD_VOLUME` ; optimisation : plus aucun preset au-delà de 90 % au pire tampon (moyenne 22 %), puis la F746.

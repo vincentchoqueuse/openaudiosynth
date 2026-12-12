@@ -67,6 +67,14 @@ add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/kits/synth_analog.oidk
   COMMAND kit_demo ${CMAKE_BINARY_DIR}/kits DEPENDS kit_demo COMMENT "Recording the demo sample kits")
 add_custom_target(kits_demo ALL DEPENDS ${CMAKE_BINARY_DIR}/kits/synth_analog.oidk)
 
+# The engine as one shared library for scripting hosts (host/oasynth.h, the oasynth Python package): its own build
+# of the DSP with 16 parts, so a song has up to 16 tracks.
+add_library(oasynth SHARED ${SYNTH_DSP_SOURCES} ${SYNTH_HOST_CORE_SOURCES} host/kitfile.c host/wav.c host/oasynth.c)
+target_include_directories(oasynth PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/dsp ${CMAKE_CURRENT_SOURCE_DIR}/host)
+target_compile_definitions(oasynth PRIVATE DSP_HOST SYNTH_PARTS=16)
+target_compile_options(oasynth PRIVATE -fvisibility=hidden)
+set_target_properties(oasynth PROPERTIES LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/oasynth)
+
 add_executable(synth_render host/synth_render.c)
 target_link_libraries(synth_render PRIVATE synth_host_util)
 add_executable(fm6_import host/fm6_import.c)
@@ -173,6 +181,11 @@ if(Python3_FOUND)
            COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/validate.py
                    --catalog-cmd $<TARGET_FILE:synth_catalog>
            WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+  # The oasynth package (songs as JSON) against this build's shared library
+  add_test(NAME oasynth
+           COMMAND ${Python3_EXECUTABLE} -m unittest discover ${CMAKE_CURRENT_SOURCE_DIR}/oasynth/tests)
+  set_tests_properties(oasynth PROPERTIES ENVIRONMENT
+    "PYTHONPATH=${CMAKE_CURRENT_SOURCE_DIR}/oasynth/src;OASYNTH_BUILD=${CMAKE_BINARY_DIR}")
   # Code rules of CLAUDE.md (portable dsp/, no libm/allocation in the audio code, headers, engines registered)
   add_test(NAME rules
            COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_rules.py)

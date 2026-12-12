@@ -12,6 +12,7 @@ default:
 setup:
     [ -d .venv ] || python3 -m venv .venv
     .venv/bin/pip install -q -r tools/requirements.txt
+    .venv/bin/pip install -q -e oasynth
     npm --prefix web/ui install --silent
     cmake --preset host
     cmake --preset debug
@@ -41,11 +42,11 @@ render patch: build
     ./build-host/host/synth_render --patch patches/{{patch}}.json --out build-host/renders/{{patch}}.wav --tail 3
     afplay build-host/renders/{{patch}}.wav
 
-# render a song to build-host/renders/song_<name>.wav (and play it)
-song name: build
+# render a song (oasynth format, oasynth/README.md) to build-host/renders/<name>.wav with its listening report (and play it)
+song file: build
     mkdir -p build-host/renders
-    ./build-host/host/synth_render --song songs/{{name}}.json --out build-host/renders/song_{{name}}.wav
-    afplay build-host/renders/song_{{name}}.wav
+    .venv/bin/oasynth render {{file}} -o build-host/renders/{{file_stem(file)}}.wav --report
+    afplay build-host/renders/{{file_stem(file)}}.wav
 
 # play live with a MIDI controller
 play engine="va": build

@@ -1,0 +1,152 @@
+"""Tests of the oasynth package: the format's errors, the render (deterministic, notes where they are written), the
+mix (levels, mute, buses, sidechain), automation, and the listening report on known signals.
+Run: python -m unittest discover oasynth/tests"""
+import copy
+import math
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+from oasynth import Song, SongError, analyze, load_song, render
+
+SR = 48000
+BASE = {
+    "oasynth": 1, "bpm": 120,
+    "tracks": {"lead": {"patch": "va_saw_pad"}},
+    "master": {"normalize": False, "tail": 1},
+    "patterns": {"one": {"events": [["A3", 0, 2]]}, "none": {"events": [["A3", 100, 1]], "length": 4}},
+    "sections": [{"name": "a", "bars": 1, "play": {"lead": "one"}}],
+}
+
+
+def song(**changes):
+    d = copy.deepcopy(BASE)
+    for k, v in changes.items():
+        d[k] = v
+    return Song(d)
+
+
+def rms_db(x):
+    r = math.sqrt(float(np.mean(np.asarray(x, dtype=np.float64) ** 2)))
+    return 20.0 * math.log10(r) if r > 0 else -200.0
+
+
+class Format(unittest.TestCase):
+    def bad(self, where, **changes):
+        with self.assertRaises(SongError) as c:
+            render(song(**changes), duration=0.2)
+        self.assertIn(where, str(c.exception))
+
+    def test_errors_say_where(self):
+        self.bad("song.oasynth", oasynth=2)
+        self.bad("tracks.lead.patch", tracks={"lead": {"patch": "no_such_patch"}})
+        self.bad("tracks.lead.out", tracks={"lead": {"patch": "va_saw_pad", "out": "nowhere"}})
+        self.bad("tracks.lead.volume", tracks={"lead": {"patch": "va_saw_pad", "volume": 1}})
+        self.bad("sections[0].play.lead", sections=[{"bars": 1, "play": {"lead": "missing"}}])
+        self.bad("tracks.lead.fx[0]", tracks={"lead": {"patch": "va_saw_pad", "fx": [{"wobble": {}}]}})
+        self.bad("tracks.lead.fx.comp.speed", tracks={"lead": {"patch": "va_saw_pad", "fx": [{"comp": {"speed": 1}}]}})
+        self.bad("tracks.lead.set.nothing", tracks={"lead": {"patch": "va_saw_pad", "set": {"nothing": 1}}})
+        self.bad("tracks.lead.macros.Nope", tracks={"lead": {"patch": "va_saw_pad", "macros": {"Nope": 1}}})
+        self.bad("not a note", patterns={"one": {"events": [["H9", 0, 1]]}})
+
+    def test_patterns(self):
+        s = song(patterns={"one": {"notes": "C3 _ - E3+G3!", "step": 0.5}})
+        notes = sorted((n[3], n[1], n[2], n[4]) for n in s.notes)
+        self.assertEqual(notes, [("C3", 0.0, 1.0, 100), ("C3", 2.0, 1.0, 100), ("E3", 1.5, 0.5, 100), ("E3", 3.5, 0.5, 100),
+                                 ("G3", 1.5, 0.5, 127), ("G3", 3.5, 0.5, 127)])
+        s = song(patterns={"one": {"grid": {"C3": "x.X.", "D3": "...o"}}})
+        self.assertEqual(len(s.notes), 12)  # a one-beat grid, four times in the bar
+        self.assertEqual(s.beats, 4.0)
+
+    def test_example(self):
+        s = load_song(Path(__file__).parent.parent / "examples" / "first_light.json")
+        self.assertEqual(s.beats, 64.0)
+        a = render(s, duration=6.0)
+        self.assertEqual(len(a.samples), 6 * SR)
+        self.assertTrue(np.all(np.isfinite(a.samples)))
+        self.assertAlmostEqual(20 * math.log10(float(np.max(np.abs(a.samples)))), -1.0, places=1)
+
+
+class Render(unittest.TestCase):
+    def test_deterministic_and_timed(self):
+        s = song(patterns={"one": {"events": [["A3", 1, 1]]}})
+        a, b = render(s), render(s)
+        self.assertTrue(np.array_equal(a.samples, b.samples))
+        self.assertEqual(len(a.samples), 3 * SR)  # one bar at 120 BPM and its tail
+        self.assertLess(rms_db(a.samples[: int(0.49 * SR)]), -100)  # silent before the note at beat 1 (0.5 s)
+        self.assertGreater(rms_db(a.samples[int(0.6 * SR): SR]), -45)
+
+    def test_level_mute_and_bus(self):
+        ref = rms_db(render(song()).samples)
+        quiet = rms_db(render(song(tracks={"lead": {"patch": "va_saw_pad", "level": -12}})).samples)
+        self.assertAlmostEqual(ref - quiet, 12.0, delta=0.3)
+        self.assertLess(rms_db(render(song(tracks={"lead": {"patch": "va_saw_pad", "mute": True}})).samples), -100)
+        bus = song(tracks={"lead": {"patch": "va_saw_pad", "out": "b"}}, buses={"b": {"level": -6}})
+        self.assertAlmostEqual(ref - rms_db(render(bus).samples), 6.0, delta=0.3)
+        only = song(tracks={"lead": {"patch": "va_saw_pad"}, "other": {"patch": "mono_warm_sub_bass"}})
+        self.assertLess(rms_db(render(only, only="other").samples), -100)  # the other track plays nothing
+
+    def test_pan_and_effect(self):
+        x = render(song(tracks={"lead": {"patch": "va_saw_pad", "pan": 1}})).samples
+        self.assertGreater(rms_db(x[:, 1]) - rms_db(x[:, 0]), 20)
+        dry = render(song()).samples
+        cut = render(song(tracks={"lead": {"patch": "va_saw_pad", "fx": [{"outfilter": {"filter": "lp", "cutoff": 200}}]}})).samples
+        self.assertGreater(analyze(dry, SR)["centroid_hz"], 1.5 * analyze(cut, SR)["centroid_hz"])
+
+    def test_sidechain(self):
+        tracks = {"lead": {"patch": "va_saw_pad", "fx": [{"comp": {"threshold": -40, "ratio": 20, "attack": 0.001}}]},
+                  "kick": {"patch": "drums_analog", "mute": True}}
+        play = {"lead": "one", "kick": "k"}
+        pats = {"one": {"events": [["A3", 0, 4]]}, "k": {"grid": {"kick": "x..."}}, "none": BASE["patterns"]["none"]}
+        free = song(tracks=tracks, patterns=pats, sections=[{"bars": 1, "play": {"lead": "one", "kick": "none"}}])
+        tracks_keyed = copy.deepcopy(tracks)
+        tracks_keyed["lead"]["key"] = "kick"
+        tracks_keyed["lead"]["fx"][0]["comp"]["threshold"] = -40
+        keyed = song(tracks=tracks_keyed, patterns=pats, sections=[{"bars": 1, "play": play}])
+        idle = song(tracks=tracks_keyed, patterns=pats, sections=[{"bars": 1, "play": {"lead": "one", "kick": "none"}}])
+        w = slice(int(1.02 * SR), int(1.08 * SR))  # just after the kick of beat 2... the muted kick is still the key
+        ducked, open_ = rms_db(render(keyed).samples[w]), rms_db(render(idle).samples[w])
+        self.assertGreater(open_ - ducked, 6.0)
+        self.assertTrue(np.all(np.isfinite(render(free).samples)))
+
+    def test_automation(self):
+        auto = [{"track": "lead", "param": "level", "points": [[0, -30], [4, 0]]}]
+        x = render(song(patterns={"one": {"events": [["A3", 0, 4]]}}, automation=auto)).samples
+        rise = rms_db(x[int(1.7 * SR): int(1.9 * SR)]) - rms_db(x[int(0.3 * SR): int(0.5 * SR)])
+        self.assertGreater(rise, 12.0)
+        with self.assertRaises(SongError):
+            render(song(automation=[{"track": "lead", "param": "no_such", "points": [[0, 1]]}]))
+
+
+class Report(unittest.TestCase):
+    def test_sine_levels(self):
+        t = np.arange(10 * SR) / SR
+        x = 0.5 * np.sin(2 * np.pi * 1000 * t)
+        r = analyze(np.stack([x, x], axis=1), SR)
+        self.assertAlmostEqual(r["peak_dbfs"], -6.02, delta=0.05)
+        self.assertAlmostEqual(r["rms_dbfs"], -9.03, delta=0.05)
+        # BS.1770: a 1 kHz sine at -9.03 dBFS RMS on both channels reads -9.03 - 0.691 + 3.01 + the K weighting (0.69 dB)
+        self.assertAlmostEqual(r["loudness_lufs"], -6.0, delta=0.2)
+        self.assertEqual(max(r["bands_dbfs"], key=r["bands_dbfs"].get), "mid")
+        self.assertTrue(any("mono" in f for f in r["findings"]))
+
+    def test_findings(self):
+        rng = np.random.default_rng(1)
+        t = np.arange(4 * SR) / SR
+        self.assertEqual(analyze(np.zeros((SR, 2)), SR)["findings"], ["the sound is silent"])
+        sub = 0.5 * np.sin(2 * np.pi * 40 * t)
+        self.assertTrue(any("sub" in f for f in analyze(sub, SR)["findings"]))
+        x = np.stack([sub, -sub], axis=1)
+        self.assertTrue(any("out of phase" in f for f in analyze(x, SR)["findings"]))
+        clip = np.clip(3 * rng.standard_normal((SR, 2)), -1, 1)
+        self.assertTrue(any("clips" in f for f in analyze(clip, SR)["findings"]))
+        stems = {"a": 0.3 * np.sin(2 * np.pi * 100 * t), "b": 0.25 * np.sin(2 * np.pi * 120 * t), "c": 0.3 * np.sin(2 * np.pi * 3000 * t)}
+        r = analyze(sum(stems.values()), SR, stems=stems)
+        masked = [f for f in r["findings"] if "compete" in f]
+        self.assertEqual(len(masked), 1)
+        self.assertIn("a and b", masked[0])
+
+
+if __name__ == "__main__":
+    unittest.main()

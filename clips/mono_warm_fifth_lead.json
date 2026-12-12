@@ -1,0 +1,45 @@
+{
+  "name": "mono_warm_fifth_lead",
+  "bpm": 96,
+  "length": 8.0,
+  "loop": true,
+  "grid": "1/16",
+  "notes": [
+    {
+      "pitch": 57,
+      "start": 0,
+      "length": 1.5,
+      "velocity": 110
+    },
+    {
+      "pitch": 60,
+      "start": 1.5,
+      "length": 0.5,
+      "velocity": 100
+    },
+    {
+      "pitch": 62,
+      "start": 2,
+      "length": 1.9,
+      "velocity": 105
+    },
+    {
+      "pitch": 57,
+      "start": 4,
+      "length": 1.5,
+      "velocity": 110
+    },
+    {
+      "pitch": 55,
+      "start": 5.5,
+      "length": 0.5,
+      "velocity": 100
+    },
+    {
+      "pitch": 52,
+      "start": 6,
+      "length": 1.9,
+      "velocity": 105
+    }
+  ]
+}

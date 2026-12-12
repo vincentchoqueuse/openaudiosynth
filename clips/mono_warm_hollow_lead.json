@@ -1,0 +1,45 @@
+{
+  "name": "mono_warm_hollow_lead",
+  "bpm": 84,
+  "length": 8.0,
+  "loop": true,
+  "grid": "1/16",
+  "notes": [
+    {
+      "pitch": 57,
+      "start": 0,
+      "length": 2.05,
+      "velocity": 100
+    },
+    {
+      "pitch": 64,
+      "start": 2,
+      "length": 1.05,
+      "velocity": 100
+    },
+    {
+      "pitch": 62,
+      "start": 3,
+      "length": 1.05,
+      "velocity": 95
+    },
+    {
+      "pitch": 60,
+      "start": 4,
+      "length": 2.05,
+      "velocity": 100
+    },
+    {
+      "pitch": 55,
+      "start": 6,
+      "length": 1.05,
+      "velocity": 95
+    },
+    {
+      "pitch": 57,
+      "start": 7,
+      "length": 0.9,
+      "velocity": 100
+    }
+  ]
+}

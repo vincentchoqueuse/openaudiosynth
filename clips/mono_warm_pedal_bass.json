@@ -1,0 +1,27 @@
+{
+  "name": "mono_warm_pedal_bass",
+  "bpm": 80,
+  "length": 8.0,
+  "loop": true,
+  "grid": "1/16",
+  "notes": [
+    {
+      "pitch": 45,
+      "start": 0,
+      "length": 4.1,
+      "velocity": 100
+    },
+    {
+      "pitch": 48,
+      "start": 4,
+      "length": 2.1,
+      "velocity": 100
+    },
+    {
+      "pitch": 43,
+      "start": 6,
+      "length": 1.9,
+      "velocity": 100
+    }
+  ]
+}

@@ -1,0 +1,93 @@
+{
+  "version": 2,
+  "engine": "mono",
+  "name": "mono_warm_sub_bass",
+  "description": "A round, warm sub bass: a triangle at 32' under a square at 16', the ladder almost closed with its stages saturating, hardly any contour. All fundamental, a little wood from the square.",
+  "tags": [
+    "bass",
+    "warm",
+    "dark",
+    "sustained"
+  ],
+  "osc1": {
+    "octave": "32",
+    "waveform": "tri",
+    "level": 0.9
+  },
+  "osc2": {
+    "octave": "16",
+    "waveform": "square",
+    "level": 0.45,
+    "detune": 0.03
+  },
+  "osc3": {
+    "octave": "32",
+    "waveform": "saw",
+    "level": 0.3,
+    "detune": -0.04
+  },
+  "filter": {
+    "drive": 0.55,
+    "cutoff": 190,
+    "resonance": 0.1,
+    "envelope_amount": 1.6,
+    "keytrack": 0.5,
+    "saturation": "stages"
+  },
+  "filter_env": {
+    "attack": 0.001,
+    "decay": 0.3,
+    "sustain": 0.3
+  },
+  "amp": {
+    "attack": 0.002,
+    "decay": 0.5,
+    "sustain": 0.9,
+    "velocity": 0.3
+  },
+  "env": {
+    "release_switch": "on"
+  },
+  "voice": {
+    "mode": "legato",
+    "drift": 2,
+    "priority": "low"
+  },
+  "output": {
+    "volume": 14
+  },
+  "macros": [
+    {
+      "name": "Brightness",
+      "value": 0.3,
+      "targets": [
+        {
+          "param": "filter.cutoff",
+          "from": 90,
+          "to": 600
+        },
+        {
+          "param": "filter.envelope_amount",
+          "from": 1.0,
+          "to": 3.0
+        }
+      ]
+    },
+    {
+      "name": "Growl",
+      "value": 0.3,
+      "targets": [
+        {
+          "param": "filter.drive",
+          "from": 0.3,
+          "to": 0.9
+        },
+        {
+          "param": "filter.resonance",
+          "from": 0.05,
+          "to": 0.4
+        }
+      ]
+    }
+  ]
+}

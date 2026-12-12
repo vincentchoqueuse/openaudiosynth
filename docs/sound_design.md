@@ -51,6 +51,8 @@ leave headroom.
 - `va_swarm_pad` — 2 x 7-saw unison (one octave apart, spread wide), per-voice motion + LFOs 2–4.
 - `va_saw_drone`, `va_soft_bell`, `va_air` — drone, glass bells, breathing hiss.
 
+- **Warm monosynth bass or lead** (`mono_warm_*`): two or three oscillators a few cents apart, `mixer_drive` 0.5-0.9, `stage_saturation` stages, cutoff low (150-300 Hz for a bass, 500-800 Hz for a lead) with a contour of 2-3 octaves, emphasis under 0.3, drift 3-5 cents. For more weight feed some of the output back (`feedback` 0.2-0.4) and keep `volume` near 0-4 dB: the loop's gain follows the volume; take the loudness from the master.
+
 ## Reading a patch (tools/patch_view.py)
 
 `python3 tools/patch_view.py patches/<name>.json --html [--render]`: every setting in its unit with its help,

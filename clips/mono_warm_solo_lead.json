@@ -1,0 +1,63 @@
+{
+  "name": "mono_warm_solo_lead",
+  "bpm": 92,
+  "length": 8.0,
+  "loop": true,
+  "grid": "1/16",
+  "notes": [
+    {
+      "pitch": 64,
+      "start": 0,
+      "length": 1.05,
+      "velocity": 100
+    },
+    {
+      "pitch": 67,
+      "start": 1,
+      "length": 0.55,
+      "velocity": 95
+    },
+    {
+      "pitch": 69,
+      "start": 1.5,
+      "length": 1.05,
+      "velocity": 100
+    },
+    {
+      "pitch": 71,
+      "start": 2.5,
+      "length": 0.55,
+      "velocity": 95
+    },
+    {
+      "pitch": 74,
+      "start": 3,
+      "length": 1.9,
+      "velocity": 110
+    },
+    {
+      "pitch": 72,
+      "start": 5,
+      "length": 0.55,
+      "velocity": 95
+    },
+    {
+      "pitch": 71,
+      "start": 5.5,
+      "length": 0.55,
+      "velocity": 95
+    },
+    {
+      "pitch": 69,
+      "start": 6,
+      "length": 1.05,
+      "velocity": 100
+    },
+    {
+      "pitch": 64,
+      "start": 7,
+      "length": 0.9,
+      "velocity": 90
+    }
+  ]
+}

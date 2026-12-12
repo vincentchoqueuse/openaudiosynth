@@ -4,6 +4,7 @@
  * effect chain as stages and the CCs the synth handles itself, for UIs and catalogs. synth.c reads them through
  * synth_global_param and synth_part_param_info. */
 #include "global_params.h"
+#include "core/fastmath.h"
 #include "fx/rack.h"
 #include "mod/notefx.h"
 #include "mod/partmod.h"
@@ -126,6 +127,33 @@ const param_desc_t *synth_global_param(int index)
     if (index >= SYNTH_PARAM_PHASER_MIX - SYNTH_PARAM_GLOBAL && index < SYNTH_GLOBAL_COUNT)
         return &rack_params[rack_index(SYNTH_PARAM_GLOBAL + index)];
     return 0;
+}
+
+int synth_rack_apply(rack_t *fx, int id, float norm)
+{
+    if (id == SYNTH_PARAM_OUT_FILTER || id == SYNTH_PARAM_OUT_CUTOFF || id == SYNTH_PARAM_OUT_RESO) {
+        busfx_filter_t *f = &fx->outf;
+        const float v = param_from_norm(synth_global_param(id - SYNTH_PARAM_GLOBAL), norm);
+        if (id == SYNTH_PARAM_OUT_FILTER)
+            busfx_filter_set(f, (int)v, f->cutoff, f->q);
+        else if (id == SYNTH_PARAM_OUT_CUTOFF)
+            busfx_filter_set(f, f->mode, v, f->q);
+        else
+            busfx_filter_set(f, f->mode, f->cutoff, 0.5f * fm_exp2(4.3f * v)); /* 0.5 .. ~10 */
+    } else if (id == SYNTH_PARAM_CRUSH_BITS || id == SYNTH_PARAM_CRUSH_RATE) {
+        busfx_crush_t *c = &fx->crush;
+        const float v = param_from_norm(synth_global_param(id - SYNTH_PARAM_GLOBAL), norm);
+        busfx_crush_set(c, id == SYNTH_PARAM_CRUSH_BITS ? (int)v : c->bits, id == SYNTH_PARAM_CRUSH_RATE ? v : c->rate);
+    } else if (id >= SYNTH_PARAM_LIMITER && id <= SYNTH_PARAM_LIMITER_RELEASE) {
+        busfx_lim_t *l = &fx->lim;
+        const float v = param_from_norm(synth_global_param(id - SYNTH_PARAM_GLOBAL), norm);
+        busfx_lim_set(l, id == SYNTH_PARAM_LIMITER ? (int)v : l->on, id == SYNTH_PARAM_LIMITER_GAIN ? v : l->gain,
+                      id == SYNTH_PARAM_LIMITER_CEILING ? v : l->ceiling, id == SYNTH_PARAM_LIMITER_RELEASE ? v : l->release);
+    } else if ((id >= SYNTH_PARAM_CHORUS_MODE && id < SYNTH_PARAM_TEMPO) || (id >= SYNTH_PARAM_PHASER_MIX && id < SYNTH_PARAM_GLOBAL_END))
+        rack_set_param(fx, rack_index(id), norm);
+    else
+        return 0;
+    return 1;
 }
 
 /* Mixer strip of a part. Defaults: 0 dB, centre, send 1 = exactly the single-engine path of old. */

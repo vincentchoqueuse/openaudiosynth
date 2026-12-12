@@ -170,6 +170,19 @@
         "dynamics_max": {"type": "int", "range": [1, 127], "default": 127, "realtime": false, "role": "event.dynamics.max", "help": "the loudest velocity a note can have"}
     }
   },
+  "mixer": {
+    "description": "optional mixing desk around the parts (synth_mixer_attach): a strip per part (8) and 4 buses, each with an effect rack of its own that takes the effect parameters of 'global' (chorus .. limiter, comp, eq, the places fx_slot1..) and delay_sync; a strip goes through its rack, its fader (part_level, part_pan, part_mute), then to the master or a bus, and to any bus by a send; a bus goes through its rack and its level into the master, whose effects are those of 'global'; these are the channel parameters (synth_mix_param)",
+    "params": {
+        "mix_level": {"type": "float", "range": [-60, 12], "default": 0, "unit": "dB", "realtime": true, "role": "mix.level", "help": "a bus: its level into the master (a strip's level is its part's: part_level)"},
+        "mix_mute": {"type": "enum", "choices": ["off", "on"], "default": "off", "realtime": false, "role": "mix.mute", "help": "a bus: silent (a strip's mute is its part's: part_mute)"},
+        "mix_out": {"type": "enum", "choices": ["master", "bus1", "bus2", "bus3", "bus4"], "default": "master", "realtime": false, "role": "mix.out", "help": "a strip: where it goes after its fader, the master or a bus (a group: drums, voices); set it before playing, the change is not faded"},
+        "mix_key": {"type": "int", "range": [0, 8], "default": 0, "realtime": false, "role": "mix.key", "help": "what the channel's compressor listens to: 0 its own signal, n the sound of part n (a kick: the channel is turned down on every hit, the sidechain)"},
+        "mix_send1": {"type": "float", "range": [0, 1], "default": 0, "realtime": true, "role": "mix.send1", "help": "a strip: how much of it, after its fader, also goes to bus 1 (a gain: 1 = as loud as on its output)"},
+        "mix_send2": {"type": "float", "range": [0, 1], "default": 0, "realtime": true, "role": "mix.send2", "help": "a strip: how much of it, after its fader, also goes to bus 2 (a gain: 1 = as loud as on its output)"},
+        "mix_send3": {"type": "float", "range": [0, 1], "default": 0, "realtime": true, "role": "mix.send3", "help": "a strip: how much of it, after its fader, also goes to bus 3 (a gain: 1 = as loud as on its output)"},
+        "mix_send4": {"type": "float", "range": [0, 1], "default": 0, "realtime": true, "role": "mix.send4", "help": "a strip: how much of it, after its fader, also goes to bus 4 (a gain: 1 = as loud as on its output)"}
+    }
+  },
   "modulation": {
     "description": "per part, every engine: 8 macros, 2 LFOs (free or tempo-synced), 2 MSEGs, MIDI sources, 8 routes onto the engine's realtime parameters (amount in fractions of the destination's range); route destinations are engine parameter names",
     "params": {

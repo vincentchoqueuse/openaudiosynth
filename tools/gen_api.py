@@ -13,7 +13,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "docs", "api.md")
-ORDER = ["dsp/synth.h", "dsp/core", "dsp/osc", "dsp/filter", "dsp/env", "dsp/mod", "dsp/voice", "dsp/fx",
+ORDER = ["dsp/synth.h", "dsp/core", "dsp/osc", "dsp/filter", "dsp/env", "dsp/mod", "dsp/voice", "dsp/fx", "dsp/mix",
          "dsp/engines", "dsp", "midi"]
 
 

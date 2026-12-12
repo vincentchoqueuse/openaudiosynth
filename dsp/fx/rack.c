@@ -247,6 +247,7 @@ void rack_init(rack_t *f, float sr, float *mem, size_t mem_floats, float max_del
     autopan_init(&f->autopan, sr);
     rotary_init(&f->rotary, sr);
     comp_init(&f->comp, sr);
+    f->keyL = f->keyR = NULL;
     f->width_prev = 1.0f;
     f->beat = 0.0f, f->bpm = 120.0f;
     f->glide_k = fm_onepole((float)SYNTH_BLOCK / (0.005f * sr));
@@ -448,6 +449,16 @@ void rack_recover(rack_t *f, float *mem, size_t mem_floats, float max_delay_s, f
     busfx_filter_reset(&f->outf);
     busfx_crush_reset(&f->crush);
     busfx_lim_reset(&f->lim);
+}
+
+void rack_tempo(rack_t *f, const tempo_t *t, int delay_div)
+{
+    if (delay_div > 0) { /* echo time follows the tempo */
+        const float sec = dsp_clampf(tempo_div_seconds(t, delay_div), 0.02f, 2.0f);
+        if (dsp_absf(sec - f->p[RACK_P_DELAY_TIME]) > 1e-4f)
+            rack_set_param(f, RACK_P_DELAY_TIME, param_to_norm(&rack_params[RACK_P_DELAY_TIME], sec));
+    }
+    f->beat = t->beat, f->bpm = t->bpm; /* the auto-pan on the tempo's grid */
 }
 
 static void apply(rack_t *f)
@@ -683,7 +694,7 @@ DSP_FAST_CODE void rack_process(rack_t *f, float *L, float *R, int n)
         case RACK_COMP:
             if (f->comp.mix > 0.0f || f->comp.mix_prev > 0.0f) { /* off (its default): untouched */
                 flush(f, L, R, n);
-                comp_process(&f->comp, L, R, NULL, NULL, n);
+                comp_process(&f->comp, L, R, f->keyL, f->keyR, n);
             }
             break;
         case RACK_OUTFILTER:

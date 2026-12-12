@@ -61,6 +61,7 @@ set(SYNTH_DSP_SOURCES
   dsp/fx/flanger.c
   dsp/fx/busfx.c
   dsp/fx/rack.c
+  dsp/mix/mixer.c
   dsp/synth.c
 )
 set(SYNTH_MIDI_SOURCES

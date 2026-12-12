@@ -218,6 +218,29 @@ enum {
  * help in docs/catalog.md ("macro1", "mlfo1_sync", "mseg1_t2", "route1_destination"...). */
 #define SYNTH_MOD_PARAM 1024
 
+/* ---- Mixer (optional) ----
+ * A mixing desk around the parts, for a host that plays several instruments together (a song): each part gets a
+ * strip with an effect rack of its own, and SYNTH_MIX_BUSES buses with theirs collect groups and sends; the synth's
+ * own effects (the SYNTH_PARAM_* above) and master level follow, as the master of the desk. A strip: the part
+ * through its rack, then its fader (SYNTH_PART_LEVEL, PAN, MUTE), then to the master (through SYNTH_PART_FX_SEND, as
+ * without the mixer) or to a bus, and to any bus by a send. A bus: what it got through its rack, its level, into the
+ * master. The compressor of a channel can listen to a part instead of itself (SYNTH_MIX_KEY). It lives in memory the
+ * caller gives (synth_mixer_attach); without it the synth runs as before, and synth_mix_param does nothing. */
+#ifndef SYNTH_MIX_BUSES
+#define SYNTH_MIX_BUSES 4 /* 1 .. 8 */
+#endif
+#define SYNTH_MIX_STRIP(part) (part)   /* channel numbers for synth_mix_param: the strip of a part, 0 .. SYNTH_PARTS - 1 */
+#define SYNTH_MIX_BUS(bus) (64 + (bus)) /* a bus, 0 .. SYNTH_MIX_BUSES - 1 */
+#define SYNTH_MIX_PARAM 2048
+enum {
+    SYNTH_MIX_LEVEL = SYNTH_MIX_PARAM, /* a bus: -60 .. +12 dB into the master, default 0 */
+    SYNTH_MIX_MUTE,                    /* a bus: off / on */
+    SYNTH_MIX_OUT,                     /* a strip: master (default), bus1 .. (not faded: set it before playing) */
+    SYNTH_MIX_KEY,                     /* what the channel's compressor listens to: 0 itself (default), n part n */
+    SYNTH_MIX_SEND_1,                  /* a strip: 0 (default) .. 1 of it, after the fader, also into bus 1 .. */
+    SYNTH_MIX_PARAM_END = SYNTH_MIX_SEND_1 + SYNTH_MIX_BUSES
+};
+
 /* ---- Instances ----
  * Every function takes the instance it acts on. An instance lives in memory the caller provides (dsp/ never
  * allocates): synth_create places one in synth_size() bytes (a plugin: one per plugin instance); synth_default
@@ -251,6 +274,19 @@ void synth_part_param(synth_t *s, int part, int id, float value);
  * NULL) or synth_init is called. Notes sounding on the part stop at once. Invalid kits are ignored (no
  * samples). synth_init removes every part's kit. */
 void synth_part_kit(synth_t *s, int part, const void *kit, size_t bytes);
+
+/* Bytes the mixer of an instance needs (several megabytes: a full effect memory per strip and per bus). */
+size_t synth_mixer_size(void);
+/* Gives the instance its mixer, placed in mem (synth_mixer_size() bytes, 16-byte aligned, valid as long as the
+ * instance is used) and at its defaults: every strip to the master, racks off, so the sound is the same (to the last
+ * bit or two) until something is set. NULL takes it away. Returns 1 if the instance has a mixer afterwards. Not while another thread
+ * renders. synth_init puts an attached mixer back to its defaults; synth_create starts without one. */
+int synth_mixer_attach(synth_t *s, void *mem, size_t bytes);
+/* Sets a parameter of a mixer channel (SYNTH_MIX_STRIP(part), SYNTH_MIX_BUS(bus)): a SYNTH_MIX_* id, an effect of
+ * its rack by the same id as the synth's (SYNTH_PARAM_CHORUS_MODE .. SYNTH_PARAM_REVERB_FREEZE,
+ * SYNTH_PARAM_DELAY_SYNC, SYNTH_PARAM_OUT_FILTER .. SYNTH_PARAM_CRUSH_RATE, SYNTH_PARAM_LIMITER and above); value
+ * normalized in [0, 1] like synth_set_param. Ignored without a mixer. */
+void synth_mix_param(synth_t *s, int channel, int id, float value);
 
 /* Initializes all state (no allocation). Default engine: SYNTH_ENGINE_VA (the first engine of the build if it has
  * no va), effects off. The sample rate is taken between SYNTH_SR_MIN and SYNTH_SR_MAX (48 kHz if it is not a positive

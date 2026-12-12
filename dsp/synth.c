@@ -15,6 +15,7 @@
 #include "engines/registry.h"
 #include "filter/dcblock.h"
 #include "fx/rack.h"
+#include "mix/mixer.h"
 #include "mod/notefx.h"
 #include "mod/partmod.h"
 #include "mod/tempo.h"
@@ -54,12 +55,12 @@ _Static_assert((SYNTH_EVQ_SIZE & (SYNTH_EVQ_SIZE - 1)) == 0 && SYNTH_EVQ_SIZE >=
 #define DSP_LARGE_DATA
 #endif
 
-enum { EV_MIDI = 0, EV_PARAM, EV_ENGINE };
+enum { EV_MIDI = 0, EV_PARAM, EV_ENGINE, EV_MIX };
 #define SWITCH_BLOCKS 16 /* an engine switch waits this many blocks at most for its voices' 3 ms fade */
 
 typedef struct {
     uint32_t time; /* in samples, synth_render clock */
-    uint8_t type, len, part;
+    uint8_t type, len, part; /* part: a mixer channel for EV_MIX */
     uint8_t data[3];
     int16_t id;
     float value;
@@ -104,6 +105,7 @@ struct synth {
     int out_pos;
 
     rack_t fx; /* the effect rack */
+    mixer_t *mix; /* strips and buses around the parts (synth_mixer_attach), NULL none */
     tempo_t tempo;
     int delay_sync; /* division index, 0 = off */
     int tuning, tuning_root;
@@ -540,20 +542,7 @@ static void global_apply(synth_t *s, int id, float norm)
 {
     if (id == SYNTH_PARAM_MASTER_DB)
         s->master_db = param_from_norm(synth_global_param(SYNTH_PARAM_MASTER_DB - SYNTH_PARAM_GLOBAL), norm);
-    else if (id == SYNTH_PARAM_OUT_FILTER || id == SYNTH_PARAM_OUT_CUTOFF || id == SYNTH_PARAM_OUT_RESO) {
-        busfx_filter_t *f = &s->fx.outf;
-        const float v = param_from_norm(synth_global_param(id - SYNTH_PARAM_GLOBAL), norm);
-        if (id == SYNTH_PARAM_OUT_FILTER)
-            busfx_filter_set(f, (int)v, f->cutoff, f->q);
-        else if (id == SYNTH_PARAM_OUT_CUTOFF)
-            busfx_filter_set(f, f->mode, v, f->q);
-        else
-            busfx_filter_set(f, f->mode, f->cutoff, 0.5f * fm_exp2(4.3f * v)); /* 0.5 .. ~10 */
-    } else if (id == SYNTH_PARAM_CRUSH_BITS || id == SYNTH_PARAM_CRUSH_RATE) {
-        busfx_crush_t *c = &s->fx.crush;
-        const float v = param_from_norm(synth_global_param(id - SYNTH_PARAM_GLOBAL), norm);
-        busfx_crush_set(c, id == SYNTH_PARAM_CRUSH_BITS ? (int)v : c->bits, id == SYNTH_PARAM_CRUSH_RATE ? v : c->rate);
-    } else if (id >= SYNTH_PARAM_SATURATION && id <= SYNTH_PARAM_SATURATION_TONE) {
+    else if (id >= SYNTH_PARAM_SATURATION && id <= SYNTH_PARAM_SATURATION_TONE) {
         /* the master's saturation of older patches and of the API: the rack's distortion in that mode, all wet, its
          * drive 9 dB higher and its level 9 dB lower (the saturation scaled the mix up to a voice's peak and back) */
         float sat[3]; /* mode, drive, tone: the one being set from norm (a macro may hold it), the others as set */
@@ -579,13 +568,8 @@ static void global_apply(synth_t *s, int id, float norm)
             if (!s->gheld[g])
                 rack_set_param(&s->fx, r, s->gbase[g]);
         }
-    } else if (id >= SYNTH_PARAM_LIMITER && id <= SYNTH_PARAM_LIMITER_RELEASE) {
-        busfx_lim_t *l = &s->fx.lim;
-        const float v = param_from_norm(synth_global_param(id - SYNTH_PARAM_GLOBAL), norm);
-        busfx_lim_set(l, id == SYNTH_PARAM_LIMITER ? (int)v : l->on, id == SYNTH_PARAM_LIMITER_GAIN ? v : l->gain,
-                      id == SYNTH_PARAM_LIMITER_CEILING ? v : l->ceiling, id == SYNTH_PARAM_LIMITER_RELEASE ? v : l->release);
     } else
-        rack_set_param(&s->fx, rack_index(id), norm);
+        synth_rack_apply(&s->fx, id, norm);
 }
 
 /* a new value for the master or an effect (event, effect CC): kept as the base, applied unless a macro holds it */
@@ -637,6 +621,13 @@ static void ev_process(synth_t *s, uint32_t t0)
         const synth_event_t *ev = &s->evq[s->ev_head];
         if ((int32_t)(ev->time - t0) >= SYNTH_BLOCK)
             break; /* not due yet: keep the order */
+        if (ev->type == EV_MIX) { /* (its part is a channel number) */
+            if (s->mix)
+                mixer_set(s->mix, ev->part, ev->id, ev->value);
+            s->ev_head = (s->ev_head + 1) & (SYNTH_EVQ_SIZE - 1);
+            s->ev_count--;
+            continue;
+        }
         synth_part_t *pt = &s->part[ev->part];
         switch (ev->type) {
         case EV_MIDI: {
@@ -692,15 +683,6 @@ static inline float softclip(float x)
     return x < 0.0f ? -y : y;
 }
 
-/* 1 if every sample of the stereo block is finite: x * 0 is 0 for any finite x, NaN for NaN and Inf */
-static inline int block_finite(const float *L, const float *R, int n)
-{
-    float z = 0.0f;
-    for (int i = 0; i < n; i++)
-        z += L[i] * 0.0f + R[i] * 0.0f;
-    return z == 0.0f;
-}
-
 /* The effects and the master filters got a non-finite value: emptied (delay lines, reverb), settings kept. */
 static void fx_recover(synth_t *s)
 {
@@ -710,12 +692,11 @@ static void fx_recover(synth_t *s)
     s->nan_count++;
 }
 
-/* Renders part pt and mixes it: send x signal into (busL, busR), (1 - send) x signal into (dryL, dryR).
- * Returns 1 if something went around the bus. */
-static DSP_FAST_CODE int part_render(synth_t *s, synth_part_t *pt, float *busL, float *busR, float *dryL, float *dryR)
+/* Part pt as its engine gives it, into L and R: its note effects and modulation for this block, its voices (checked:
+ * silent if not finite), and its engine switched once the old one has faded. */
+static DSP_FAST_CODE void part_raw(synth_t *s, synth_part_t *pt, float *L, float *R)
 {
     const int n = SYNTH_BLOCK;
-    float L[SYNTH_BLOCK], R[SYNTH_BLOCK];
     for (int i = 0; i < n; i++)
         L[i] = R[i] = 0.0f;
     if (!pt->switching) /* the arpeggiator's steps of this block reach the engine before it renders */
@@ -724,7 +705,7 @@ static DSP_FAST_CODE int part_render(synth_t *s, synth_part_t *pt, float *busL, 
     if (pt->ops->tempo)
         pt->ops->tempo(&pt->eng, s->tempo.bpm, s->tempo.beat);
     pt->ops->render(&pt->eng, L, R);
-    if (!block_finite(L, R, n)) { /* every build: one bad voice must not silence the synth for good */
+    if (!dsp_block_finite(L, R, n)) { /* every build: one bad voice must not silence the synth for good */
         for (int i = 0; i < n; i++)
             L[i] = R[i] = 0.0f;
         part_recover(s, pt);
@@ -739,13 +720,20 @@ static DSP_FAST_CODE int part_render(synth_t *s, synth_part_t *pt, float *busL, 
         engine_start(s, pt, pt->next_engine);
         pt->switching = 0;
     }
+}
+
+/* Mixes a part's block: its fader, then send x signal into (busL, busR), (1 - send) x signal into (dryL, dryR).
+ * Returns 1 if something went around the bus. */
+static DSP_FAST_CODE int part_mix(synth_part_t *pt, float send, const float *L, const float *R, float *busL,
+                                  float *busR, float *dryL, float *dryR)
+{
+    const int n = SYNTH_BLOCK;
     /* level (smoothed, mute = silent) and balance: centre keeps both sides at gain 1 */
     const float target = part_p(pt, SYNTH_PART_MUTE) > 0.5f ? 0.0f : fm_db2lin(part_p(pt, SYNTH_PART_LEVEL));
     const float g0 = pt->gain_prev, g1 = smooth_next(&pt->gain, target);
     pt->gain_prev = g1;
     const float pan = part_p(pt, SYNTH_PART_PAN);
     const float bl = pan > 0.0f ? 1.0f - pan : 1.0f, br = pan < 0.0f ? 1.0f + pan : 1.0f;
-    const float send = part_p(pt, SYNTH_PART_FX_SEND);
     const float dg = (g1 - g0) / (float)n;
     float g = g0;
     if (send >= 1.0f) {
@@ -766,6 +754,53 @@ static DSP_FAST_CODE int part_render(synth_t *s, synth_part_t *pt, float *busL, 
     return 1;
 }
 
+/* Renders part pt and mixes it (no mixer): returns 1 if something went around the bus. */
+static DSP_FAST_CODE int part_render(synth_t *s, synth_part_t *pt, float *busL, float *busR, float *dryL, float *dryR)
+{
+    float L[SYNTH_BLOCK], R[SYNTH_BLOCK];
+    part_raw(s, pt, L, R);
+    return part_mix(pt, part_p(pt, SYNTH_PART_FX_SEND), L, R, busL, busR, dryL, dryR);
+}
+
+/* The parts through the mixer: every part rendered first (the keys), then each through its strip's rack, its fader,
+ * and to a bus or the master; the buses join the master's input. Returns 1 if something went around the bus. */
+static DSP_FAST_CODE int parts_mixed(synth_t *s, float *busL, float *busR, float *dryL, float *dryR)
+{
+    const int n = SYNTH_BLOCK;
+    mixer_t *m = s->mix;
+    int has_dry = 0;
+    mixer_begin(m, &s->tempo);
+    for (int k = 0; k < SYNTH_PARTS; k++)
+        if (s->part[k].ops)
+            part_raw(s, &s->part[k], mixer_raw(m, k, 0), mixer_raw(m, k, 1));
+    for (int k = 0; k < SYNTH_PARTS; k++) {
+        synth_part_t *pt = &s->part[k];
+        if (!pt->ops)
+            continue;
+        float L[SYNTH_BLOCK], R[SYNTH_BLOCK], fl[SYNTH_BLOCK], fr[SYNTH_BLOCK];
+        mixer_strip(m, k, L, R);
+        for (int i = 0; i < n; i++)
+            fl[i] = fr[i] = 0.0f;
+        part_mix(pt, 1.0f, L, R, fl, fr, NULL, NULL); /* the fader alone, into fl and fr */
+        if (!mixer_route(m, k, fl, fr))
+            continue;
+        const float send = part_p(pt, SYNTH_PART_FX_SEND); /* to the master, as without the mixer */
+        if (send >= 1.0f) {
+            for (int i = 0; i < n; i++)
+                busL[i] += fl[i], busR[i] += fr[i];
+        } else {
+            const float dry = 1.0f - send;
+            for (int i = 0; i < n; i++) {
+                busL[i] += send * fl[i], busR[i] += send * fr[i];
+                dryL[i] += dry * fl[i], dryR[i] += dry * fr[i];
+            }
+            has_dry = 1;
+        }
+    }
+    mixer_buses(m, busL, busR);
+    return has_dry;
+}
+
 static DSP_FAST_CODE void render_block(synth_t *s)
 {
     const int n = SYNTH_BLOCK;
@@ -775,25 +810,23 @@ static DSP_FAST_CODE void render_block(synth_t *s)
     ev_process(s, s->time_rendered);
     global_targets(s);
     tempo_advance(&s->tempo, n);
-    if (s->delay_sync > 0) { /* echo time follows the tempo */
-        const float sec = dsp_clampf(tempo_div_seconds(&s->tempo, s->delay_sync), 0.02f, 2.0f);
-        if (dsp_absf(sec - s->fx.p[RACK_P_DELAY_TIME]) > 1e-4f)
-            rack_set_param(&s->fx, RACK_P_DELAY_TIME, param_to_norm(&rack_params[RACK_P_DELAY_TIME], sec));
-    }
+    rack_tempo(&s->fx, &s->tempo, s->delay_sync);
 
     for (int i = 0; i < n; i++)
         L[i] = R[i] = dryL[i] = dryR[i] = 0.0f;
     int has_dry = 0;
-    for (int k = 0; k < SYNTH_PARTS; k++)
-        if (s->part[k].ops)
-            has_dry |= part_render(s, &s->part[k], L, R, dryL, dryR);
+    if (s->mix)
+        has_dry = parts_mixed(s, L, R, dryL, dryR);
+    else
+        for (int k = 0; k < SYNTH_PARTS; k++)
+            if (s->part[k].ops)
+                has_dry |= part_render(s, &s->part[k], L, R, dryL, dryR);
 
-    s->fx.beat = s->tempo.beat, s->fx.bpm = s->tempo.bpm; /* the auto-pan on the tempo's grid */
     rack_process(&s->fx, L, R, n);
     if (has_dry)
         for (int i = 0; i < n; i++)
             L[i] += dryL[i], R[i] += dryR[i];
-    if (!block_finite(L, R, n)) { /* the parts are checked: an effect went wrong on its own */
+    if (!dsp_block_finite(L, R, n)) { /* the parts are checked: an effect went wrong on its own */
         for (int i = 0; i < n; i++)
             L[i] = R[i] = 0.0f;
         fx_recover(s);
@@ -846,6 +879,7 @@ synth_t *synth_create(void *mem, size_t bytes, float sample_rate)
         return 0;
     synth_t *s = mem;
     s->fx_mem = (float *)((uint8_t *)mem + SYNTH_STATE_BYTES);
+    s->mix = NULL;
     synth_init(s, sample_rate);
     return s;
 }
@@ -895,6 +929,8 @@ void synth_init(synth_t *s, float sample_rate)
         if (pm_global_target(SYNTH_PARAM_GLOBAL + g) && g > RACK_P_BUS_COUNT)
             global_apply(s, SYNTH_PARAM_GLOBAL + g, s->gbase[g]); /* the output filter's defaults */
     }
+    if (s->mix)
+        mixer_init(s->mix, sample_rate);
     smooth_init(&s->master, 0.005f, sample_rate / (float)SYNTH_BLOCK, fm_db2lin(s->master_db));
     s->master_prev = s->master.y;
     dcblock_init(&s->dc[0], sample_rate);
@@ -964,6 +1000,28 @@ void synth_part_param(synth_t *s, int part, int id, float value)
 }
 
 void synth_set_param(synth_t *s, int id, float value) { synth_part_param(s, 0, id, value); }
+
+size_t synth_mixer_size(void) { return mixer_size(SYNTH_FX_MEM_FLOATS); }
+
+int synth_mixer_attach(synth_t *s, void *mem, size_t bytes)
+{
+    s->mix = mem ? mixer_place(mem, bytes, s->sr, SYNTH_FX_MEM_FLOATS, SYNTH_FX_MAX_DELAY_S, SYNTH_FX_REVERB_SIZE) : NULL;
+    return s->mix != NULL;
+}
+
+void synth_mix_param(synth_t *s, int channel, int id, float value)
+{
+    /* (the channel is stored in 8 bits, the id in 16; a NaN would reach integer casts) */
+    if (channel < 0 || channel > 255 || id < 0 || id >= SYNTH_MIX_PARAM_END || !(value == value))
+        return;
+    synth_event_t ev = {0};
+    ev.type = EV_MIX;
+    ev.part = (uint8_t)channel;
+    ev.id = (int16_t)id;
+    ev.value = value;
+    ev.time = s->time_served;
+    ev_push(s, &ev);
+}
 
 DSP_FAST_CODE void synth_render(synth_t *s, float *L, float *R, int n)
 {

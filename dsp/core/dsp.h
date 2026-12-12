@@ -124,6 +124,15 @@ static inline void dsp_ramp_mac(float *restrict acc, const float *restrict x, fl
     }
 }
 
+/* 1 if every sample of the stereo block is finite: x * 0 is 0 for any finite x, NaN for NaN and Inf */
+static inline int dsp_block_finite(const float *L, const float *R, int n)
+{
+    float z = 0.0f;
+    for (int i = 0; i < n; i++)
+        z += L[i] * 0.0f + R[i] * 0.0f;
+    return z == 0.0f;
+}
+
 /* ---- NaN/Inf guard (debug build only: SYNTH_NAN_GUARD) ----
  * Host: immediate stop (__builtin_trap) to catch the bug in the debugger.
  * Board: zero the block and increment the counter. */

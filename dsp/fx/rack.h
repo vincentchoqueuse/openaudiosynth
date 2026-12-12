@@ -11,6 +11,7 @@
 
 #include "../core/smooth.h"
 #include "../mod/params.h"
+#include "../mod/tempo.h"
 #include "busfx.h"
 #include "chorus.h"
 #include "comp.h"
@@ -89,6 +90,7 @@ typedef struct {
     autopan_t autopan;
     rotary_t rotary;
     comp_t comp;
+    const float *keyL, *keyR;   /* the compressor's key for this block (NULL: the signal itself), set by the owner */
     float width_prev;
     float beat, bpm;            /* where the tempo is (beats) and how fast (bpm), set by the synth each block */
     int has_tape;
@@ -121,6 +123,9 @@ void rack_init(rack_t *f, float sample_rate, float *mem, size_t mem_floats, floa
 void rack_recover(rack_t *f, float *mem, size_t mem_floats, float max_delay_s, float reverb_size);
 /* Parameter index (RACK_P_...), normalized value. */
 void rack_set_param(rack_t *f, int id, float norm);
+/* Where the tempo is, before a block: the auto-pan's grid, and the echo time when it follows a division of the
+ * tempo (delay_div: an index of tempo_div_labels, 0 = free). */
+void rack_tempo(rack_t *f, const tempo_t *t, int delay_div);
 /* Processes one block in place (n <= SYNTH_BLOCK): the effects in the order of the places. */
 void rack_process(rack_t *f, float *L, float *R, int n);
 

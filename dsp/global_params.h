@@ -29,6 +29,11 @@ extern const int synth_fx_stage_count;
 /* Descriptor of global parameter SYNTH_PARAM_GLOBAL + index, or NULL. */
 const param_desc_t *synth_global_param(int index);
 
+/* Gives a rack the value of one of its parameters by its global id (the chorus .. the reverb, the output filter,
+ * the crush, the limiter, and SYNTH_PARAM_PHASER_MIX and above), normalized. Returns 0, and does nothing, for the
+ * ids that are not a rack's: the master level, the tempo, the tuning, the old master saturation. */
+int synth_rack_apply(rack_t *fx, int id, float norm);
+
 #define SYNTH_PART_COUNT (SYNTH_PART_PARAM_END - SYNTH_PART_PARAM)
 /* Descriptor of part parameter SYNTH_PART_PARAM + index, or NULL. */
 const param_desc_t *synth_part_param_info(int index);

@@ -5,7 +5,7 @@ Public declarations of the portable code, header by header. Engine parameters ar
 ## `dsp/synth.h`
 the single public API of the synthesis engine. The calls on one instance must come from one thread at a time (normally the audio thread): a multi-threaded host forwards MIDI and parameter changes to it through a lock-free queue (see host/). Parameter names, ranges and help: docs/catalog.md (generated from the descriptor tables).
 - types: `synth_engine_t`
-- constants: `SYNTH_PARAM_GLOBAL` = 256, `SYNTH_PART_PARAM` = 512, `SYNTH_MOD_PARAM` = 1024, `SYNTH_SR_MIN` = 8000.0f, `SYNTH_SR_MAX` = 384000.0f
+- constants: `SYNTH_PARAM_GLOBAL` = 256, `SYNTH_PART_PARAM` = 512, `SYNTH_MOD_PARAM` = 1024, `SYNTH_MIX_BUSES` = 4, `SYNTH_MIX_PARAM` = 2048, `SYNTH_SR_MIN` = 8000.0f, `SYNTH_SR_MAX` = 384000.0f
 - `size_t synth_size(void)` — Bytes one instance needs (its state and its effect memory).
 - `synth_t *synth_create(void *mem, size_t bytes, float sample_rate)` — Places an instance in mem (synth_size() bytes, 16-byte aligned) and initializes it; NULL if mem does not fit.
 - `synth_t *synth_default(void)` — The static instance (DSP_FAST_DATA state, DSP_LARGE_DATA effect memory); call synth_init on it first.
@@ -13,6 +13,9 @@ the single public API of the synthesis engine. The calls on one instance must co
 - `void synth_part_engine(synth_t *s, int part, synth_engine_t engine)` — Sets the engine of a part (SYNTH_ENGINE_NONE switches it off); same fade as synth_set_engine. An engine this build does not have is ignored: the part keeps the one it has.
 - `void synth_part_param(synth_t *s, int part, int id, float value)` — Sets a parameter of a part: an engine parameter id (0..255), a SYNTH_PART_* id or a modulation id (SYNTH_MOD_PARAM + index); value normalized in [0, 1] like synth_set_param. Global ids (SYNTH_PARAM_GLOBAL..) are accep...
 - `void synth_part_kit(synth_t *s, int part, const void *kit, size_t bytes)` — Gives a part a sample kit (format: core/kit.h), played by the engines that play samples (sampler). The kit is read where it lies, never copied: it must stay valid and unchanged until the part gets another one (or NULL...
+- `size_t synth_mixer_size(void)` — Bytes the mixer of an instance needs (several megabytes: a full effect memory per strip and per bus).
+- `int synth_mixer_attach(synth_t *s, void *mem, size_t bytes)` — Gives the instance its mixer, placed in mem (synth_mixer_size() bytes, 16-byte aligned, valid as long as the instance is used) and at its defaults: every strip to the master, racks off, so the sound is the same (to th...
+- `void synth_mix_param(synth_t *s, int channel, int id, float value)` — Sets a parameter of a mixer channel (SYNTH_MIX_STRIP(part), SYNTH_MIX_BUS(bus)): a SYNTH_MIX_* id, an effect of its rack by the same id as the synth's (SYNTH_PARAM_CHORUS_MODE .. SYNTH_PARAM_REVERB_FREEZE, SYNTH_PARAM...
 - `void synth_init(synth_t *s, float sample_rate)`
 - `void synth_set_engine(synth_t *s, synth_engine_t engine)` — Switches engine. If voices are sounding, they fade out first (3 ms, as stolen voices do); subsequent events wait until the switch is done. Effects keep running (tails continue).
 - `void synth_midi(synth_t *s, const uint8_t *msg, int len, int sample_offset)` — Complete MIDI message (status + data, running status already resolved), 1 to 3 bytes; real-time clock messages (1 byte) drive the tempo when SYNTH_PARAM_CLOCK = midi. sample_offset: offset in samples from the start of...
@@ -44,6 +47,7 @@ definitions shared by the whole engine: block size, memory placement (DTCM/ITCM 
 - `float dsp_ring_lerp(const float *buf, int mask, int w, float d)` — A ring of mask + 1 samples (a power of two) read d samples back from index w (d >= 0), between two samples.
 - `void dsp_ramp_mul(float *restrict x, float g0, float g1, int n)` — x[i] *= g, g going from g0 (excluded) to g1 (reached on the last sample).
 - `void dsp_ramp_mac(float *restrict acc, const float *restrict x, float g0, float g1, int n)` — acc[i] += x[i] * g, same ramp.
+- `int dsp_block_finite(const float *L, const float *R, int n)` — 1 if every sample of the stereo block is finite: x * 0 is 0 for any finite x, NaN for NaN and Inf
 - `void dsp_guard_block(float *x, int n, uint32_t *count)` — ---- NaN/Inf guard (debug build only: SYNTH_NAN_GUARD) ---- Host: immediate stop (__builtin_trap) to catch the bug in the debugger. Board: zero the block and increment the counter.
 
 ## `dsp/core/fastmath.h`
@@ -567,6 +571,7 @@ the synth's effect rack: effects on the bus (phaser, flanger, chorus, tape delay
 - `void rack_init(rack_t *f, float sample_rate, float *mem, size_t mem_floats, float max_delay_s, float reverb_size)` — mem/mem_floats: arena for the tape's and the shimmer's lines, the reverb and the delay (may be NULL/0: then only the phaser, the flanger and the chorus are available).
 - `void rack_recover(rack_t *f, float *mem, size_t mem_floats, float max_delay_s, float reverb_size)` — Something went non-finite: every line and filter emptied, the settings kept.
 - `void rack_set_param(rack_t *f, int id, float norm)` — Parameter index (RACK_P_...), normalized value.
+- `void rack_tempo(rack_t *f, const tempo_t *t, int delay_div)` — Where the tempo is, before a block: the auto-pan's grid, and the echo time when it follows a division of the tempo (delay_div: an index of tempo_div_labels, 0 = free).
 - `void rack_process(rack_t *f, float *L, float *R, int n)` — Processes one block in place (n <= SYNTH_BLOCK): the effects in the order of the places.
 
 ## `dsp/fx/reverb.h`
@@ -607,6 +612,21 @@ a worn tape machine on the whole signal: wow (slow pitch wander, part sine, part
 - `void tape_reset(tape_t *t)`
 - `void tape_set(tape_t *t, int on, float wow, float flutter, float drive, float hiss, float tone_hz, float rate_hz, float sag)` — on: 0 / 1; wow, flutter, drive, hiss, sag: 0..1; tone_hz: the low-pass (the loss of highs); rate_hz: the wow's speed (0.1 .. 4 Hz). Wow 1 is a pitch wander of about 2 % (a third of a semitone), sag 1 about one sag a s...
 - `void tape_process(tape_t *t, float *L, float *R, int n)` — in place; passes the signal through untouched while it is and was off
+
+## `dsp/mix/mixer.h`
+a mixing desk around the parts of the synth: one strip per part and a few buses, each with an effect rack of its own (fx/rack.h: the same effects, parameters and order as the synth's), which the synth's own rack and master follow. A strip's signal goes through its rack, then its fader (the part's level, balance and mute, in synth.c), then to the master or to a bus, and to any bus by a send (after the fader). A bus sums what it gets, goes through its rack, its level, and joins the master's input. The compressor of any strip or bus can listen to a part instead of its own signal (a kick ducking a bass): the key is that part's sound as the engine gives it, before its strip. No loop is possible: a bus only goes to the master. Optional: it lives in memory the caller gives (mixer_size), and without it the synth runs as before. Reference: the signal flow of a mixing console (channel inserts, post-fader sends, groups, master).
+- types: `mixer_chan_t`, `mixer_t`
+- constants: `MIXER_P_COUNT`
+- data: `const param_desc_t mixer_params[MIXER_P_COUNT]`
+- `size_t mixer_size(size_t fx_floats)` — Bytes a mixer needs when each of its racks has fx_floats floats of effect memory.
+- `mixer_t *mixer_place(void *mem, size_t bytes, float sample_rate, size_t fx_floats, float max_delay_s, float reverb_size)` — Places a mixer in mem (mixer_size(fx_floats) bytes, 16-byte aligned) and initializes it; NULL if it does not fit. max_delay_s and reverb_size: as rack_init.
+- `void mixer_init(mixer_t *m, float sample_rate)` — Every rack and setting back to its default (strips to the master, no send, buses at 0 dB, no key).
+- `void mixer_set(mixer_t *m, int channel, int id, float norm)` — A parameter of a channel (SYNTH_MIX_STRIP(part) or SYNTH_MIX_BUS(bus)), normalized: a channel parameter (SYNTH_MIX_*), a parameter of its rack by its global id (synth_rack_apply), or SYNTH_PARAM_DELAY_SYNC. Others, an...
+- `void mixer_begin(mixer_t *m, const tempo_t *t)` — One block, in this order. mixer_begin: empties the buses and the keys, gives the racks the tempo.
+- `float *mixer_raw(mixer_t *m, int part, int side)` — Where part k's engine renders (side 0 left, 1 right): SYNTH_BLOCK samples, zeroed by mixer_begin. Every part is rendered before the first mixer_strip, so that a key is this block's whatever the order of the parts.
+- `void mixer_strip(mixer_t *m, int part, float *L, float *R)` — Part k through its strip's rack, into L and R.
+- `int mixer_route(mixer_t *m, int part, const float *L, const float *R)` — Part k after its fader: sent to the buses; returns 1 if the strip goes to the master (the caller mixes it there), 0 if it went to a bus.
+- `void mixer_buses(mixer_t *m, float *L, float *R)` — The buses through their racks and levels, added to L and R (the master's input).
 
 ## `dsp/engines/built.h`
 which engines this build has, as a constant: bit e of ENGINE_BUILT is set when engine e (synth_engine_t) is compiled in. For code that does not link the registry (the board's second core); everything else asks synth_engine_available(). A build leaves an engine out with -DSYNTH_NO_<NAME> (see registry.h).
@@ -701,6 +721,7 @@ descriptors of the global parameters (SYNTH_PARAM_GLOBAL and above): master leve
 - constants: `SYNTH_MOD_COUNT`
 - data: `const synth_cc_doc_t synth_midi_cc[]`, `const int synth_midi_cc_count`, `const engine_stage_t synth_fx_stages[]`, `const engine_stage_t synth_event_stages[]`, `const int synth_event_stage_count`, `const int synth_fx_stage_count`, `const int synth_mod_count`
 - `const param_desc_t *synth_global_param(int index)` — Descriptor of global parameter SYNTH_PARAM_GLOBAL + index, or NULL.
+- `int synth_rack_apply(rack_t *fx, int id, float norm)` — Gives a rack the value of one of its parameters by its global id (the chorus .. the reverb, the output filter, the crush, the limiter, and SYNTH_PARAM_PHASER_MIX and above), normalized. Returns 0, and does nothing, fo...
 - `const param_desc_t *synth_part_param_info(int index)` — Descriptor of part parameter SYNTH_PART_PARAM + index, or NULL.
 - `const param_desc_t *synth_mod_param_info(int index)`
 - `int rack_index(int id)` — a global id of the rack -> its index in rack_params

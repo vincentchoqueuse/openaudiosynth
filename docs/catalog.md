@@ -181,6 +181,21 @@ Other MIDI: pitch bend (engine `bend_range`), CC 1 `mod_wheel`, CC 64 `sustain`,
 | `dynamics_min` | 1 .. 127 | 1 |  | `event.dynamics.min` | the softest velocity a note can have |
 | `dynamics_max` | 1 .. 127 | 127 |  | `event.dynamics.max` | the loudest velocity a note can have |
 
+## Mixer (optional): strips, buses, sidechain
+
+With a mixer (`synth_mixer_attach`), each of the 8 parts has a strip and there are 4 buses; every strip and bus has an effect rack of its own, which takes the effect parameters above (chorus .. limiter, `comp_*`, `eq_*`, the places `fx_slot1`..) and `delay_sync`. A strip: the part through its rack, its fader (`part_level`, `part_pan`, `part_mute`), then to the master or a bus (`mix_out`), and to any bus by a send. A bus: what it got through its rack and its level, into the master, whose effects are the global ones. The channel parameters (`synth_mix_param`):
+
+| name | range / choices | default | live | role | what it does |
+|---|---|---|---|---|---|
+| `mix_level` | -60 .. 12 dB | 0 | yes | `mix.level` | a bus: its level into the master (a strip's level is its part's: part_level) |
+| `mix_mute` | off, on | off |  | `mix.mute` | a bus: silent (a strip's mute is its part's: part_mute) |
+| `mix_out` | master, bus1, bus2, bus3, bus4 | master |  | `mix.out` | a strip: where it goes after its fader, the master or a bus (a group: drums, voices); set it before playing, the change is not faded |
+| `mix_key` | 0 .. 8 | 0 |  | `mix.key` | what the channel's compressor listens to: 0 its own signal, n the sound of part n (a kick: the channel is turned down on every hit, the sidechain) |
+| `mix_send1` | 0 .. 1 | 0 | yes | `mix.send1` | a strip: how much of it, after its fader, also goes to bus 1 (a gain: 1 = as loud as on its output) |
+| `mix_send2` | 0 .. 1 | 0 | yes | `mix.send2` | a strip: how much of it, after its fader, also goes to bus 2 (a gain: 1 = as loud as on its output) |
+| `mix_send3` | 0 .. 1 | 0 | yes | `mix.send3` | a strip: how much of it, after its fader, also goes to bus 3 (a gain: 1 = as loud as on its output) |
+| `mix_send4` | 0 .. 1 | 0 | yes | `mix.send4` | a strip: how much of it, after its fader, also goes to bus 4 (a gain: 1 = as loud as on its output) |
+
 ## Modulation (every engine, per part)
 
 Sources: macros, part LFOs (`mlfo`), MSEGs, mod wheel, aftertouch, pitch bend, velocity, note, random. A route is a range: its source read 0..1 (LFOs, bend, note, random folded from -1..1) takes a live parameter from `from` (source at 0) to `to` (source at 1), in its normalized range (in patches, in its units); several routes on one parameter add their moves from its value, times their via. MSEG points 2..16 have the same three parameters as point 1 (`mseg1_t<i>`, `_l<i>`, `_c<i>`).

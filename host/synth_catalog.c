@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "catalog.h"
+#include "mix/mixer.h"
 #include "patch.h"
 
 static void json_str(const char *s)
@@ -102,6 +103,14 @@ static void print_json(void)
            "(multitimbral; a patch sets the part it is loaded on)\",\n    \"params\": {\n", SYNTH_PARTS);
     for (int k = 0; k < SYNTH_PART_COUNT; k++)
         json_param(synth_part_param_info(k), -1, k + 1 == SYNTH_PART_COUNT);
+    printf("    }\n  },\n  \"mixer\": {\n    \"description\": \"optional mixing desk around the parts (synth_mixer_attach): "
+           "a strip per part (%d) and %d buses, each with an effect rack of its own that takes the effect parameters of "
+           "'global' (chorus .. limiter, comp, eq, the places fx_slot1..) and delay_sync; a strip goes through its rack, its "
+           "fader (part_level, part_pan, part_mute), then to the master or a bus, and to any bus by a send; a bus goes "
+           "through its rack and its level into the master, whose effects are those of 'global'; these are the "
+           "channel parameters (synth_mix_param)\",\n    \"params\": {\n", SYNTH_PARTS, SYNTH_MIX_BUSES);
+    for (int k = 0; k < MIXER_P_COUNT; k++)
+        json_param(&mixer_params[k], -1, k + 1 == MIXER_P_COUNT);
     printf("    }\n  },\n  \"modulation\": {\n    \"description\": \"per part, every engine: 8 macros, 2 LFOs "
            "(free or tempo-synced), 2 MSEGs, MIDI sources, 8 routes onto the engine's realtime parameters (amount "
            "in fractions of the destination's range); route destinations are engine parameter names\",\n"
@@ -175,6 +184,16 @@ static void print_md(void)
     md_head();
     for (int k = 0; k < SYNTH_PART_COUNT; k++)
         md_row(synth_part_param_info(k), -1);
+    printf("\n## Mixer (optional): strips, buses, sidechain\n\n"
+           "With a mixer (`synth_mixer_attach`), each of the %d parts has a strip and there are %d buses; every strip and "
+           "bus has an effect rack of its own, which takes the effect parameters above (chorus .. limiter, `comp_*`, "
+           "`eq_*`, the places `fx_slot1`..) and `delay_sync`. A strip: the part through its rack, its fader "
+           "(`part_level`, `part_pan`, `part_mute`), then to the master or a bus (`mix_out`), and to any bus by a send. "
+           "A bus: what it got through its rack and its level, into the master, whose effects are the global ones. "
+           "The channel parameters (`synth_mix_param`):\n\n", SYNTH_PARTS, SYNTH_MIX_BUSES);
+    md_head();
+    for (int k = 0; k < MIXER_P_COUNT; k++)
+        md_row(&mixer_params[k], -1);
     printf("\n## Modulation (every engine, per part)\n\n"
            "Sources: macros, part LFOs (`mlfo`), MSEGs, mod wheel, aftertouch, pitch bend, velocity, note, random. "
            "A route is a range: its source read 0..1 (LFOs, bend, note, random folded from -1..1) takes a live "

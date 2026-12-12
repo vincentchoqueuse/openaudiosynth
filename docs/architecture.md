@@ -14,6 +14,20 @@ synth_render(s, L, R, n) ── split into blocks of 32 ──► render_block()
     → look-ahead limiter (1.5 ms, off by default) → soft clipper
 ```
 
+With a mixer (`synth_mixer_attach`, optional: a host that plays several instruments together), the parts reach the
+rack through a mixing desk; without one, nothing above changes:
+
+```
+part k ─► strip k's rack ─► fader (part_level, pan, mute) ─┬─ mix_out = master ─► (part_fx_send) ─► the rack ─► master
+        (key: any part,                                    ├─ mix_out = bus b ──► bus b
+         before its strip)                                 └─ mix_send1.. ──────► bus 1..
+bus b ─► bus b's rack ─► mix_level, mix_mute ─► the rack's input (the master of the desk)
+```
+
+Every strip and bus has a whole rack (the same effects, parameters and order), set by `synth_mix_param` with the
+same ids as the synth's. A compressor listens to its own signal or to a part (`mix_key`: sidechain). No loop is
+possible: a bus only goes to the master.
+
 ## Layers
 
 | Layer | Role | Depends on |
@@ -23,6 +37,7 @@ synth_render(s, L, R, n) ── split into blocks of 32 ──► render_block()
 | `dsp/voice` | `voice_alloc` (who gets the note), `vpoly` (stealing fade, sustain, voice lifetime), `analog` (drift, tolerance, jitter of an oscillator), `voicemod` (per-note modulation) | core |
 | `dsp/engines` | engines implementing `engine_ops_t` + `registry.c` | building blocks, voice |
 | `dsp/fx/rack` | the effect rack: its effects, their order (16 places), their parameter table | fx |
+| `dsp/mix/mixer` | optional mixing desk around the parts: a rack per strip and per bus, sends, groups, sidechain keys | fx/rack |
 | `dsp/synth.c` | public API, event queue, dispatch, master — **no engine-specific code** | engines (via registry), rack |
 | `host/` | macOS players/renderers, JSON patches and songs, catalog | dsp |
 

@@ -42,6 +42,7 @@ with `DWT->CYCCNT` on the board (M7).
 | 2026-11-30 | Apple Silicon (host) | rotary speaker on the bus (per sample, not per voice, best of 5), mix 1 / 0.5 / drive on: the drum a gain on a fixed delay, ramps by steps, the dry all-pass only while heard (was 12.4 / - / 19.4) | - | 6.5 / 8.2 / 13.6 | 0.03 / 0.04 / 0.07 % |
 | 2026-11-30 | Apple Silicon (host) | rotary: the drum's Doppler back (a tine piano is all drum), mix 1 | - | 11.4 | 0.05 % |
 | 2026-12-12 | Apple Silicon (host) | compressor on the bus (per sample, not per voice, best of 5; measured alone, outside the bench), peak / RMS detector, automatic release | - | 6.4 / 6.8 | 0.03 % |
+| 2026-12-12 | Apple Silicon (host) | mixer (8 strips, 4 buses), 8 va parts playing one note each, per sample of the whole synth (measured alone, outside the bench): no mixer / mixer at its defaults / an equalizer and a compressor on every strip, a reverb on a bus fed by 8 sends | 8 | 94 / 113 / 189 | 0.45 / 0.54 / 0.90 % |
 | 2026-11-30 | Apple Silicon (host) | piano with phantom partials (40 driving modes, stopped 30 dB down), held / restruck every 0.25 s (64 partials) | 16 | 12.7 / 41.6 | 0.98 % |
 | 2026-11-30 | Apple Silicon (host) | piano with the soundboard (2 x 48 shared resonances), held / restruck every 0.25 s | 16 | 13.4 / 43.6 | 1.03 % |
 | 2026-11-30 | Apple Silicon (host) | piano, model tines (5 modes, the pickup at the base rate), held | 16 | 5.0 | 0.38 % |

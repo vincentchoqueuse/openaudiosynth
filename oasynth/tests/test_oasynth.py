@@ -8,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
-from oasynth import Song, SongError, analyze, audition, info, load_song, render
+from oasynth import Song, SongError, analyze, audition, info, load_song, paths, render
 from oasynth.cli import main
 
 SR = 48000
@@ -207,6 +207,16 @@ class Info(unittest.TestCase):
         self.assertAlmostEqual(a - b, 6.0, delta=0.3)  # the trim moves the automated level too
         _, r = audition("mono_prog_pluck", ["A3"], held_beats=0.25)
         self.assertLess(r["notes"]["A3"]["attack_ms"], 50)
+
+    def test_patch_by_file(self):
+        import json, tempfile
+        p = dict(json.loads((paths.patches_dir() / "va_saw_pad.json").read_text()), name="mine")
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "mine.json"
+            f.write_text(json.dumps(p))
+            self.assertEqual(info.patch(str(f))["engine"], "va")
+            _, r = audition(str(f), ["A3"])
+            self.assertGreater(r["notes"]["A3"]["rms_dbfs"], -60)
 
     def test_click_is_measured(self):
         _, r = audition("micro_click_grid", ["C4"])

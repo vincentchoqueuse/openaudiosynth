@@ -30,7 +30,7 @@ Every answer exists as text and, with `--json`, as data (`oasynth.info` gives th
 | `oasynth describe mixer`, `part`, `modulation`, `global` | the other groups of parameters |
 | `oasynth describe format` | this format, key by key |
 | `oasynth describe SONG.json` | a song already written: tracks, routing, patterns, sections, automation |
-| `oasynth audition PATCH --notes "C2 A3+C4+E4"` | the patch played alone and measured, each note (or chord) on its own from silence: level, bands, attack, length, brightness, strongest partial. `--macro Brightness=0.8`, `--set glide=0.04`, `--beats 0.25` (a sixteenth at 120 BPM) play it as the song will; `-o` writes the WAV |
+| `oasynth audition PATCH --notes "C2 A3+C4+E4"` | the patch played alone and measured, each note (or chord) on its own from silence: level, bands, attack, length, brightness, strongest partial. `--macro Brightness=0.8`, `--set glide=0.04`, `--beats 0.25` (a sixteenth at 120 BPM) play it as the song will; `-o` writes the WAV. PATCH may be a file: a project's own sound (`sounds/mine.json`), which a song names relative to its own folder (`"patch": "../sounds/mine.json"`); `describe` reads it too |
 
 An audition tells what a description cannot: how loud a patch is next to another, whether a bass has its weight at
 30 Hz or at 60, whether a sound rings past the note.

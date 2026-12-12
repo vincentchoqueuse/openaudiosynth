@@ -3,6 +3,7 @@ JSON): the instruments (patches, their macros and settings), the engines and the
 effects, the mixer, the modulation, the song format, and the structure of a song already written. Everything comes
 from the engine's own catalog and from the format's table (song.FORMAT): nothing is described twice."""
 import json
+from pathlib import Path
 from collections import Counter
 
 from . import _engine, paths
@@ -60,8 +61,15 @@ def patch(name):
     """One patch in full: what it is, its macros (the gestures to automate), the settings it makes, the effects it
     switches on, and its engine's named notes (drums)."""
     p = _all_patches().get(name)
+    if p is None and Path(name).is_file():  # a project's own sound, by its file
+        try:
+            p = json.loads(Path(name).read_text())
+        except json.JSONDecodeError as e:
+            raise SongError(f"{name}: not valid JSON ({e})")
+        if not isinstance(p, dict) or "engine" not in p:
+            raise SongError(f"{name}: not a patch (no \"engine\")")
     if p is None:
-        raise SongError(f"no patch named {name!r} (oasynth list)")
+        raise SongError(f"no patch named {name!r} (oasynth list), and no such file")
     eng = catalog()["engines"].get(p["engine"], {})
     fx = p.get("fx", {}) if isinstance(p.get("fx"), dict) else {}
     out = {"name": name, "engine": p["engine"], "engine_description": eng.get("description", ""), "voices": eng.get("voices"),

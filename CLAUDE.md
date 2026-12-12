@@ -178,6 +178,7 @@ Détail et historique : `docs/progress.md`.
 - [x] Moteur granulaire `grain` : nuages de grains découpés dans un échantillon du kit de la part (position, dispersion, balayage indépendant de la hauteur, taille, densité, forme de fenêtre, octaves, inversion, largeur stéréo), lecture à bande limitée (`dsp/osc/splay`), kit de démo `synth_textures` enregistré depuis les autres moteurs.
 - [x] Hôtes en plus de macOS : prototype navigateur (`web/`, wasm + AudioWorklet + Svelte) et plugin CLAP (`plugin/`).
 - Non testé en conditions réelles : `synth_play` avec le MiniLab 3.
+- Composition : projet séparé `~/Code/oacompose` (morceaux en JSON, styles, goûts de l'auteur, skills `compose` et `mix`), qui utilise la commande `oasynth` de ce dépôt par lien direct tant que le format bouge. Ne pas mettre ses morceaux ni ses skills ici ; ici, un seul exemple pour les tests (`oasynth/examples/first_light.json`).
 - Séquenceur et routage : projet séparé `~/Code/oahub` (DAW MIDI en Rust, clips et scènes, Launchpad X, page iPad, API Python), qui pilote les cartes par le protocole de `docs/link.md`. Ne pas mettre son code ici.
 
 ## Références

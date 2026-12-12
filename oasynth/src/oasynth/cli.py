@@ -7,85 +7,94 @@ from pathlib import Path
 
 import numpy as np
 
-from . import _engine, paths
+from . import _engine, info
 from .analyze import analyze
+from .audition import audition
 from .render import render, write_wav
 from .song import SongError, load_song
 
 
-def _catalog():
-    f = paths.catalog_file()
-    if not f:
-        raise SongError("the catalog of parameters (catalog.json) was not found")
-    return json.loads(f.read_text())
-
-
-def _patches():
-    d = paths.patches_dir()
-    for f in sorted(d.glob("*.json")) if d else []:
-        try:
-            p = json.loads(f.read_text())
-        except json.JSONDecodeError:
-            continue
-        if isinstance(p, dict) and "engine" in p:
-            yield f.stem, p
-
-
-def _param_line(name, d):
-    rng = d.get("values") or d.get("labels") or d.get("range")
-    unit = f" {d['unit']}" if d.get("unit") else ""
-    return f"  {name:<26} {json.dumps(rng)}{unit}, default {json.dumps(d.get('default'))}: {d.get('help', '')}"
-
-
-def cmd_list(a):
-    rows = [(n, p) for n, p in _patches()
-            if (not a.engine or p["engine"] == a.engine) and (not a.tag or a.tag in p.get("tags", []))
-            and (not a.search or a.search.lower() in (n + " " + p.get("description", "")).lower())]
-    if a.json:
-        print(json.dumps([{"name": n, "engine": p["engine"], "tags": p.get("tags", []), "description": p.get("description", "")}
-                          for n, p in rows], indent=1))
-        return 0
-    for n, p in rows:
-        print(f"{n:<34} {p['engine']:<8} {','.join(p.get('tags', [])):<28} {p.get('description', '')[:110]}")
-    print(f"{len(rows)} patches (oasynth describe NAME for its macros; --engine, --tag, --search to filter)")
+def _out(a, data, text):
+    """The data as JSON (--json), or as text for a reader."""
+    if getattr(a, "json", False):
+        print(json.dumps(data, indent=1))
+    else:
+        print(text(data) if callable(text) else text)
     return 0
 
 
+def _param_lines(params):
+    lines = []
+    for name, d in params.items():
+        rng = d.get("choices") or d.get("range")
+        unit = f" {d['unit']}" if d.get("unit") else ""
+        lines.append(f"  {name:<26} {json.dumps(rng)}{unit}, default {json.dumps(d.get('default'))}: {d.get('help', '')}")
+    return lines
+
+
+def cmd_info(a):
+    def text(o):
+        lines = [o["what"], f"limits: {o['limits']}", f"{o['patches']} patches; engines:"]
+        lines += [f"  {n:<8} {e['patches']:>3} patches  {e['description']}" for n, e in o["engines"].items()]
+        lines += ["tags: " + ", ".join(f"{t} {c}" for t, c in o["tags"].items()), "effects: " + ", ".join(o["effects"]), "more:"]
+        lines += [f"  {cmd:<62} {what}" for cmd, what in o["more"].items()]
+        return "\n".join(lines)
+    return _out(a, info.overview(), text)
+
+
+def cmd_list(a):
+    rows = info.patches(a.engine, a.tag, a.search)
+
+    def text(rows):
+        lines = [f"{r['name']:<34} {r['engine']:<8} {','.join(r['tags']):<28} {r['description'][:110]}" for r in rows]
+        return "\n".join(lines + [f"{len(rows)} patches (oasynth describe NAME for its macros; --engine, --tag, --search to filter)"])
+    return _out(a, rows, text)
+
+
 def cmd_describe(a):
-    cat = _catalog()
     what = a.what
     if what == "effects":
-        g = cat["global"]["params"]
-        for e in _engine.effects():
-            print(f"{e['id']}  (on: {e['enable']} = {e['on']})")
-            for t in e["prefix"].split():
-                for n, d in g.items():
-                    if (t.endswith("_") and n.startswith(t)) or n == t:
-                        print(_param_line(n[len(t):] if t.endswith("_") and n != t else n, d))
-        return 0
+        return _out(a, info.effects(), lambda fx: "\n".join(
+            line for n, e in fx.items() for line in [f"{n}  (on: {e['on']})"] + _param_lines(e["params"])))
+    if what == "format":
+        return _out(a, info.song_format(), lambda f: "\n".join(
+            line for part, keys in f.items() if isinstance(keys, dict) and part != "limits"
+            for line in [f"{part}:"] + [f"  {k:<14} {v}" for k, v in keys.items()]))
     if what in ("mixer", "part", "modulation", "global"):
-        print(cat[what].get("description", ""))
-        for n, d in cat[what]["params"].items():
-            print(_param_line(n, d))
-        return 0
-    if what in cat["engines"]:
-        e = cat["engines"][what]
-        print(f"{what}: {e.get('description', '')}")
-        for n, d in e["params"].items():
-            print(_param_line(n, d))
-        return 0
-    for n, p in _patches():
-        if n == what:
-            print(f"{n} ({p['engine']}): {p.get('description', '')}")
-            print(f"tags: {', '.join(p.get('tags', []))}")
-            for m in p.get("macros", []):
-                targets = ", ".join(f"{t.get('param')} {t.get('from')}..{t.get('to')}" for t in m.get("targets", []))
-                print(f"  macro {m.get('name')!r} (0..1, now {m.get('value', 0)}): {targets}")
-            if not p.get("macros"):
-                print("  no macro: automate its parameters by name (oasynth describe " + p["engine"] + ")")
-            return 0
-    raise SongError(f"{what!r} is not a patch, an engine ({', '.join(cat['engines'])}), or one of: effects, mixer, part, "
-                    "modulation, global")
+        return _out(a, info.group(what), lambda g: "\n".join([g["description"]] + _param_lines(g["params"])))
+    if what in info.engines():
+        return _out(a, info.engine(what), lambda e: "\n".join(
+            [f"{e['name']}: {e['description']}"] + ([f"notes: {e['notes']}"] if e.get("notes") else []) + _param_lines(e["params"])))
+    if what.endswith(".json") and Path(what).is_file() and "oasynth" in json.loads(Path(what).read_text()):
+        return _out(a, info.song_structure(load_song(what)), lambda s: json.dumps(s, indent=1))
+    try:
+        p = info.patch(what)
+    except SongError:
+        raise SongError(f"{what!r} is not a patch, an engine ({', '.join(info.engines())}), a song file, or one of: effects, "
+                        "format, mixer, part, modulation, global") from None
+
+    def text(p):
+        lines = [f"{p['name']} ({p['engine']}): {p['description']}", f"tags: {', '.join(p['tags'])}"]
+        for m in p["macros"]:
+            targets = ", ".join(f"{t.get('param')} {t.get('from')}..{t.get('to')}" for t in m["targets"])
+            lines.append(f"  macro {m['name']!r} (0..1, now {m['value']}): {targets}")
+        if not p["macros"]:
+            lines.append(f"  no macro: automate its parameters by name (oasynth describe {p['engine']})")
+        if p.get("notes"):
+            lines.append(f"  notes: {', '.join(p['notes'])}")
+        if p["effects"]:
+            lines.append(f"  its own effects: {', '.join(p['effects'])}")
+        return "\n".join(lines)
+    return _out(a, p, text)
+
+
+def cmd_audition(a):
+    audio, report = audition(a.patch, a.notes.split() if a.notes else None, a.velocity)
+    if a.out:
+        write_wav(a.out, audio.samples, audio.sr)
+        report["wav"] = a.out
+    print(json.dumps(report, indent=1))
+    return 0
 
 
 def cmd_validate(a):
@@ -169,12 +178,19 @@ def cmd_guide(a):
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="oasynth", description="Songs as JSON, rendered by the OASynth engine.")
     sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("info", help="the map: engines, patches, tags, effects, and where to ask for more")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(fn=cmd_info)
     p = sub.add_parser("list", help="the bundled patches")
     p.add_argument("--engine"), p.add_argument("--tag"), p.add_argument("--search"), p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_list)
-    p = sub.add_parser("describe", help="a patch (its macros), an engine (its parameters), effects, mixer, part, modulation, global")
-    p.add_argument("what")
+    p = sub.add_parser("describe", help="a patch, an engine, a song file, or: effects, format, mixer, part, modulation, global")
+    p.add_argument("what"), p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_describe)
+    p = sub.add_parser("audition", help="a patch played alone and measured (level, bands, attack, length per note)")
+    p.add_argument("patch"), p.add_argument("--notes", help='names separated by spaces: "C2 C3" or "kick snare"')
+    p.add_argument("--velocity", type=int, default=100), p.add_argument("-o", "--out", help="also write the WAV file")
+    p.set_defaults(fn=cmd_audition)
     p = sub.add_parser("validate", help="check a song without rendering it whole")
     p.add_argument("song")
     p.set_defaults(fn=cmd_validate)

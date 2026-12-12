@@ -8,7 +8,8 @@ from pathlib import Path
 
 import numpy as np
 
-from oasynth import Song, SongError, analyze, load_song, render
+from oasynth import Song, SongError, analyze, audition, info, load_song, render
+from oasynth.cli import main
 
 SR = 48000
 BASE = {
@@ -146,6 +147,66 @@ class Report(unittest.TestCase):
         masked = [f for f in r["findings"] if "compete" in f]
         self.assertEqual(len(masked), 1)
         self.assertIn("a and b", masked[0])
+
+
+class Info(unittest.TestCase):
+    """What a composing program is told: complete, and the same as what the engine and the format accept."""
+
+    def test_overview_and_patches(self):
+        o = info.overview()
+        self.assertEqual(o["limits"]["tracks"], 16)
+        self.assertEqual(sum(e["patches"] for e in o["engines"].values()), o["patches"])
+        self.assertIn("comp", o["effects"])
+        basses = info.patches(engine="mono", tag="bass")
+        self.assertTrue(basses and all(p["engine"] == "mono" and "bass" in p["tags"] for p in basses))
+        p = info.patch("mono_prog_pluck")
+        self.assertEqual([m["name"] for m in p["macros"]], ["Brightness", "Length", "Space"])
+        self.assertIn("kick", info.patch("drums_analog")["notes"])
+        with self.assertRaises(SongError):
+            info.patch("nothing")
+
+    def test_every_described_setting_is_accepted(self):
+        # each effect's settings, as described, at their defaults, on a strip: the engine takes them all
+        fx = [{name: {k: d["default"] for k, d in e["params"].items()}} for name, e in info.effects().items()]
+        a = render(song(tracks={"lead": {"patch": "va_saw_pad", "fx": fx}}), duration=0.2)
+        self.assertEqual([w for w in a.info["warnings"] if "clamped" in w], [])
+        # and an engine's parameters in a track's "set"
+        params = info.engine("mono")["params"]
+        self.assertIn("help", params["cutoff"])
+        render(song(tracks={"lead": {"patch": "mono_bass", "set": {k: d["default"] for k, d in params.items()}}}), duration=0.2)
+
+    def test_format_table_is_the_checks(self):
+        f = info.song_format()
+        for part in ("song", "track", "bus", "master", "pattern", "section", "automation"):
+            self.assertTrue(all(isinstance(v, str) and v for v in f[part].values()))
+        with self.assertRaises(SongError):
+            song(automation=[{"track": "lead", "param": "level", "points": [[0, 0]], "shape": 1}])
+
+    def test_structure(self):
+        s = info.song_structure(load_song(Path(__file__).parent.parent / "examples" / "first_light.json"))
+        self.assertEqual([x["name"] for x in s["sections"]], ["intro", "main", "outro"])
+        self.assertEqual(s["sections"][1]["start_bar"], 5.0)
+        self.assertEqual(s["tracks"]["bass"]["key"], "drums")
+        self.assertEqual(s["patterns"]["four"]["pitches"], ["kick", "chat", "clap"])
+
+    def test_audition(self):
+        _, r = audition("kick_tight_house", ["C2"])
+        n = r["notes"]["C2"]
+        self.assertLess(n["attack_ms"], 10)
+        self.assertLess(n["length_s"], 0.6)
+        self.assertLess(n["loudest_hz"], 120)
+        _, r = audition("va_saw_pad", ["A3"])
+        self.assertAlmostEqual(r["notes"]["A3"]["loudest_hz"], 220.0, delta=3.0)
+        self.assertGreater(r["notes"]["A3"]["length_s"], 1.0)
+
+    def test_command_json(self):
+        import contextlib, io, json
+        for args in (["info", "--json"], ["list", "--tag", "bass", "--json"], ["describe", "effects", "--json"],
+                     ["describe", "format", "--json"], ["describe", "kick", "--json"], ["describe", "mixer", "--json"]):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(main(args), 0)
+            self.assertTrue(json.loads(out.getvalue()))
 
 
 if __name__ == "__main__":

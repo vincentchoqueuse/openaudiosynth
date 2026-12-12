@@ -16,8 +16,24 @@ same samples.
 }
 ```
 
-Finding sounds: `oasynth list` (`--engine`, `--tag`, `--search`), `oasynth describe PATCH` (its macros),
-`oasynth describe ENGINE` (its parameters), `oasynth describe effects | mixer | part | modulation | global`.
+## What there is to compose with
+
+Every answer exists as text and, with `--json`, as data (`oasynth.info` gives the same from Python):
+
+| command | what it tells |
+| --- | --- |
+| `oasynth info` | the map: engines, number of patches, tags, effects, limits, and these commands |
+| `oasynth list --engine mono --tag bass --search warm` | the patches: name, engine, tags, description, macros |
+| `oasynth describe PATCH` | a patch: its macros and what they move, its settings, its own effects, drum names |
+| `oasynth describe ENGINE` | an engine's synthesis parameters: range or choices, unit, default, help |
+| `oasynth describe effects` | every effect and its settings |
+| `oasynth describe mixer`, `part`, `modulation`, `global` | the other groups of parameters |
+| `oasynth describe format` | this format, key by key |
+| `oasynth describe SONG.json` | a song already written: tracks, routing, patterns, sections, automation |
+| `oasynth audition PATCH --notes "C2 C3"` | the patch played alone and measured: level, bands, and per note the attack, the length, the brightness and the loudest frequency (`-o` writes the WAV) |
+
+An audition tells what a description cannot: how loud a patch is next to another, whether a bass has its weight at
+30 Hz or at 60, whether a sound rings past the note.
 
 ## Tracks (16 at most)
 

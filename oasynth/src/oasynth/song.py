@@ -9,13 +9,76 @@ from . import paths
 
 VERSION = 1
 MAX_TRACKS, MAX_BUSES = 16, 4
-TRACK_KEYS = {"patch", "level", "pan", "mute", "out", "sends", "fx", "key", "set", "macros", "transpose"}
-BUS_KEYS = {"level", "mute", "fx", "key"}
-MASTER_KEYS = {"level", "fx", "normalize", "fade_in", "fade_out", "tail"}
-PATTERN_KEYS = {"notes", "grid", "events", "step", "length", "velocity", "gate", "swing"}
-SECTION_KEYS = {"name", "bars", "play", "automation"}
-SONG_KEYS = {"oasynth", "name", "description", "bpm", "beats_per_bar", "swing", "tracks", "buses", "master",
-             "patterns", "sections", "automation"}
+# The format, key by key: the single source for the checks below and for what a composing program is told (info.py).
+FORMAT = {
+    "song": {
+        "oasynth": "the format's version: 1",
+        "name": "the song's name",
+        "description": "free text",
+        "bpm": "tempo, 20 .. 300 (120)",
+        "beats_per_bar": "beats in a bar, 1 .. 32 (4)",
+        "swing": "0 .. 0.5: every second step late by that part of a step, for every pattern (0)",
+        "tracks": "object of tracks by name, 16 at most: one instrument and one mixer strip each",
+        "buses": "object of buses by name, 4 at most: they receive tracks and go to the master",
+        "master": "the master: level, effects, tail, fades, normalization",
+        "patterns": "object of patterns by name: a few notes over a length in beats",
+        "sections": "list of sections played one after the other",
+        "automation": "list of curves, their beats counted from the start of the song",
+    },
+    "track": {
+        "patch": "a bundled patch's name, a patch file next to the song, or the patch itself as an object",
+        "level": "dB, -60 .. 12 (0)",
+        "pan": "-1 left .. 1 right (0)",
+        "mute": "true or false",
+        "out": '"master" (default) or a bus\'s name',
+        "sends": '{"BUS": 0 .. 1}: how much of the track also goes to a bus, after the fader',
+        "fx": "the strip's effects, in order: [{\"eq\": {\"low_gain\": -6}}, {\"comp\": {\"ratio\": 4}}]",
+        "key": "another track's name: this strip's compressor listens to it (sidechain), even muted",
+        "set": '{"PARAM": value}: parameters of the instrument, in their units, over the patch',
+        "macros": '{"MACRO": 0 .. 1}: the patch\'s macros by name',
+        "transpose": "semitones, -48 .. 48",
+    },
+    "bus": {
+        "level": "dB, -60 .. 12 (0)",
+        "mute": "true or false",
+        "fx": "the bus's effects, in order",
+        "key": "a track's name: the bus's compressor listens to it (sidechain)",
+    },
+    "master": {
+        "level": "dB, -60 .. 6 (0)",
+        "fx": "the master's effects, in order",
+        "normalize": "the peak in dBFS the file is brought to (-1), or false to leave the level alone",
+        "fade_in": "seconds",
+        "fade_out": "seconds",
+        "tail": "seconds rendered after the last section (3)",
+    },
+    "pattern": {
+        "notes": 'a phrase, one token per step: "C2 - E2 _ A2+C3+E3"; - rest, _ hold, + chord, | ignored; after a note ! accent, ? soft, ~ slide',
+        "grid": 'rows of steps: {"kick": "x...x...", "chat": "..x...X."}; x hit, X accent, o soft, . rest; rows are drum names or notes',
+        "events": "[[note, start, length, velocity], ...] in beats, for free timing; note: a name or a MIDI number",
+        "step": "beats per step (0.25: a sixteenth)",
+        "length": "beats; by default the number of steps",
+        "velocity": "1 .. 127 (100)",
+        "gate": "the part of a step a note sounds, 0.01 .. 1",
+        "swing": "0 .. 0.5, over the song's",
+    },
+    "section": {
+        "name": "the section's name",
+        "bars": "its length in bars",
+        "play": '{"TRACK": "PATTERN" or ["P1", "P2"]}: patterns one after the other, repeated to the end of the section; a track not named is silent',
+        "automation": "list of curves, their beats counted from the start of the section",
+    },
+    "automation": {
+        "track": "the track the curve is on (or bus, or master)",
+        "bus": "the bus the curve is on",
+        "master": "true: the curve is on the master",
+        "param": 'a macro\'s name, "level", "pan", "mute", "send:BUS", an effect\'s setting ("reverb.mix"), or a parameter\'s name',
+        "points": "[[beat, value], [beat, value, curve], ...]; curve -1 .. 1 bends the segment that reaches the point; nothing before the first point, held after the last",
+    },
+}
+TRACK_KEYS, BUS_KEYS, MASTER_KEYS = set(FORMAT["track"]), set(FORMAT["bus"]), set(FORMAT["master"])
+PATTERN_KEYS, SECTION_KEYS, SONG_KEYS = set(FORMAT["pattern"]), set(FORMAT["section"]), set(FORMAT["song"])
+AUTOMATION_KEYS = set(FORMAT["automation"])
 GRID_VELOCITY = {"x": None, "X": 127, "o": 55}
 
 
@@ -157,8 +220,7 @@ class Automation:
     """A curve on one setting: points (beat, value, curve of the segment that reaches it, -1 .. 1)."""
 
     def __init__(self, spec, where, offset_beats, names):
-        if not isinstance(spec, dict):
-            _fail(where, "an object is expected here")
+        _keys(spec, AUTOMATION_KEYS, where)
         targets = [k for k in ("track", "bus", "master") if k in spec]
         if len(targets) != 1:
             _fail(where, 'one of "track", "bus" or "master": true says what the curve is on')

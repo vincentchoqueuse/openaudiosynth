@@ -10,6 +10,8 @@ The format is described in guide.md (`oasynth guide`).
 from .song import Song, SongError, load_song
 from .render import Audio, render, write_wav
 from .analyze import analyze
+from .audition import audition
+from . import info
 
 __version__ = "0.1.0"
-__all__ = ["Song", "SongError", "load_song", "Audio", "render", "write_wav", "analyze"]
+__all__ = ["Song", "SongError", "load_song", "Audio", "render", "write_wav", "analyze", "audition", "info"]

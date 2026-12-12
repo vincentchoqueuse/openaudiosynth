@@ -174,6 +174,13 @@ foreach(tool delay drive eq) # what the web panels draw, measured on the DSP (th
   set_target_properties(${tool}_measure PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tests)
 endforeach()
 
+# oasession (session/, Rust): clips and scenes compiled into oasynth songs; its tests need cargo, offline
+find_program(CARGO_EXECUTABLE cargo)
+if(CARGO_EXECUTABLE)
+  add_test(NAME oasession
+           COMMAND ${CARGO_EXECUTABLE} test --offline --quiet --manifest-path ${CMAKE_CURRENT_SOURCE_DIR}/session/Cargo.toml)
+endif()
+
 # Open format: every patch and song validates against spec/schemas and the instrument description
 find_package(Python3 COMPONENTS Interpreter)
 if(Python3_FOUND)

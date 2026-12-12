@@ -49,6 +49,7 @@ patches/ clips/ songs/ controllers/ spec/   # format ouvert OID (patchs, clips d
 docs/           # api.md et catalog.md (générés), architecture, décisions, bench, progress.md
 web/            # browser prototype: wasm (emscripten) + AudioWorklet + Svelte UI (web/README.md)
 oasynth/        # Python package and `oasynth` command: songs as JSON (tracks, mix, patterns, sections, automation), render, listening report (oasynth/README.md); calls the engine through host/oasynth.h
+session/        # Rust crate and `oasession` command: compose by clips and scenes (harmony, Euclidean rhythms, early chord changes, clip envelopes, LFOs), compiled into an oasynth song (session/README.md)
 plugin/         # CLAP plugin (OASynth.clap) and its test host (plugin/README.md); SDK headers in third_party/clap
 examples/ cmake/                     # minimal uses of the API ; toolchain ARM
 target/h745/                         # projet CubeMX (2 cœurs) + app/ (audio du M7) ; target/f746/ prévu

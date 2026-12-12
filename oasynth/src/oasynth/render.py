@@ -114,7 +114,7 @@ def _setup(eng, song, only, master):
             eng.set(TRACK, i, f"macro{macros.index(key.lower()) + 1}", value, f"{where}.macros.{key}")
         if t["transpose"]:
             eng.set(TRACK, i, "part_transpose", t["transpose"], f"{where}.transpose")
-        eng.set(TRACK, i, "part_level", t["level"], f"{where}.level")
+        eng.set(TRACK, i, "part_level", max(-60.0, min(12.0, t["level"] + t["trim"])), f"{where}.level")
         eng.set(TRACK, i, "part_pan", t["pan"], f"{where}.pan")
         muted = t["mute"] or (only is not None and name != only)
         eng.set(TRACK, i, "part_mute", "on" if muted else "off", f"{where}.mute")
@@ -178,6 +178,7 @@ def render(song, sample_rate=48000, duration=None, only=None, master=True):
             autos = [(a, *_auto_param(eng, song, a), [None]) for a in song.automation if master or a.scope != "master"]
         except EngineError as e:
             raise SongError(str(e)) from None
+        trims = [t["trim"] for t in song.tracks.values()]
         beats_per_frame = song.bpm / 60.0 / sr
         ev = 0
         for pos in range(0, total, CHUNK):
@@ -185,6 +186,8 @@ def render(song, sample_rate=48000, duration=None, only=None, master=True):
             beat = pos * beats_per_frame
             for a, scope, index, param, last in autos:
                 v = a.value(beat)
+                if v is not None and scope == TRACK and param == "part_level":
+                    v = max(-60.0, min(12.0, v + trims[index]))
                 if v is not None and (last[0] is None or abs(v - last[0]) > 1e-6):
                     try:
                         eng.set(scope, index, param, v, f"{a.where}.param")

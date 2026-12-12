@@ -179,7 +179,9 @@ def _bars(beats, per_bar):
 def _curve(a):
     pts = a.get("points", [])
     ends = f"{pts[0][1]:g} -> {pts[-1][1]:g} over beats {pts[0][0]:g}-{pts[-1][0]:g}" if pts else ""
-    return f"{a.get('track') or a.get('bus') or 'master'}.{a.get('param')}: {ends} ({len(pts)} points)"
+    vals = [p[1] for p in pts]
+    span = f", between {min(vals):g} and {max(vals):g}" if len(pts) > 2 else ""
+    return f"{a.get('track') or a.get('bus') or 'master'}.{a.get('param')}: {ends}{span} ({len(pts)} points)"
 
 
 def song_structure(song):
@@ -191,7 +193,7 @@ def song_structure(song):
     tracks = {}
     for name, t in song.tracks.items():
         p = t["patch"]
-        tracks[name] = {"patch": p.get("name", "?"), "engine": p.get("engine"), "level": t["level"], "pan": t["pan"],
+        tracks[name] = {"patch": p.get("name", "?"), "engine": p.get("engine"), "level": t["level"], "trim": t["trim"], "pan": t["pan"],
                         "out": t["out"], "sends": t["sends"], "fx": [{n: s} for n, s in t["fx"]], "key": t["key"],
                         "macros": t["macros"], "set": t["set"], "notes": sum(1 for n in song.notes if n[0] == name)}
     sections = []

@@ -69,7 +69,7 @@ def cmd_describe(a):
         def text(s):
             lines = [f"{s['name']}: {s['bpm']:g} BPM, {s['bars']:g} bars, {s['seconds']} s"]
             for n, tr in s["tracks"].items():
-                extra = "".join(f", {k} {tr[k]}" for k in ("out", "sends", "fx", "key", "macros", "set") if tr[k] and tr[k] != "master")
+                extra = "".join(f", {k} {tr[k]}" for k in ("trim", "out", "sends", "fx", "key", "macros", "set") if tr[k] and tr[k] != "master")
                 lines.append(f"  track {n:<8} {tr['patch']} ({tr['engine']}), level {tr['level']:g} dB, pan {tr['pan']:g}{extra}")
             for n, b in s["buses"].items():
                 lines.append(f"  bus {n:<10} level {b['level']:g} dB, fx {b['fx']}" + (f", key {b['key']}" if b["key"] else ""))

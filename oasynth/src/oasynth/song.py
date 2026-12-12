@@ -28,6 +28,7 @@ FORMAT = {
     "track": {
         "patch": "a bundled patch's name, a patch file next to the song, or the patch itself as an object",
         "level": "dB, -60 .. 12 (0)",
+        "trim": "dB added to the level and to every point of a level automation of this track, -24 .. 24 (0): moves the whole track without rewriting its curves",
         "pan": "-1 left .. 1 right (0)",
         "mute": "true or false",
         "out": '"master" (default) or a bus\'s name',
@@ -55,7 +56,7 @@ FORMAT = {
     "pattern": {
         "notes": 'a phrase, one token per step: "C2 - E2 _ A2+C3+E3"; - rest, _ hold, + chord, | ignored; after a note ! accent, ? soft, ~ slide',
         "grid": 'rows of steps: {"kick": "x...x...", "chat": "..x...X."}; x hit, X accent, o soft, . rest; rows are drum names or notes',
-        "events": "[[note, start, length, velocity], ...] in beats, for free timing; note: a name or a MIDI number",
+        "events": "[[note, start, length, velocity], ...] in beats, for free timing; note: a name or a MIDI number; give \"length\" too, or the pattern ends with its last note",
         "step": "beats per step (0.25: a sixteenth)",
         "length": "beats; by default the number of steps",
         "velocity": "1 .. 127 (100)",
@@ -328,7 +329,8 @@ class Song:
                 "pan": _number(t, "pan", 0.0, where, -1.0, 1.0), "mute": bool(t.get("mute", False)), "out": out,
                 "sends": {b: float(a) for b, a in sends.items()}, "fx": chain, "fx_ordered": ordered, "key": key,
                 "set": t.get("set", {}), "macros": t.get("macros", {}),
-                "transpose": int(_number(t, "transpose", 0, where, -48, 48))}
+                "transpose": int(_number(t, "transpose", 0, where, -48, 48)),
+                "trim": _number(t, "trim", 0.0, where, -24.0, 24.0)}
         for name, b in buses.items():
             where = f"buses.{name}"
             _keys(b, BUS_KEYS, where)

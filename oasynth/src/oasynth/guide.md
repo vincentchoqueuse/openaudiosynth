@@ -43,6 +43,7 @@ One track is one instrument and one strip of the mixing desk.
 | --- | --- |
 | `patch` | a bundled patch's name, a patch file next to the song, or the patch itself as an object |
 | `level` | dB, -60 .. 12 (0) |
+| `trim` | dB added to the level and to every point of a level automation of this track: moves the whole track without rewriting its curves |
 | `pan` | -1 left .. 1 right |
 | `mute` | true or false |
 | `out` | `"master"` (default) or a bus's name |
@@ -83,6 +84,9 @@ A pattern is a few notes over a length in beats. Three ways to write one:
   cymbal, cowbell, clave) or notes.
 - `"events"`: `[[note, start, length, velocity], ...]` in beats, for free timing; the note is a name or a MIDI
   number.
+
+A pattern written as `events` ends with its last note unless `length` says otherwise: give `"length": 16` to a
+four-bar chord, or it repeats early and drifts.
 
 Options: `step`, `velocity` (1 .. 127, 100), `gate` (the part of a step a note sounds), `swing` (0 .. 0.5: every
 second step late by that part of a step), `length` (beats; by default the number of steps).

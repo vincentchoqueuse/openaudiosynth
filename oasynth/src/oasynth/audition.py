@@ -58,8 +58,8 @@ def audition(patch_name, notes=None, velocity=100, sample_rate=48000, macros=Non
         events = [[int(x) if x.lstrip("-").isdigit() else x, 0, held_beats, velocity] for x in str(n).split("+")]
         song = Song({"oasynth": 1, "name": patch_name, "bpm": BPM, "tracks": {"a": track},
                      "master": {"normalize": False, "tail": tail_s},
-                     "patterns": {"p": {"events": events, "length": held_beats}},
-                     "sections": [{"name": "audition", "bars": held_beats / 4.0, "play": {"a": "p"}}]})
+                     "patterns": {"p": {"events": events, "length": max(held_beats, 1.0)}},
+                     "sections": [{"name": "audition", "bars": max(held_beats / 4.0, 0.25), "play": {"a": "p"}}]})
         a = render(song, sample_rate=sample_rate, master=False)
         sr = a.sr
         parts.append(a.samples)

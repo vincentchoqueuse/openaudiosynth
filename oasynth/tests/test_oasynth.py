@@ -200,6 +200,14 @@ class Info(unittest.TestCase):
         b = rms_db(render(song(master=loud, tracks={"lead": {"patch": "va_saw_pad", "level": -6}}), only="lead", master=False).samples)
         self.assertAlmostEqual(a - b, 6.0, delta=0.3)
 
+    def test_trim_and_short_audition(self):
+        auto = [{"track": "lead", "param": "level", "points": [[0, -6]]}]
+        a = rms_db(render(song(automation=auto)).samples)
+        b = rms_db(render(song(automation=auto, tracks={"lead": {"patch": "va_saw_pad", "trim": -6}})).samples)
+        self.assertAlmostEqual(a - b, 6.0, delta=0.3)  # the trim moves the automated level too
+        _, r = audition("mono_prog_pluck", ["A3"], held_beats=0.25)
+        self.assertLess(r["notes"]["A3"]["attack_ms"], 50)
+
     def test_click_is_measured(self):
         _, r = audition("micro_click_grid", ["C4"])
         self.assertGreater(r["notes"]["C4"]["loudest_hz"], 1000)

@@ -1,0 +1,15 @@
+{
+  "name": "grain_stretch_piano",
+  "bpm": 80,
+  "length": 8.0,
+  "loop": true,
+  "grid": "1/8",
+  "notes": [
+    {
+      "pitch": 60,
+      "start": 0,
+      "length": 7.5,
+      "velocity": 100
+    }
+  ]
+}

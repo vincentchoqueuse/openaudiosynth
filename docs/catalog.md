@@ -1550,3 +1550,30 @@ kick drum designer: a sine body whose pitch and level each follow a drawn envelo
 | `amp_env_t8` | 0 .. 4 s | 0.1 |  | `kick.amp_env.point8.time` | time to reach point 8 from the previous one (before the length setting) |
 | `amp_env_l8` | 0 .. 1 | 0 |  | `kick.amp_env.point8.level` | level of point 8 |
 | `amp_env_c8` | -1 .. 1 | 0 |  | `kick.amp_env.point8.curve` | curve of the segment ending at point 8 (0 straight, + fast start, - slow start) |
+
+## Engine `grain` (6 voices)
+
+granular engine: clouds of grains cut from a sample of the part's kit; position, spray and scan (time stretching), size, density, jitter, window shape, pitch spray, octaves, reverse, stereo spread (6 notes, 24 grains)
+
+| name | range / choices | default | live | role | what it does |
+|---|---|---|---|---|---|
+| `volume` | -60 .. 12 dB | 0 | yes | `output.volume` | engine volume |
+| `velocity` | 0 .. 1 | 0.4 | yes | `amp.velocity` | how much the velocity sets the level |
+| `sample` | 1 .. 16 | 1 |  | `grain.sample` | which sample of the kit the grains are cut from |
+| `position` | 0 .. 1 | 0.2 | yes | `grain.position` | where in the sample the grains are cut (0 start .. 1 end); move it and the sound travels through the sample |
+| `spray` | 0 .. 1 | 0.02 | yes | `grain.spray` | random spread of each grain's place around the position: 0 every grain the same slice (buzzy), more: a blurred, shimmering cloud |
+| `scan` | -2 .. 2 x | 0 | yes | `grain.scan` | speed at which a held note travels through the sample, whatever its pitch: 0 frozen, 1 as recorded (time stretching), negative backwards |
+| `size` | 0.005 .. 1 s | 0.12 | yes | `grain.size` | length of a grain: under 30 ms a buzz with its own pitch, 50-200 ms a smooth cloud, longer: overlapping phrases |
+| `density` | 0.5 .. 200 Hz | 25 | yes | `grain.density` | grains per second and per note: few are separate events, many fuse into a texture |
+| `jitter` | 0 .. 1 | 0.5 | yes | `grain.jitter` | randomness of the grains' timing: 0 a regular pulse (a pitch of its own at high density), 1 a rain |
+| `shape` | 0 .. 1 | 0.5 | yes | `grain.shape` | window of a grain: 0 a sharp attack and a long fall (plucked), 0.5 a bell (smooth), 1 a swell cut short (reversed) |
+| `pitch` | -24 .. 24 st | 0 | yes | `grain.pitch` | transposition of the grains (does not change the scan speed); key, pitch, spray and octave together stop at two octaves above the recording |
+| `pitch_spray` | 0 .. 12 st | 0 | yes | `grain.pitch_spray` | random transposition of each grain: a few cents a chorus, semitones a swarm |
+| `octaves` | 0 .. 1 | 0 | yes | `grain.octaves` | chance that a grain plays one octave up: a shimmer above the cloud |
+| `reverse` | 0 .. 1 | 0 | yes | `grain.reverse` | chance that a grain is read backwards |
+| `spread` | 0 .. 1 | 0.7 | yes | `grain.spread` | stereo spread: each grain at a random place between the centre and this width |
+| `keytrack` | off, on | on |  | `grain.keytrack` | on: the key transposes the grains (C3 plays the sample as recorded); off: every key the same pitch |
+| `attack` | 0.001 .. 10 s | 0.05 | yes | `amp.attack` | attack of the cloud |
+| `decay` | 0.005 .. 10 s | 0.5 | yes | `amp.decay` | decay of the cloud |
+| `sustain` | 0 .. 1 | 1 | yes | `amp.sustain` | sustain level |
+| `release` | 0.005 .. 20 s | 0.8 | yes | `amp.release` | release of the cloud: the grains go on while it fades |

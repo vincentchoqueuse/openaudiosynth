@@ -1,0 +1,77 @@
+{
+  "version": 2,
+  "engine": "grain",
+  "name": "grain_swarm",
+  "description": "A swarm: eighty short grains per second from anywhere in an analog chord, each up to a fifth away from the key. Dense, restless, between a pad and a noise.",
+  "tags": [
+    "evolving",
+    "noisy",
+    "aggressive"
+  ],
+  "kit": "synth_textures",
+  "grain": {
+    "sample": 2,
+    "position": 0.5,
+    "spray": 1.0,
+    "size": 0.05,
+    "density": 80,
+    "jitter": 1.0,
+    "pitch_spray": 7.0,
+    "spread": 1.0
+  },
+  "amp": {
+    "attack": 0.3,
+    "decay": 1.0,
+    "sustain": 1.0,
+    "release": 1.5,
+    "velocity": 0.3
+  },
+  "output": {
+    "volume": -2.9
+  },
+  "fx": {
+    "reverb": {
+      "mix": 0.25
+    }
+  },
+  "macros": [
+    {
+      "name": "Position",
+      "value": 0.2,
+      "targets": [
+        {
+          "param": "grain.position",
+          "from": 0.0,
+          "to": 1.0
+        }
+      ]
+    },
+    {
+      "name": "Blur",
+      "value": 0.3,
+      "targets": [
+        {
+          "param": "grain.spray",
+          "from": 0.0,
+          "to": 0.6
+        },
+        {
+          "param": "grain.pitch_spray",
+          "from": 0.0,
+          "to": 0.6
+        }
+      ]
+    },
+    {
+      "name": "Space",
+      "value": 0.4,
+      "targets": [
+        {
+          "param": "fx.reverb.mix",
+          "from": 0.0,
+          "to": 0.6
+        }
+      ]
+    }
+  ]
+}

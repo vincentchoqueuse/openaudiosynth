@@ -11,6 +11,8 @@
 #include "engines/modal.h"
 #include "engines/drums.h"
 #include "engines/wt.h"
+#include "engines/grain.h"
+#include "core/kit.h"
 #include "global_params.h"
 #include "mod/params.h"
 #include "synth.h"
@@ -53,6 +55,19 @@ static void bench_engine_os(const char *name, synth_engine_t eng, int voices, in
             synth_set_param(synth_default(), WT_P_SUB, 1.0f);
             synth_set_param(synth_default(), WT_P_FILTER_TYPE, 1.0f);
         }
+    } else if (eng == SYNTH_ENGINE_GRAIN) { /* worst case: every grain taken, read at the highest pitch spread */
+        static uint8_t kit[KIT_HEADER + KIT_ENTRY + 2 * 48000] __attribute__((aligned(4)));
+        kit_entry_t en = {"noise", 36, 0, KIT_HEADER + KIT_ENTRY, 48000};
+        kit_write_directory(kit, &en, 1);
+        uint32_t rng = 3u;
+        int16_t *pcm = (int16_t *)(void *)(kit + en.offset);
+        for (int i = 0; i < 48000; i++)
+            pcm[i] = (int16_t)(dsp_rand_bipolar(&rng) * 20000.0f);
+        synth_part_kit(synth_default(), 0, kit, sizeof kit);
+        synth_set_param(synth_default(), GRAIN_P_DENSITY, param_to_norm(&grain_params[GRAIN_P_DENSITY], 60.0f));
+        synth_set_param(synth_default(), GRAIN_P_SIZE, param_to_norm(&grain_params[GRAIN_P_SIZE], 0.3f));
+        synth_set_param(synth_default(), GRAIN_P_PITCH_SPRAY, 1.0f);
+        synth_set_param(synth_default(), GRAIN_P_SPRAY, 1.0f);
     } else if (eng == SYNTH_ENGINE_MICRO) { /* worst case: held, both sines, sub, drive, a free pulse, pitch envelope */
         const struct { int id; float v; } set[] = {
             {MICRO_P_SUSTAIN, 1.0f}, {MICRO_P_OSC2_LEVEL, 0.0f}, {MICRO_P_SUB_LEVEL, 0.0f}, {MICRO_P_DRIVE, 12.0f},
@@ -136,6 +151,7 @@ void run_bench(void)
     bench_engine("drone", SYNTH_ENGINE_DRONE, 8, 0, 0);
     bench_engine("micro", SYNTH_ENGINE_MICRO, 8, 0, 0);
     bench_engine("kick", SYNTH_ENGINE_KICK, 2, 0, 0);
+    bench_engine("grain", SYNTH_ENGINE_GRAIN, GRAIN_VOICES, 0, 0);
     bench_engine("piano", SYNTH_ENGINE_PIANO, PIANO_VOICES, 0, 0);
     bench_engine("pno-96", SYNTH_ENGINE_PIANO, PIANO_VOICES, 96, 0);
     bench_engine("pno-32", SYNTH_ENGINE_PIANO, PIANO_VOICES, 32, 0);

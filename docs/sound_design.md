@@ -293,3 +293,13 @@ One hit is a sine whose pitch and level are drawn, plus a click and a drive; eve
 - **Final frequency**: `freq` (45-60 Hz for most styles) or `pitch_mode` key, which puts the body on the note played: a kick tuned to the song, or a sub bass line.
 - **Click** (`click_type`, `click_level`, `click_tone`, `click_decay`): noise is a beater, impulse a tick; high tone and short decay cut through a mix without adding level.
 - **Drive** (`drive_shape`, `drive`, `drive_filter`, `drive_blend`): on the body only, before the level envelope's end; soft thickens, hard squares the body (louder harmonics on small speakers), fold growls.
+
+## Granular (`grain`)
+
+A held note is a cloud of grains cut from one sample of the part's kit (`"kit": "synth_textures"`, or your own recordings: long and tonal work best).
+
+- **Where**: `position` chooses the place, `spray` blurs it (0: every grain the same slice, a static buzz; 0.05-0.2: alive), `scan` travels through the sample while the note is held (0 frozen, 0.1-0.3 a slow time stretch, 1 as recorded), independent of the pitch. A macro or an LFO on `position` is the classic gesture.
+- **Texture**: `size` x `density` is the number of grains overlapping. Under 1 the grains are separate events (rain); 3-8 a smooth cloud; `size` under 30 ms with `jitter` 0 gives the grain rate a pitch of its own (`grain_buzz_lead`). `jitter` near 1 removes that pitch.
+- **Window** (`shape`): 0.5 smooth; near 0 each grain is plucked (`grain_glass_rain`); near 1 with `reverse` 1 each grain swells and cuts (`grain_reverse_swell`).
+- **Pitch**: the key transposes (C3 = as recorded; `keytrack` off for a drone), `pitch_spray` of 0.05-0.1 st is a chorus, several semitones a swarm, `octaves` adds a shimmer an octave up.
+- 6 notes share 24 grains: a chord of dense clouds drops grains; lower the density or the size for chords.

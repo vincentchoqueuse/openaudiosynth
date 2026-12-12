@@ -1,0 +1,69 @@
+{
+  "name": "grain_buzz_lead",
+  "bpm": 80,
+  "length": 8.0,
+  "loop": true,
+  "grid": "1/8",
+  "notes": [
+    {
+      "pitch": 48,
+      "start": 0,
+      "length": 0.9,
+      "velocity": 110
+    },
+    {
+      "pitch": 51,
+      "start": 1,
+      "length": 0.45,
+      "velocity": 100
+    },
+    {
+      "pitch": 55,
+      "start": 1.5,
+      "length": 0.9,
+      "velocity": 105
+    },
+    {
+      "pitch": 53,
+      "start": 2.5,
+      "length": 0.45,
+      "velocity": 100
+    },
+    {
+      "pitch": 48,
+      "start": 3,
+      "length": 0.9,
+      "velocity": 110
+    },
+    {
+      "pitch": 46,
+      "start": 4,
+      "length": 0.9,
+      "velocity": 105
+    },
+    {
+      "pitch": 51,
+      "start": 5,
+      "length": 0.45,
+      "velocity": 100
+    },
+    {
+      "pitch": 55,
+      "start": 5.5,
+      "length": 0.9,
+      "velocity": 105
+    },
+    {
+      "pitch": 58,
+      "start": 6.5,
+      "length": 0.45,
+      "velocity": 100
+    },
+    {
+      "pitch": 60,
+      "start": 7,
+      "length": 0.9,
+      "velocity": 110
+    }
+  ]
+}

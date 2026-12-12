@@ -41,6 +41,9 @@ enum {
 #ifndef SYNTH_NO_KICK
                    | 1 << SYNTH_ENGINE_KICK
 #endif
+#ifndef SYNTH_NO_GRAIN
+                   | 1 << SYNTH_ENGINE_GRAIN
+#endif
 };
 
 #endif /* ENGINE_BUILT_H */

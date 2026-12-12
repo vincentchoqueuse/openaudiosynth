@@ -1,0 +1,21 @@
+{
+  "name": "grain_swarm",
+  "bpm": 80,
+  "length": 8.0,
+  "loop": true,
+  "grid": "1/8",
+  "notes": [
+    {
+      "pitch": 60,
+      "start": 0,
+      "length": 3.8,
+      "velocity": 100
+    },
+    {
+      "pitch": 63,
+      "start": 4,
+      "length": 3.8,
+      "velocity": 100
+    }
+  ]
+}

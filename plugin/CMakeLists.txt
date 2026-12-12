@@ -16,7 +16,8 @@ if(APPLE)
   add_custom_command(TARGET synth_clap POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_BUNDLE_CONTENT_DIR:synth_clap>/Resources/kits
     COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_BINARY_DIR}/kits/synth_analog.oidk ${CMAKE_BINARY_DIR}/kits/synth_hybrid.oidk
-            ${CMAKE_BINARY_DIR}/kits/synth_glitch.oidk $<TARGET_BUNDLE_CONTENT_DIR:synth_clap>/Resources/kits/)
+            ${CMAKE_BINARY_DIR}/kits/synth_glitch.oidk ${CMAKE_BINARY_DIR}/kits/synth_textures.oidk
+            $<TARGET_BUNDLE_CONTENT_DIR:synth_clap>/Resources/kits/)
   set(SYNTH_CLAP_BINARY $<TARGET_FILE:synth_clap>)
 else()
   set_target_properties(synth_clap PROPERTIES SUFFIX ".clap")

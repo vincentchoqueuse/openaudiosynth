@@ -255,7 +255,7 @@ class Sequence {
     const name = (this.name && s.notes.length ? this.name : patch.name).replace(/\W+/g, '_');
     try {
       session.notify(`Rendering ${name}.wav…`);
-      const r = await renderOffline(session.synth.module, { patchText: dumps(patch), kit: patch.kit || session.engine?.name === 'sampler' ? session.kitData : null,
+      const r = await renderOffline(session.synth.module, { patchText: dumps(patch), kit: patch.kit || ['sampler', 'grain'].includes(session.engine?.name) ? session.kitData : null,
         clip, sampleRate: 48000, pause: () => new Promise((res) => setTimeout(res)) });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([encodeWav(r.left, r.right, 48000, 24)], { type: 'audio/wav' }));

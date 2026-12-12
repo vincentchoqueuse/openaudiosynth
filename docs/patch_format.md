@@ -35,7 +35,7 @@ values are clamped with a warning. Parameters, their roles, ranges and units: `d
   `route1`.., `vmseg`, `vlfo`, `vroute1`..).
 - The library's files and the web page write the same layout (`tools/patchtree.py`, `web/ui/src/lib/patchjson.js`):
   2-space indent, a module on one line when it fits.
-- `kit` (optional, the `sampler` engine): the sample kit the patch plays, by name (`"synth_analog"`): a
+- `kit` (optional, the `sampler` and `grain` engines): the sample kit the patch plays, by name (`"synth_analog"`): a
   directory of `NN_name.wav` files (NN: the MIDI note; pad 1 is the lowest note) found in `kits/NAME` (your own
   samples) or among the demo kits recorded from the drums engine at every build (`build-host/kits/NAME`,
   `host/kit_demo.c`). The patch's `padN_*` parameters set each pad (speed, start and end points, reverse,

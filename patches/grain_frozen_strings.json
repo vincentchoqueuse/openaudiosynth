@@ -1,0 +1,78 @@
+{
+  "version": 2,
+  "engine": "grain",
+  "name": "grain_frozen_strings",
+  "description": "A string-like pad from an analog chord: long grains (250 ms) around the middle of the recording with a few cents of random detune, so the chord never repeats. Play chords: each key transposes the whole chord.",
+  "tags": [
+    "strings",
+    "warm",
+    "slow-attack",
+    "long-release"
+  ],
+  "kit": "synth_textures",
+  "grain": {
+    "sample": 2,
+    "position": 0.4,
+    "spray": 0.15,
+    "size": 0.25,
+    "density": 40,
+    "jitter": 0.7,
+    "pitch_spray": 0.08,
+    "spread": 0.8
+  },
+  "amp": {
+    "attack": 0.8,
+    "decay": 1.0,
+    "sustain": 1.0,
+    "release": 2.5,
+    "velocity": 0.3
+  },
+  "output": {
+    "volume": -4.2
+  },
+  "fx": {
+    "reverb": {
+      "mix": 0.25
+    }
+  },
+  "macros": [
+    {
+      "name": "Position",
+      "value": 0.2,
+      "targets": [
+        {
+          "param": "grain.position",
+          "from": 0.0,
+          "to": 1.0
+        }
+      ]
+    },
+    {
+      "name": "Blur",
+      "value": 0.3,
+      "targets": [
+        {
+          "param": "grain.spray",
+          "from": 0.0,
+          "to": 0.6
+        },
+        {
+          "param": "grain.pitch_spray",
+          "from": 0.0,
+          "to": 0.6
+        }
+      ]
+    },
+    {
+      "name": "Space",
+      "value": 0.4,
+      "targets": [
+        {
+          "param": "fx.reverb.mix",
+          "from": 0.0,
+          "to": 0.6
+        }
+      ]
+    }
+  ]
+}

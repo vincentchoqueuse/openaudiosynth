@@ -1616,6 +1616,32 @@
         "amp_env_l8": {"type": "float", "range": [0, 1], "default": 0, "realtime": false, "role": "kick.amp_env.point8.level", "help": "level of point 8"},
         "amp_env_c8": {"type": "float", "range": [-1, 1], "default": 0, "realtime": false, "role": "kick.amp_env.point8.curve", "help": "curve of the segment ending at point 8 (0 straight, + fast start, - slow start)"}
       }
+    },
+    "grain": {
+      "description": "granular engine: clouds of grains cut from a sample of the part's kit; position, spray and scan (time stretching), size, density, jitter, window shape, pitch spray, octaves, reverse, stereo spread (6 notes, 24 grains)",
+      "voices": 6,
+      "params": {
+        "volume": {"type": "float", "range": [-60, 12], "default": 0, "unit": "dB", "realtime": true, "role": "output.volume", "help": "engine volume"},
+        "velocity": {"type": "float", "range": [0, 1], "default": 0.4, "realtime": true, "role": "amp.velocity", "help": "how much the velocity sets the level"},
+        "sample": {"type": "int", "range": [1, 16], "default": 1, "realtime": false, "role": "grain.sample", "help": "which sample of the kit the grains are cut from"},
+        "position": {"type": "float", "range": [0, 1], "default": 0.2, "realtime": true, "role": "grain.position", "help": "where in the sample the grains are cut (0 start .. 1 end); move it and the sound travels through the sample"},
+        "spray": {"type": "float", "range": [0, 1], "default": 0.02, "realtime": true, "role": "grain.spray", "help": "random spread of each grain's place around the position: 0 every grain the same slice (buzzy), more: a blurred, shimmering cloud"},
+        "scan": {"type": "float", "range": [-2, 2], "default": 0, "unit": "x", "realtime": true, "role": "grain.scan", "help": "speed at which a held note travels through the sample, whatever its pitch: 0 frozen, 1 as recorded (time stretching), negative backwards"},
+        "size": {"type": "float", "range": [0.005, 1], "default": 0.12, "unit": "s", "scale": "log", "realtime": true, "role": "grain.size", "help": "length of a grain: under 30 ms a buzz with its own pitch, 50-200 ms a smooth cloud, longer: overlapping phrases"},
+        "density": {"type": "float", "range": [0.5, 200], "default": 25, "unit": "Hz", "scale": "log", "realtime": true, "role": "grain.density", "help": "grains per second and per note: few are separate events, many fuse into a texture"},
+        "jitter": {"type": "float", "range": [0, 1], "default": 0.5, "realtime": true, "role": "grain.jitter", "help": "randomness of the grains' timing: 0 a regular pulse (a pitch of its own at high density), 1 a rain"},
+        "shape": {"type": "float", "range": [0, 1], "default": 0.5, "realtime": true, "role": "grain.shape", "help": "window of a grain: 0 a sharp attack and a long fall (plucked), 0.5 a bell (smooth), 1 a swell cut short (reversed)"},
+        "pitch": {"type": "float", "range": [-24, 24], "default": 0, "unit": "st", "realtime": true, "role": "grain.pitch", "help": "transposition of the grains (does not change the scan speed); key, pitch, spray and octave together stop at two octaves above the recording"},
+        "pitch_spray": {"type": "float", "range": [0, 12], "default": 0, "unit": "st", "realtime": true, "role": "grain.pitch_spray", "help": "random transposition of each grain: a few cents a chorus, semitones a swarm"},
+        "octaves": {"type": "float", "range": [0, 1], "default": 0, "realtime": true, "role": "grain.octaves", "help": "chance that a grain plays one octave up: a shimmer above the cloud"},
+        "reverse": {"type": "float", "range": [0, 1], "default": 0, "realtime": true, "role": "grain.reverse", "help": "chance that a grain is read backwards"},
+        "spread": {"type": "float", "range": [0, 1], "default": 0.7, "realtime": true, "role": "grain.spread", "help": "stereo spread: each grain at a random place between the centre and this width"},
+        "keytrack": {"type": "enum", "choices": ["off", "on"], "default": "on", "realtime": false, "role": "grain.keytrack", "help": "on: the key transposes the grains (C3 plays the sample as recorded); off: every key the same pitch"},
+        "attack": {"type": "float", "range": [0.001, 10], "default": 0.05, "unit": "s", "scale": "log", "realtime": true, "role": "amp.attack", "help": "attack of the cloud"},
+        "decay": {"type": "float", "range": [0.005, 10], "default": 0.5, "unit": "s", "scale": "log", "realtime": true, "role": "amp.decay", "help": "decay of the cloud"},
+        "sustain": {"type": "float", "range": [0, 1], "default": 1, "realtime": true, "role": "amp.sustain", "help": "sustain level"},
+        "release": {"type": "float", "range": [0.005, 20], "default": 0.8, "unit": "s", "scale": "log", "realtime": true, "role": "amp.release", "help": "release of the cloud: the grains go on while it fades"}
+      }
     }
   }
 }

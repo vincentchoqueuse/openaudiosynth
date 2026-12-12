@@ -1,0 +1,78 @@
+{
+  "version": 2,
+  "engine": "grain",
+  "name": "grain_reverse_swell",
+  "description": "Reversed swells: every grain of an FM chord read backwards under a window that rises and cuts, a few per second. The breath before a downbeat.",
+  "tags": [
+    "evolving",
+    "slow-attack",
+    "bright"
+  ],
+  "kit": "synth_textures",
+  "grain": {
+    "sample": 5,
+    "position": 0.2,
+    "spray": 0.2,
+    "size": 0.35,
+    "density": 6,
+    "jitter": 0.4,
+    "shape": 0.95,
+    "reverse": 1.0,
+    "spread": 0.8
+  },
+  "amp": {
+    "attack": 0.05,
+    "decay": 1.0,
+    "sustain": 1.0,
+    "release": 1.0,
+    "velocity": 0.4
+  },
+  "output": {
+    "volume": -4.8
+  },
+  "fx": {
+    "reverb": {
+      "mix": 0.3
+    }
+  },
+  "macros": [
+    {
+      "name": "Position",
+      "value": 0.2,
+      "targets": [
+        {
+          "param": "grain.position",
+          "from": 0.0,
+          "to": 1.0
+        }
+      ]
+    },
+    {
+      "name": "Blur",
+      "value": 0.3,
+      "targets": [
+        {
+          "param": "grain.spray",
+          "from": 0.0,
+          "to": 0.6
+        },
+        {
+          "param": "grain.pitch_spray",
+          "from": 0.0,
+          "to": 0.6
+        }
+      ]
+    },
+    {
+      "name": "Space",
+      "value": 0.4,
+      "targets": [
+        {
+          "param": "fx.reverb.mix",
+          "from": 0.0,
+          "to": 0.6
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,78 @@
+{
+  "version": 2,
+  "engine": "grain",
+  "name": "grain_piano_cloud",
+  "description": "A piano chord frozen into a cloud: grains of 150 ms cut around one place of the recording, scattered in time and across the stereo field, some an octave up. Hold a note; the Position macro travels through the chord.",
+  "tags": [
+    "evolving",
+    "ambient",
+    "slow-attack",
+    "long-release"
+  ],
+  "kit": "synth_textures",
+  "grain": {
+    "sample": 1,
+    "position": 0.12,
+    "spray": 0.08,
+    "size": 0.15,
+    "density": 30,
+    "jitter": 0.8,
+    "octaves": 0.15,
+    "spread": 0.9
+  },
+  "amp": {
+    "attack": 0.4,
+    "decay": 1.0,
+    "sustain": 1.0,
+    "release": 2.0,
+    "velocity": 0.3
+  },
+  "output": {
+    "volume": 6.6
+  },
+  "fx": {
+    "reverb": {
+      "mix": 0.3
+    }
+  },
+  "macros": [
+    {
+      "name": "Position",
+      "value": 0.2,
+      "targets": [
+        {
+          "param": "grain.position",
+          "from": 0.0,
+          "to": 1.0
+        }
+      ]
+    },
+    {
+      "name": "Blur",
+      "value": 0.3,
+      "targets": [
+        {
+          "param": "grain.spray",
+          "from": 0.0,
+          "to": 0.6
+        },
+        {
+          "param": "grain.pitch_spray",
+          "from": 0.0,
+          "to": 0.6
+        }
+      ]
+    },
+    {
+      "name": "Space",
+      "value": 0.4,
+      "targets": [
+        {
+          "param": "fx.reverb.mix",
+          "from": 0.0,
+          "to": 0.6
+        }
+      ]
+    }
+  ]
+}

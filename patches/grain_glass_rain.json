@@ -1,0 +1,80 @@
+{
+  "version": 2,
+  "engine": "grain",
+  "name": "grain_glass_rain",
+  "description": "A rain of glass: a few short percussive grains per second from a struck bar, anywhere in the recording, half of them an octave up, each at its own place in the stereo field. Hold a chord and let it fall.",
+  "tags": [
+    "bell",
+    "high",
+    "pluck",
+    "ambient"
+  ],
+  "kit": "synth_textures",
+  "grain": {
+    "sample": 3,
+    "position": 0.1,
+    "spray": 0.5,
+    "size": 0.07,
+    "density": 7,
+    "jitter": 1.0,
+    "shape": 0.05,
+    "octaves": 0.45,
+    "spread": 1.0,
+    "pitch": 4
+  },
+  "amp": {
+    "attack": 0.005,
+    "decay": 1.0,
+    "sustain": 1.0,
+    "release": 1.5,
+    "velocity": 0.5
+  },
+  "output": {
+    "volume": -5.1
+  },
+  "fx": {
+    "reverb": {
+      "mix": 0.4
+    }
+  },
+  "macros": [
+    {
+      "name": "Position",
+      "value": 0.2,
+      "targets": [
+        {
+          "param": "grain.position",
+          "from": 0.0,
+          "to": 1.0
+        }
+      ]
+    },
+    {
+      "name": "Blur",
+      "value": 0.3,
+      "targets": [
+        {
+          "param": "grain.spray",
+          "from": 0.0,
+          "to": 0.6
+        },
+        {
+          "param": "grain.pitch_spray",
+          "from": 0.0,
+          "to": 0.6
+        }
+      ]
+    },
+    {
+      "name": "Space",
+      "value": 0.4,
+      "targets": [
+        {
+          "param": "fx.reverb.mix",
+          "from": 0.0,
+          "to": 0.6
+        }
+      ]
+    }
+  ]
+}

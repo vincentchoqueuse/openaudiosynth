@@ -22,7 +22,7 @@
                  set: (v) => (s.tags = [...new Set(v.toLowerCase().split(/[,\s]+/).map((t) => t.replace(/[^a-z0-9-]/g, '')).filter(Boolean))]) }],
       ['Instrument', s.engine ? `${s.engine.name} — ${s.engine.description ?? ''}` : '—'],
       ...(s.engine?.voices ? [['Voices', String(s.engine.voices)]] : []),
-      ...(s.engine?.name === 'sampler' ? [['Kit', `${s.kitName || 'dropped files'} · ${s.kit?.entries?.length ?? 0} samples`]] : []),
+      ...(['sampler', 'grain'].includes(s.engine?.name) ? [['Kit', `${s.kitName || 'dropped files'} · ${s.kit?.entries?.length ?? 0} samples`]] : []),
       ['Effects', fx.join(', ') || 'none'],
       ['Modulation', mods.join(', ') || 'none'],
       ['Macros', macros.join(', ') || 'none'],

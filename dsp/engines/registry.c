@@ -38,6 +38,9 @@ const engine_ops_t *const engine_registry[SYNTH_ENGINE_COUNT] = {
 #ifndef SYNTH_NO_KICK
     [SYNTH_ENGINE_KICK] = &kick_engine,
 #endif
+#ifndef SYNTH_NO_GRAIN
+    [SYNTH_ENGINE_GRAIN] = &grain_engine,
+#endif
 };
 
 static int same(const char *a, const char *b)

@@ -333,7 +333,7 @@ class Session {
     const prev = [this.current, this.info];
     this.current = '';
     this.info = null;
-    const r = await this.applyPatch(JSON.stringify({ version: PATCH_VERSION, engine, name: `${engine}_new` }));
+    const r = await this.applyPatch(JSON.stringify({ version: PATCH_VERSION, engine, name: `${engine}_new`, ...(engine === 'grain' ? { kit: 'synth_textures' } : {}) }));
     if (!r?.ok) { if (r) [this.current, this.info] = prev; return false; }
     this.#bare();
     this.baseline = { ...this.values };
@@ -501,7 +501,7 @@ class Session {
     while (macros.length && !Object.keys(macros[macros.length - 1]).length) macros.pop();
     const name = this.current ? this.current.replace('.json', '') : engine.name + '_new';
     const p = { version: PATCH_VERSION, engine: engine.name, name, description: this.description, ...(this.tags.length ? { tags: [...this.tags] } : {}) };
-    if (this.kitName && engine.name === 'sampler') p.kit = this.kitName; // a dropped kit has no name to save
+    if (this.kitName && (engine.name === 'sampler' || engine.name === 'grain')) p.kit = this.kitName; // a dropped kit has no name to save
     Object.assign(p, settings);
     if (macros.length) p.macros = macros;
     return p;

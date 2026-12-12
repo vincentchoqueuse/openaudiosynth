@@ -1,0 +1,77 @@
+{
+  "version": 2,
+  "engine": "grain",
+  "name": "grain_stretch_piano",
+  "description": "Time stretching: the piano chord played seven times slower than recorded, at its own pitch. Short regular grains (90 ms) follow a position that creeps through the sample (scan 0.15): the attack lasts a second, the decay half a minute.",
+  "tags": [
+    "evolving",
+    "piano",
+    "long-release"
+  ],
+  "kit": "synth_textures",
+  "grain": {
+    "sample": 1,
+    "position": 0.0,
+    "spray": 0.01,
+    "scan": 0.15,
+    "size": 0.09,
+    "density": 60,
+    "jitter": 0.25,
+    "spread": 0.4
+  },
+  "amp": {
+    "attack": 0.01,
+    "decay": 1.0,
+    "sustain": 1.0,
+    "release": 1.5,
+    "velocity": 0.4
+  },
+  "output": {
+    "volume": 7.1
+  },
+  "fx": {
+    "reverb": {
+      "mix": 0.2
+    }
+  },
+  "macros": [
+    {
+      "name": "Position",
+      "value": 0.2,
+      "targets": [
+        {
+          "param": "grain.position",
+          "from": 0.0,
+          "to": 1.0
+        }
+      ]
+    },
+    {
+      "name": "Blur",
+      "value": 0.3,
+      "targets": [
+        {
+          "param": "grain.spray",
+          "from": 0.0,
+          "to": 0.6
+        },
+        {
+          "param": "grain.pitch_spray",
+          "from": 0.0,
+          "to": 0.6
+        }
+      ]
+    },
+    {
+      "name": "Space",
+      "value": 0.4,
+      "targets": [
+        {
+          "param": "fx.reverb.mix",
+          "from": 0.0,
+          "to": 0.6
+        }
+      ]
+    }
+  ]
+}

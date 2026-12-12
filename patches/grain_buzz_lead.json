@@ -1,0 +1,76 @@
+{
+  "version": 2,
+  "engine": "grain",
+  "name": "grain_buzz_lead",
+  "description": "A pitched buzz: 110 identical grains per second, 12 ms each, on a regular clock, so the grain rate is heard as a tone under the sample's own pitch and the Position macro sweeps its colour like a vowel. A lead or a bass.",
+  "tags": [
+    "lead",
+    "aggressive",
+    "sustained"
+  ],
+  "kit": "synth_textures",
+  "grain": {
+    "sample": 6,
+    "position": 0.3,
+    "spray": 0.0,
+    "size": 0.012,
+    "density": 110,
+    "jitter": 0.0,
+    "spread": 0.0
+  },
+  "amp": {
+    "attack": 0.005,
+    "decay": 0.5,
+    "sustain": 0.9,
+    "release": 0.2,
+    "velocity": 0.5
+  },
+  "output": {
+    "volume": -3.5
+  },
+  "fx": {
+    "reverb": {
+      "mix": 0.1
+    }
+  },
+  "macros": [
+    {
+      "name": "Position",
+      "value": 0.2,
+      "targets": [
+        {
+          "param": "grain.position",
+          "from": 0.0,
+          "to": 1.0
+        }
+      ]
+    },
+    {
+      "name": "Blur",
+      "value": 0.3,
+      "targets": [
+        {
+          "param": "grain.spray",
+          "from": 0.0,
+          "to": 0.6
+        },
+        {
+          "param": "grain.pitch_spray",
+          "from": 0.0,
+          "to": 0.6
+        }
+      ]
+    },
+    {
+      "name": "Space",
+      "value": 0.4,
+      "targets": [
+        {
+          "param": "fx.reverb.mix",
+          "from": 0.0,
+          "to": 0.6
+        }
+      ]
+    }
+  ]
+}

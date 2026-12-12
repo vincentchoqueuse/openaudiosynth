@@ -22,7 +22,7 @@ ctest --test-dir build-host -R clap                                   # test hos
   from `patches/` loads as a state. A patch holds one engine: the values of the other engines are not saved (they
   come back at their defaults). A state loaded while playing re-initializes the engine at the start of the next
   block (a one-off load spike, like any preset change).
-- **Sample kits** (`OASynth sampler`, or `OASynth` on the sampler engine): the `kit` parameter chooses one: *none*,
+- **Sample kits** (`OASynth sampler`, `OASynth grain`, or `OASynth` on one of these engines): the `kit` parameter chooses one: *none*,
   then the kits found when the plugin is loaded. The three demo kits (recorded from the drums engine) are in the
   bundle (`Contents/Resources/kits/*.oidk`); put your own in `~/Library/Application Support/synth/kits/`, one
   directory of `NN_name.wav` files per kit (NN: the MIDI note) or one `.oidk` file, named with `a-z`, `0-9`

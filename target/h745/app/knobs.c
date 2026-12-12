@@ -48,6 +48,7 @@ static const struct {
     {"sampler", {"tune", "resonance", "release", "pad1_decay", "pad2_decay", "pad3_decay"}},
     {"drone", {"temperature", "density", "motion", "depth", "brightness", "sparkle"}},
     {"micro", {"freq", "pitch_amount", "pitch_time", "amp_decay", "drive", "click_level"}},
+    {"grain", {"position", "spray", "size", "density", "pitch_spray", "scan"}},
     {"kick", {"freq", "pitch_range", "length", "click_level", "click_tone", "drive"}},
     {"piano", {"hardness", "decay", "damping", "unison", "aftersound", "damper"}},
 };

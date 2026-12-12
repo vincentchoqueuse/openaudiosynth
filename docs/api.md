@@ -628,6 +628,12 @@ the interface every synthesis engine implements, and the engine registry. synth.
 - constants: `FM6_VOICES` = 16, `FM6_OPS` = 6
 - data: `const param_desc_t fm6_params[FM6_P_COUNT]`, `const engine_ops_t fm6_engine`, `const fm6_algorithm_t fm6_algorithms[32]`
 
+## `dsp/engines/grain.h`
+granular engine: a held note is a cloud of grains, short windowed readings of one sample of the part's kit (core/kit.h). Each grain has its own place in the sample (position, spray, a scan that travels through it at its own speed, whatever the pitch), its own pitch (key, transposition, random spread, octaves up), direction and place in the stereo field; size, density, timing jitter and window shape make the cloud smooth or pointillistic. Grains start on their sample inside the block and are read by the sampler's band-limited player (osc/splay.h). References: C. Roads, "Microsound" (asynchronous granular synthesis of sampled sound); B. Truax, real-time granular synthesis (grain size, density and time stretching as independent controls).
+- types: `grain_g_t`, `grain_voice_t`, `grain_t`
+- constants: `GRAIN_VOICES` = 6
+- data: `const param_desc_t grain_params[GRAIN_P_COUNT]`, `const engine_ops_t grain_engine`
+
 ## `dsp/engines/kick.h`
 kick drum designer: one hit = a sine body whose pitch and level each follow a drawn envelope (up to 8 points with curves, read at their exact time every eight samples from the hit), a click (a band of noise or a filtered impulse, the same on every hit), a drive on the body, and a length that stretches both envelopes. The body sits on a fixed frequency or follows the key (a kick tuned to the song). A hit starts on its sample inside the block and always from the same phase: every hit is the same waveform; a new hit fades the previous one out in 3 ms. References: the swept-sine bass drum of analog drum machines (a damped oscillator whose pitch falls after the trigger); envelope segments as dsp/env/mseg.h.
 - types: `kick_voice_t`, `kick_t`

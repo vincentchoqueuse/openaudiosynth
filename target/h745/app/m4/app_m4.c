@@ -103,7 +103,7 @@ static uint32_t engine_color(const char *e)
                {"drums", 0xE5534Bu},   
                {"sampler", 0xF08FB8u}, {"drone", 0x8FC9E8u},
                {"micro", 0xE8E2D0u}, {"piano", 0xD18F6Bu},
-               {"kick", 0xB5D34Au}};
+               {"kick", 0xB5D34Au},     {"grain", 0xC9A4F0u}};
     for (unsigned i = 0; i < sizeof map / sizeof map[0]; i++)
         if (!strcmp(map[i].name, e))
             return map[i].rgb;
@@ -117,7 +117,7 @@ static const char *inst_label(const char *e)
         const char *name, *label;
     } map[] = {{"va", "Analog"},   {"mono", "Mono"},       {"fm6", "FM"},       {"modal", "Modal"}, {"piano", "Piano"},
                {"drums", "Drums"}, {"sampler", "Sampler"}, {"drone", "Drone"}, {"micro", "Micro"}, {"wt", "Wavetable"},
-               {"kick", "Kick"}};
+               {"kick", "Kick"},       {"grain", "Granular"}};
     for (unsigned i = 0; i < sizeof map / sizeof map[0]; i++)
         if (!strcmp(map[i].name, e))
             return map[i].label;
@@ -146,7 +146,7 @@ static void insts_build(void)
 {
     /* the usual families first (subtractive, then FM, physical, drums, the experimental ones), then any other
      * engine in the order of its first preset */
-    static const char *const family[] = {"va", "mono", "fm6", "modal", "piano", "drums", "kick", "sampler", "drone", "micro"};
+    static const char *const family[] = {"va", "mono", "fm6", "modal", "piano", "drums", "kick", "sampler", "grain", "drone", "micro"};
     int n = 0, k = 0;
     for (unsigned f = 0; f < sizeof family / sizeof family[0] && n < MAX_INST; f++)
         for (int i = 0; i < preset_count; i++)

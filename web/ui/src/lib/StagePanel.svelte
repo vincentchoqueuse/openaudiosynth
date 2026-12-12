@@ -1,5 +1,5 @@
 <!-- StagePanel.svelte — the Settings tab of the side panel for a stage of the instrument or of the effect chain: its
-     drawing (StageViz: a wave, a filter's response, an envelope, an LFO; a wavetable oscillator its table: WavetableView; a drawn envelope its editor: MsegEditor), every one of its settings as a table
+     drawing (StageViz: a wave, a filter's response, an envelope, an LFO; a wavetable oscillator its table: WavetableView; a drawn envelope its editor: MsegEditor; the granular engine's source its sample: GrainSource), every one of its settings as a table
      (setting, control, value; the engine's main ones first, those its present choices do not use hidden: engineui.js),
      then, for one of the instrument's modulators, Moves: what it moves (its slots of the instrument's matrix:
      RouteList, or the stages it acts on), and Moved by: what moves its settings (ModLinks), each section with its
@@ -16,6 +16,7 @@
   import * as M from './matrix.js';
   import WavetableView from './WavetableView.svelte';
   import MsegEditor from './MsegEditor.svelte';
+  import GrainSource from './GrainSource.svelte';
   import Section from './Section.svelte';
   import { session as s } from './session.svelte.js';
   import { placeOf, labelOf } from './stages.js';
@@ -48,6 +49,7 @@
 
 {#if s.engine?.name === 'wt' && (row.key === 'osca' || row.key === 'oscb')}
   <Section icon="shape" title="Wavetable"><WavetableView osc={row.key === 'osca' ? 0 : 1} prefix={row.key === 'osca' ? 'a_' : 'b_'} /></Section>
+{:else if engine && s.engine?.name === 'grain' && row.key === 'source'}<Section icon="shape" title="Sample"><GrainSource /></Section>
 {:else if envPrefix}<Section icon="shape" title="Envelope"><MsegEditor prefix={envPrefix} simple /></Section>
 {:else if row.key === 'eq'}<Section icon="shape" title="Response"><EqView /></Section>
 {:else if row.key === 'drive'}<Section icon="shape" title="Curve"><DriveView /></Section>

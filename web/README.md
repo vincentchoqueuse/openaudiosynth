@@ -53,6 +53,7 @@ node web/test_wasm.mjs                      # smoke test: every patch loads and 
   underlined where they are; loaded with the tab, outside the main bundle). The text is checked as JSON while typing; *Apply* (Cmd/Ctrl+Enter) loads it through the engine's own
   patch reader, which says what is wrong (an unknown parameter, a value out of range, a target that cannot move
   live). *From the sound* rewrites the text from what plays.
+- **Granular source** (the `grain` engine's Source stage): the sample the grains are cut from, drawn with the position (a line, moved by a click or a drag) and the spray (a band); the kit's samples and the demo kits to choose from, and audio files dropped there as a new kit (`GrainSource.svelte`).
 - **Kit** (the `sampler` engine's Sound tab): its 16 pads (click one to play and select it), the selected pad's
   waveform with its start and end points dragged with the pointer and the region played lit, its settings and
   the kit's. Drop audio files on the panel, or use *Load samples…*, to make a new kit (the browser decodes WAV,

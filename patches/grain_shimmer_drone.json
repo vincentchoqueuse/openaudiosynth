@@ -1,0 +1,81 @@
+{
+  "version": 2,
+  "engine": "grain",
+  "name": "grain_shimmer_drone",
+  "description": "A drone that shimmers: long grains of the drone engine's recording, half of them backwards and half an octave up, drifting slowly through the sample. Every key plays the same pitch (keytrack off): hold one for a minute.",
+  "tags": [
+    "drone",
+    "evolving",
+    "ambient",
+    "long-release"
+  ],
+  "kit": "synth_textures",
+  "grain": {
+    "sample": 4,
+    "position": 0.3,
+    "spray": 0.3,
+    "scan": 0.05,
+    "size": 0.4,
+    "density": 18,
+    "jitter": 0.9,
+    "octaves": 0.5,
+    "reverse": 0.5,
+    "spread": 1.0,
+    "keytrack": "off"
+  },
+  "amp": {
+    "attack": 1.5,
+    "decay": 1.0,
+    "sustain": 1.0,
+    "release": 4.0,
+    "velocity": 0.2
+  },
+  "output": {
+    "volume": 2.4
+  },
+  "fx": {
+    "reverb": {
+      "mix": 0.35
+    }
+  },
+  "macros": [
+    {
+      "name": "Position",
+      "value": 0.2,
+      "targets": [
+        {
+          "param": "grain.position",
+          "from": 0.0,
+          "to": 1.0
+        }
+      ]
+    },
+    {
+      "name": "Blur",
+      "value": 0.3,
+      "targets": [
+        {
+          "param": "grain.spray",
+          "from": 0.0,
+          "to": 0.6
+        },
+        {
+          "param": "grain.pitch_spray",
+          "from": 0.0,
+          "to": 0.6
+        }
+      ]
+    },
+    {
+      "name": "Space",
+      "value": 0.4,
+      "targets": [
+        {
+          "param": "fx.reverb.mix",
+          "from": 0.0,
+          "to": 0.6
+        }
+      ]
+    }
+  ]
+}

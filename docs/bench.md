@@ -28,6 +28,7 @@ with `DWT->CYCCNT` on the board (M7).
 | 2026-11-21 | Apple Silicon (host) | drone (12 partials + 2 beating twins, saw body, air, sparkles) | 6 | 38.4 | 1.10 % |
 | 2026-11-21 | Apple Silicon (host) | drone, 8 voices | 8 | 39.6 | 1.52 % |
 | 2026-11-22 | Apple Silicon (host) | micro worst case (held, two sines, sub, drive, free gate, pitch envelope, noise click) | 8 | 15.0 | 0.58 % |
+| 2026-12-12 | Apple Silicon (host) | grain worst case (24 grains, size 0.3 s, density 60, pitch spray 12 st) | 6 | 54.4 | 1.57 % |
 | 2026-11-23 | Apple Silicon (host) | va + whole chain: phaser (4 stages), flanger, chorus, delay, reverb, master saturation (soft) and limiter (va+fx: 13.1) | 8 | 28.4 | 1.09 % |
 | 2026-11-24 | Apple Silicon (host) | havoc default (one generator sounding; up to four, plus two processors) | 1 | 21 | 0.10 % |
 | 2026-11-26 | Apple Silicon (host) | modal, 12 voices: modes two at a time (was 28.9) | 12 | 18.0 | 1.03 % |

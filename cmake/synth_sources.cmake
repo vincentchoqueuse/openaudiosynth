@@ -38,6 +38,7 @@ set(SYNTH_DSP_SOURCES
   dsp/engines/micro.c
   dsp/engines/piano.c
   dsp/engines/kick.c
+  dsp/engines/grain.c
   dsp/engines/sampler.c
   dsp/osc/splay.c
   dsp/osc/splay_table.c
@@ -75,7 +76,7 @@ set(SYNTH_DSP_FLAGS -Wdouble-promotion -Wpedantic -Wshadow -ffp-contract=off)
 # (SYNTH_NO_VA, SYNTH_NO_WT...) that leave every other engine out of the registry (dsp/engines/registry.h), so
 # their code and tables are not linked and the state is as large as the largest engine kept. "all" or no name:
 # no definition.
-set(SYNTH_ALL_ENGINES va modal drums mono fm6 wt sampler drone micro piano kick)
+set(SYNTH_ALL_ENGINES va modal drums mono fm6 wt sampler drone micro piano kick grain)
 function(synth_engine_defines out)
   set(defs)
   if(ARGN AND NOT "${ARGN}" STREQUAL "all")

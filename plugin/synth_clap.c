@@ -483,7 +483,8 @@ static bool params_info(const clap_plugin_t *pl, uint32_t index, clap_param_info
     if (id == KIT_ID) {
         info->flags = CLAP_PARAM_IS_STEPPED | CLAP_PARAM_IS_ENUM | CLAP_PARAM_IS_AUTOMATABLE;
         snprintf(info->name, sizeof info->name, "kit");
-        snprintf(info->module, sizeof info->module, "sampler");
+        const int fixed = ((const plug_t *)pl->plugin_data)->fixed; /* the kit of the plugin's own engine */
+        snprintf(info->module, sizeof info->module, "%s", fixed >= 0 ? engine_registry[fixed]->name : "sampler");
         info->min_value = 0.0;
         info->max_value = kit_count_all - 1;
         info->default_value = 0.0;
@@ -858,7 +859,7 @@ static void build_descriptors(void)
             .version = "0.1.0",
             .description = en ? en->description
                               : "Every engine in one plugin (va, mono, poly, wt, fm6, modal, drums, sampler, "
-                                "drone, micro, kick), chosen by the engine parameter; the state is a patch file",
+                                "drone, micro, kick, grain), chosen by the engine parameter; the state is a patch file",
             .features = (const char **)(en && (!strcmp(en->name, "drums") || !strcmp(en->name, "sampler") || !strcmp(en->name, "kick")) ? drum_features : features),
         };
     }

@@ -1,0 +1,124 @@
+{
+  "version": 2,
+  "engine": "mono",
+  "name": "mono_prog_filter_drone",
+  "description": "A held note for a breakdown: three saws an octave apart, the ladder opened and closed by a slow LFO, emphasis near a half, a long echo. Hold one note for sixteen bars and ride Brightness.",
+  "tags": [
+    "evolving",
+    "warm",
+    "sustained",
+    "long-release"
+  ],
+  "osc1": {
+    "octave": "8",
+    "waveform": "saw",
+    "level": 0.8
+  },
+  "osc2": {
+    "octave": "16",
+    "waveform": "saw",
+    "level": 0.8,
+    "detune": 0.1
+  },
+  "osc3": {
+    "octave": "4",
+    "waveform": "saw",
+    "level": 0.35,
+    "detune": -0.06
+  },
+  "filter": {
+    "drive": 0.6,
+    "cutoff": 450,
+    "resonance": 0.45,
+    "envelope_amount": 1.0,
+    "keytrack": 0.5,
+    "saturation": "stages"
+  },
+  "filter_env": {
+    "attack": 1.5,
+    "decay": 2.0,
+    "sustain": 0.7
+  },
+  "amp": {
+    "attack": 0.3,
+    "decay": 1.0,
+    "sustain": 0.9,
+    "velocity": 0.2
+  },
+  "env": {
+    "release_switch": "on"
+  },
+  "voice": {
+    "mode": "legato",
+    "glide": 0.2,
+    "drift": 5,
+    "priority": "last"
+  },
+  "mod": {
+    "mix": 1.0,
+    "to_pitch": 0.0,
+    "to_cutoff": 1.6,
+    "source_b": "lfo"
+  },
+  "lfo": {
+    "rate": 0.12
+  },
+  "output": {
+    "volume": 14.0
+  },
+  "fx": {
+    "delay": {
+      "mix": 0.25,
+      "time": 0.3516,
+      "feedback": 0.55
+    },
+    "reverb": {
+      "mix": 0.3
+    }
+  },
+  "macros": [
+    {
+      "name": "Brightness",
+      "value": 0.35,
+      "targets": [
+        {
+          "param": "filter.cutoff",
+          "from": 200,
+          "to": 3000
+        },
+        {
+          "param": "filter.envelope_amount",
+          "from": 0.5,
+          "to": 2.5
+        }
+      ]
+    },
+    {
+      "name": "Length",
+      "value": 0.4,
+      "targets": [
+        {
+          "param": "filter_env.decay",
+          "from": 0.5,
+          "to": 4.0
+        }
+      ]
+    },
+    {
+      "name": "Space",
+      "value": 0.35,
+      "targets": [
+        {
+          "param": "fx.reverb.mix",
+          "from": 0.03,
+          "to": 0.5
+        },
+        {
+          "param": "fx.delay.mix",
+          "from": 0.03,
+          "to": 0.5
+        }
+      ]
+    }
+  ]
+}

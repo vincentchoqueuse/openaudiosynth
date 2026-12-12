@@ -1,0 +1,87 @@
+{
+  "version": 2,
+  "engine": "mono",
+  "name": "mono_prog_sub_bass",
+  "description": "The sub under everything: one triangle at 16' with a trace of saw, the ladder at 160 Hz, no contour, a soft attack and a short release. Felt more than heard.",
+  "tags": [
+    "bass",
+    "dark",
+    "sustained"
+  ],
+  "osc1": {
+    "octave": "16",
+    "waveform": "tri",
+    "level": 1.0
+  },
+  "osc2": {
+    "octave": "16",
+    "waveform": "saw",
+    "level": 0.2,
+    "detune": 0.0
+  },
+  "osc3": {
+    "octave": "8",
+    "waveform": "tri",
+    "level": 0.15,
+    "detune": 0.0
+  },
+  "filter": {
+    "drive": 0.5,
+    "cutoff": 160,
+    "resonance": 0.05,
+    "envelope_amount": 0.6,
+    "keytrack": 0.66,
+    "saturation": "stages"
+  },
+  "filter_env": {
+    "attack": 0.005,
+    "decay": 0.3,
+    "sustain": 0.5
+  },
+  "amp": {
+    "attack": 0.012,
+    "decay": 0.4,
+    "sustain": 0.9,
+    "velocity": 0.2
+  },
+  "env": {
+    "release_switch": "on"
+  },
+  "voice": {
+    "mode": "legato",
+    "drift": 1,
+    "priority": "low"
+  },
+  "output": {
+    "volume": 17.4
+  },
+  "macros": [
+    {
+      "name": "Brightness",
+      "value": 0.35,
+      "targets": [
+        {
+          "param": "filter.cutoff",
+          "from": 80,
+          "to": 400
+        },
+        {
+          "param": "filter.envelope_amount",
+          "from": 0.3,
+          "to": 2.0
+        }
+      ]
+    },
+    {
+      "name": "Length",
+      "value": 0.4,
+      "targets": [
+        {
+          "param": "filter_env.decay",
+          "from": 0.1,
+          "to": 0.6
+        }
+      ]
+    }
+  ]
+}

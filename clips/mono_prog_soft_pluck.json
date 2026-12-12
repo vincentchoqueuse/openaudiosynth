@@ -1,0 +1,69 @@
+{
+  "name": "mono_prog_soft_pluck",
+  "bpm": 128,
+  "length": 8.0,
+  "loop": true,
+  "grid": "1/16",
+  "notes": [
+    {
+      "pitch": 69,
+      "start": 0,
+      "length": 0.45,
+      "velocity": 100
+    },
+    {
+      "pitch": 72,
+      "start": 0.75,
+      "length": 0.45,
+      "velocity": 95
+    },
+    {
+      "pitch": 76,
+      "start": 1.5,
+      "length": 0.9,
+      "velocity": 105
+    },
+    {
+      "pitch": 74,
+      "start": 2.5,
+      "length": 0.45,
+      "velocity": 95
+    },
+    {
+      "pitch": 72,
+      "start": 3,
+      "length": 0.9,
+      "velocity": 100
+    },
+    {
+      "pitch": 69,
+      "start": 4,
+      "length": 0.45,
+      "velocity": 100
+    },
+    {
+      "pitch": 67,
+      "start": 4.75,
+      "length": 0.45,
+      "velocity": 95
+    },
+    {
+      "pitch": 72,
+      "start": 5.5,
+      "length": 0.9,
+      "velocity": 105
+    },
+    {
+      "pitch": 71,
+      "start": 6.5,
+      "length": 0.45,
+      "velocity": 95
+    },
+    {
+      "pitch": 69,
+      "start": 7,
+      "length": 0.9,
+      "velocity": 100
+    }
+  ]
+}

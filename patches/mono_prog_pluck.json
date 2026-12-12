@@ -1,0 +1,113 @@
+{
+  "version": 2,
+  "engine": "mono",
+  "name": "mono_prog_pluck",
+  "description": "The progressive-house arpeggio pluck: saw and square at 8' through the ladder, a short contour with no sustain, a dotted-eighth echo and a long reverb. Open Brightness slowly over sixteen bars.",
+  "tags": [
+    "pluck",
+    "warm",
+    "lead"
+  ],
+  "osc1": {
+    "octave": "8",
+    "waveform": "saw",
+    "level": 0.8
+  },
+  "osc2": {
+    "octave": "8",
+    "waveform": "square",
+    "level": 0.5,
+    "detune": 0.05
+  },
+  "osc3": {
+    "octave": "16",
+    "waveform": "tri",
+    "level": 0.4,
+    "detune": 0.0
+  },
+  "filter": {
+    "drive": 0.5,
+    "cutoff": 320,
+    "resonance": 0.3,
+    "envelope_amount": 3.4,
+    "keytrack": 0.66,
+    "saturation": "stages"
+  },
+  "filter_env": {
+    "attack": 0.001,
+    "decay": 0.16,
+    "sustain": 0.0
+  },
+  "amp": {
+    "attack": 0.001,
+    "decay": 0.3,
+    "sustain": 0.0,
+    "velocity": 0.4
+  },
+  "env": {
+    "release_switch": "on"
+  },
+  "voice": {
+    "mode": "mono",
+    "drift": 2,
+    "priority": "last"
+  },
+  "output": {
+    "volume": 11.9
+  },
+  "fx": {
+    "delay": {
+      "mix": 0.28,
+      "time": 0.3516,
+      "feedback": 0.45
+    },
+    "reverb": {
+      "mix": 0.22
+    }
+  },
+  "macros": [
+    {
+      "name": "Brightness",
+      "value": 0.35,
+      "targets": [
+        {
+          "param": "filter.cutoff",
+          "from": 200,
+          "to": 3000
+        },
+        {
+          "param": "filter.envelope_amount",
+          "from": 2.5,
+          "to": 4.5
+        }
+      ]
+    },
+    {
+      "name": "Length",
+      "value": 0.4,
+      "targets": [
+        {
+          "param": "filter_env.decay",
+          "from": 0.06,
+          "to": 0.6
+        }
+      ]
+    },
+    {
+      "name": "Space",
+      "value": 0.35,
+      "targets": [
+        {
+          "param": "fx.reverb.mix",
+          "from": 0.03,
+          "to": 0.5
+        },
+        {
+          "param": "fx.delay.mix",
+          "from": 0.03,
+          "to": 0.5
+        }
+      ]
+    }
+  ]
+}

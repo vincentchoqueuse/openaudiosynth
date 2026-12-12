@@ -1,0 +1,27 @@
+{
+  "name": "mono_prog_sub_bass",
+  "bpm": 128,
+  "length": 8.0,
+  "loop": true,
+  "grid": "1/16",
+  "notes": [
+    {
+      "pitch": 45,
+      "start": 0,
+      "length": 3.9,
+      "velocity": 100
+    },
+    {
+      "pitch": 41,
+      "start": 4,
+      "length": 1.9,
+      "velocity": 100
+    },
+    {
+      "pitch": 43,
+      "start": 6,
+      "length": 1.9,
+      "velocity": 100
+    }
+  ]
+}

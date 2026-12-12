@@ -1,0 +1,114 @@
+{
+  "version": 2,
+  "engine": "mono",
+  "name": "mono_prog_soft_pluck",
+  "description": "A soft, round pluck for melodies: triangle and a quiet saw, the ladder low, a medium contour, lots of reverb. The mellow lead line over the chords.",
+  "tags": [
+    "pluck",
+    "warm",
+    "dark",
+    "long-release"
+  ],
+  "osc1": {
+    "octave": "8",
+    "waveform": "tri",
+    "level": 0.9
+  },
+  "osc2": {
+    "octave": "8",
+    "waveform": "saw",
+    "level": 0.35,
+    "detune": 0.04
+  },
+  "osc3": {
+    "octave": "4",
+    "waveform": "tri",
+    "level": 0.25,
+    "detune": 0.0
+  },
+  "filter": {
+    "drive": 0.4,
+    "cutoff": 420,
+    "resonance": 0.15,
+    "envelope_amount": 2.4,
+    "keytrack": 0.8,
+    "saturation": "stages"
+  },
+  "filter_env": {
+    "attack": 0.001,
+    "decay": 0.35,
+    "sustain": 0.1
+  },
+  "amp": {
+    "attack": 0.002,
+    "decay": 0.6,
+    "sustain": 0.15,
+    "velocity": 0.4
+  },
+  "env": {
+    "release_switch": "on"
+  },
+  "voice": {
+    "mode": "mono",
+    "drift": 2,
+    "priority": "last"
+  },
+  "output": {
+    "volume": 11.8
+  },
+  "fx": {
+    "delay": {
+      "mix": 0.2,
+      "time": 0.3516,
+      "feedback": 0.4
+    },
+    "reverb": {
+      "mix": 0.32
+    }
+  },
+  "macros": [
+    {
+      "name": "Brightness",
+      "value": 0.35,
+      "targets": [
+        {
+          "param": "filter.cutoff",
+          "from": 250,
+          "to": 2500
+        },
+        {
+          "param": "filter.envelope_amount",
+          "from": 1.5,
+          "to": 3.5
+        }
+      ]
+    },
+    {
+      "name": "Length",
+      "value": 0.4,
+      "targets": [
+        {
+          "param": "filter_env.decay",
+          "from": 0.15,
+          "to": 1.0
+        }
+      ]
+    },
+    {
+      "name": "Space",
+      "value": 0.35,
+      "targets": [
+        {
+          "param": "fx.reverb.mix",
+          "from": 0.03,
+          "to": 0.5
+        },
+        {
+          "param": "fx.delay.mix",
+          "from": 0.03,
+          "to": 0.5
+        }
+      ]
+    }
+  ]
+}

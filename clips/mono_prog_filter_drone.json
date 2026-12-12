@@ -1,0 +1,15 @@
+{
+  "name": "mono_prog_filter_drone",
+  "bpm": 128,
+  "length": 8.0,
+  "loop": true,
+  "grid": "1/16",
+  "notes": [
+    {
+      "pitch": 45,
+      "start": 0,
+      "length": 7.5,
+      "velocity": 100
+    }
+  ]
+}

@@ -53,6 +53,8 @@ leave headroom.
 
 - **Warm monosynth bass or lead** (`mono_warm_*`): two or three oscillators a few cents apart, `mixer_drive` 0.5-0.9, `stage_saturation` stages, cutoff low (150-300 Hz for a bass, 500-800 Hz for a lead) with a contour of 2-3 octaves, emphasis under 0.3, drift 3-5 cents. For more weight feed some of the output back (`feedback` 0.2-0.4) and keep `volume` near 0-4 dB: the loop's gain follows the volume; take the loudness from the master.
 
+- **Progressive-house set on the monosynth** (`mono_prog_*`): a pluck is a contour of 3-4 octaves with no sustain and a decay of 0.1-0.3 s, over a cutoff of 200-400 Hz that the Brightness macro opens over a build; the echo is a dotted eighth (0.35 s at 128 bpm). A chord from one key: `osc2_detune` 3 and `osc3_detune` 7 (minor), 4 and 7 (major). The bass sits off the beat with an attack of 5-10 ms; the sub is a triangle at 16' behind a ladder at 160 Hz.
+
 ## Reading a patch (tools/patch_view.py)
 
 `python3 tools/patch_view.py patches/<name>.json --html [--render]`: every setting in its unit with its help,

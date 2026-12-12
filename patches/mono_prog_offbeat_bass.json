@@ -1,0 +1,87 @@
+{
+  "version": 2,
+  "engine": "mono",
+  "name": "mono_prog_offbeat_bass",
+  "description": "The off-beat bass: two saws at 16' and a square below, the ladder closed with a short contour, a soft attack so it sits behind the kick. Play it between the beats.",
+  "tags": [
+    "bass",
+    "warm",
+    "pluck"
+  ],
+  "osc1": {
+    "octave": "16",
+    "waveform": "saw",
+    "level": 0.85
+  },
+  "osc2": {
+    "octave": "16",
+    "waveform": "saw",
+    "level": 0.8,
+    "detune": 0.07
+  },
+  "osc3": {
+    "octave": "32",
+    "waveform": "square",
+    "level": 0.3,
+    "detune": -0.04
+  },
+  "filter": {
+    "drive": 0.65,
+    "cutoff": 200,
+    "resonance": 0.2,
+    "envelope_amount": 2.8,
+    "keytrack": 0.4,
+    "saturation": "stages"
+  },
+  "filter_env": {
+    "attack": 0.004,
+    "decay": 0.18,
+    "sustain": 0.15
+  },
+  "amp": {
+    "attack": 0.008,
+    "decay": 0.3,
+    "sustain": 0.8,
+    "velocity": 0.3
+  },
+  "env": {
+    "release_switch": "off"
+  },
+  "voice": {
+    "mode": "mono",
+    "drift": 3,
+    "priority": "low"
+  },
+  "output": {
+    "volume": 15.3
+  },
+  "macros": [
+    {
+      "name": "Brightness",
+      "value": 0.35,
+      "targets": [
+        {
+          "param": "filter.cutoff",
+          "from": 120,
+          "to": 1500
+        },
+        {
+          "param": "filter.envelope_amount",
+          "from": 2.0,
+          "to": 4.0
+        }
+      ]
+    },
+    {
+      "name": "Length",
+      "value": 0.4,
+      "targets": [
+        {
+          "param": "filter_env.decay",
+          "from": 0.08,
+          "to": 0.6
+        }
+      ]
+    }
+  ]
+}

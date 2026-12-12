@@ -1,0 +1,69 @@
+{
+  "name": "mono_prog_chord_stab",
+  "bpm": 128,
+  "length": 8.0,
+  "loop": true,
+  "grid": "1/16",
+  "notes": [
+    {
+      "pitch": 57,
+      "start": 0,
+      "length": 0.4,
+      "velocity": 110
+    },
+    {
+      "pitch": 57,
+      "start": 0.75,
+      "length": 0.4,
+      "velocity": 100
+    },
+    {
+      "pitch": 57,
+      "start": 1.5,
+      "length": 0.4,
+      "velocity": 105
+    },
+    {
+      "pitch": 53,
+      "start": 2.5,
+      "length": 0.4,
+      "velocity": 105
+    },
+    {
+      "pitch": 53,
+      "start": 3.25,
+      "length": 0.4,
+      "velocity": 100
+    },
+    {
+      "pitch": 55,
+      "start": 4,
+      "length": 0.4,
+      "velocity": 110
+    },
+    {
+      "pitch": 55,
+      "start": 4.75,
+      "length": 0.4,
+      "velocity": 100
+    },
+    {
+      "pitch": 55,
+      "start": 5.5,
+      "length": 0.4,
+      "velocity": 105
+    },
+    {
+      "pitch": 52,
+      "start": 6.5,
+      "length": 0.4,
+      "velocity": 105
+    },
+    {
+      "pitch": 52,
+      "start": 7.25,
+      "length": 0.5,
+      "velocity": 100
+    }
+  ]
+}

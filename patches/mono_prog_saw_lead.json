@@ -1,0 +1,116 @@
+{
+  "version": 2,
+  "engine": "mono",
+  "name": "mono_prog_saw_lead",
+  "description": "The big sawtooth lead: two saws at 8' wide apart and one an octave below, the ladder open, a fast glide on tied notes, echo and reverb. Bright, simple, in front.",
+  "tags": [
+    "lead",
+    "bright",
+    "sustained"
+  ],
+  "osc1": {
+    "octave": "8",
+    "waveform": "saw",
+    "level": 0.85
+  },
+  "osc2": {
+    "octave": "8",
+    "waveform": "saw",
+    "level": 0.85,
+    "detune": 0.14
+  },
+  "osc3": {
+    "octave": "16",
+    "waveform": "saw",
+    "level": 0.6,
+    "detune": -0.09
+  },
+  "filter": {
+    "drive": 0.6,
+    "cutoff": 1800,
+    "resonance": 0.15,
+    "envelope_amount": 1.8,
+    "keytrack": 0.8,
+    "saturation": "stages"
+  },
+  "filter_env": {
+    "attack": 0.002,
+    "decay": 0.4,
+    "sustain": 0.6
+  },
+  "amp": {
+    "attack": 0.002,
+    "decay": 0.4,
+    "sustain": 0.9,
+    "velocity": 0.3
+  },
+  "env": {
+    "release_switch": "on"
+  },
+  "voice": {
+    "mode": "legato",
+    "glide": 0.045,
+    "glide_mode": "legato",
+    "drift": 4,
+    "priority": "last",
+    "bend_range": 12
+  },
+  "output": {
+    "volume": 7.3
+  },
+  "fx": {
+    "delay": {
+      "mix": 0.2,
+      "time": 0.3516,
+      "feedback": 0.4
+    },
+    "reverb": {
+      "mix": 0.18
+    }
+  },
+  "macros": [
+    {
+      "name": "Brightness",
+      "value": 0.35,
+      "targets": [
+        {
+          "param": "filter.cutoff",
+          "from": 700,
+          "to": 8000
+        },
+        {
+          "param": "filter.envelope_amount",
+          "from": 1.0,
+          "to": 3.0
+        }
+      ]
+    },
+    {
+      "name": "Length",
+      "value": 0.4,
+      "targets": [
+        {
+          "param": "filter_env.decay",
+          "from": 0.2,
+          "to": 1.0
+        }
+      ]
+    },
+    {
+      "name": "Space",
+      "value": 0.35,
+      "targets": [
+        {
+          "param": "fx.reverb.mix",
+          "from": 0.03,
+          "to": 0.5
+        },
+        {
+          "param": "fx.delay.mix",
+          "from": 0.03,
+          "to": 0.5
+        }
+      ]
+    }
+  ]
+}

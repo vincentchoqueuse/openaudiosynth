@@ -1,0 +1,115 @@
+{
+  "version": 2,
+  "engine": "mono",
+  "name": "mono_prog_square_lead",
+  "description": "A nasal, biting lead: a narrow pulse and a square with emphasis near a half and a contour that barks on each note; slides between tied notes. The electro riff.",
+  "tags": [
+    "lead",
+    "aggressive",
+    "bright"
+  ],
+  "osc1": {
+    "octave": "8",
+    "waveform": "narrow",
+    "level": 0.85
+  },
+  "osc2": {
+    "octave": "8",
+    "waveform": "square",
+    "level": 0.7,
+    "detune": 0.06
+  },
+  "osc3": {
+    "octave": "16",
+    "waveform": "square",
+    "level": 0.5,
+    "detune": -0.04
+  },
+  "filter": {
+    "drive": 0.8,
+    "cutoff": 500,
+    "resonance": 0.48,
+    "envelope_amount": 3.4,
+    "keytrack": 0.66,
+    "saturation": "stages"
+  },
+  "filter_env": {
+    "attack": 0.001,
+    "decay": 0.2,
+    "sustain": 0.3
+  },
+  "amp": {
+    "attack": 0.001,
+    "decay": 0.3,
+    "sustain": 0.85,
+    "velocity": 0.4
+  },
+  "env": {
+    "release_switch": "off"
+  },
+  "voice": {
+    "mode": "legato",
+    "glide": 0.04,
+    "glide_mode": "legato",
+    "drift": 3,
+    "priority": "last"
+  },
+  "output": {
+    "volume": 11.4
+  },
+  "fx": {
+    "delay": {
+      "mix": 0.1,
+      "time": 0.3516,
+      "feedback": 0.3
+    },
+    "reverb": {
+      "mix": 0.1
+    }
+  },
+  "macros": [
+    {
+      "name": "Brightness",
+      "value": 0.35,
+      "targets": [
+        {
+          "param": "filter.cutoff",
+          "from": 300,
+          "to": 3500
+        },
+        {
+          "param": "filter.envelope_amount",
+          "from": 2.5,
+          "to": 4.5
+        }
+      ]
+    },
+    {
+      "name": "Length",
+      "value": 0.4,
+      "targets": [
+        {
+          "param": "filter_env.decay",
+          "from": 0.08,
+          "to": 0.6
+        }
+      ]
+    },
+    {
+      "name": "Space",
+      "value": 0.35,
+      "targets": [
+        {
+          "param": "fx.reverb.mix",
+          "from": 0.03,
+          "to": 0.5
+        },
+        {
+          "param": "fx.delay.mix",
+          "from": 0.03,
+          "to": 0.5
+        }
+      ]
+    }
+  ]
+}

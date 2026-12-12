@@ -22,6 +22,7 @@
 #include "fx/spatial.h"
 #include "fx/rotary.h"
 #include "fx/comp.h"
+#include "fx/duck.h"
 #include "engines/micro.h"
 #include "global_params.h"
 #include "fx/busfx.h"
@@ -753,6 +754,78 @@ static void test_spatial(void)
     width_process(l, r, 4, 2.0f, 2.0f);
     CHECK(fabsf((l[0] - r[0]) - 2.0f * (l0[0] - r0[0])) < 1e-6f && fabsf((l[0] + r[0]) - (l0[0] + r0[0])) < 1e-6f,
           "width 2: the side not doubled or the mid moved");
+}
+
+/* the gain the ducker applies, sample by sample, to a constant 1 over `secs`, with a key of single-sample hits every
+ * `every` samples (amplitude `hit`; 0: no key, the tempo grid if grid_step > 0) */
+static void duck_curve_of(duck_t *d, float *g, int len, int every, float hit, float grid_step)
+{
+    for (int i = 0; i < len; i += SYNTH_BLOCK) {
+        float L[SYNTH_BLOCK], R[SYNTH_BLOCK], K[SYNTH_BLOCK];
+        for (int k = 0; k < SYNTH_BLOCK; k++) {
+            L[k] = R[k] = 1.0f;
+            K[k] = (every > 0 && (i + k) % every == 0) ? hit : 0.0f;
+        }
+        duck_process(d, L, R, hit > 0.0f ? K : NULL, hit > 0.0f ? K : NULL, SYNTH_BLOCK,
+                     grid_step > 0.0f ? (float)i * grid_step : -1.0f, grid_step);
+        for (int k = 0; k < SYNTH_BLOCK && i + k < len; k++)
+            g[i + k] = 20.0f * log10f(fmaxf(L[k], 1e-9f));
+        CHECK(memcmp(L, R, sizeof L) == 0, "ducker: the two sides got different gains");
+    }
+}
+
+/* the ducker: untouched at depth 0; on a key hit it goes down by the depth within the attack, stays for the hold,
+ * comes back over the release (the curve's halfway point earlier for -1, later for 1); a key under the sensitivity
+ * does nothing; a hit retriggers once the key has fallen; the tempo grid triggers on each division; deterministic. */
+static void test_duck(void)
+{
+    static duck_t d;
+    static float g[48000], g2[48000];
+    duck_init(&d, 48000.0f);
+    { /* off */
+        float L[SYNTH_BLOCK], R[SYNTH_BLOCK], L2[SYNTH_BLOCK], K[SYNTH_BLOCK] = {1.0f};
+        for (int k = 0; k < SYNTH_BLOCK; k++)
+            L[k] = R[k] = L2[k] = 0.7f * sinf(0.3f * (float)k);
+        duck_process(&d, L, R, K, K, SYNTH_BLOCK, -1.0f, 0.0f);
+        CHECK(memcmp(L, L2, sizeof L) == 0, "ducker at depth 0 changed the sound");
+    }
+    /* 18 dB, attack 2 ms, hold 10 ms, release 200 ms, straight: hits every 24000 samples (0.5 s) */
+    duck_set(&d, 18.0f, 0.002f, 0.010f, 0.200f, 0.0f, -30.0f);
+    duck_reset(&d);
+    duck_curve_of(&d, g, 48000, 24000, 0.5f, 0.0f);
+    CHECK(fabsf(g[96] + 18.0f) < 0.2f, "ducker: %.2f dB at the end of the attack (-18 wanted)", (double)g[96]);
+    CHECK(fabsf(g[96 + 480] + 18.0f) < 0.2f, "ducker: %.2f dB at the end of the hold (-18 wanted)", (double)g[576]);
+    CHECK(fabsf(g[576 + 4800] + 9.0f) < 0.3f, "ducker: %.2f dB halfway through the release (-9 wanted)", (double)g[5376]);
+    CHECK(g[576 + 9600 + 10] > -0.01f, "ducker: still %.2f dB after the release", (double)g[10186]);
+    CHECK(fabsf(g[24096] + 18.0f) < 0.2f, "ducker: the second hit gives %.2f dB", (double)g[24096]);
+    for (int i = 577; i < 576 + 9600; i++)
+        CHECK(g[i] >= g[i - 1] - 1e-4f, "ducker: the release is not monotonic at %d", i);
+    /* curve -1 is higher than straight halfway through, curve 1 lower */
+    duck_set(&d, 18.0f, 0.002f, 0.010f, 0.200f, -1.0f, -30.0f);
+    duck_reset(&d);
+    duck_curve_of(&d, g2, 48000, 24000, 0.5f, 0.0f);
+    CHECK(g2[5376] > -3.0f, "ducker curve -1: %.2f dB halfway (quick way back wanted)", (double)g2[5376]);
+    duck_set(&d, 18.0f, 0.002f, 0.010f, 0.200f, 1.0f, -30.0f);
+    duck_reset(&d);
+    duck_curve_of(&d, g2, 48000, 24000, 0.5f, 0.0f);
+    CHECK(g2[5376] < -15.0f, "ducker curve 1: %.2f dB halfway (late way back wanted)", (double)g2[5376]);
+    /* a key under the sensitivity: nothing */
+    duck_set(&d, 18.0f, 0.002f, 0.010f, 0.200f, 0.0f, -30.0f);
+    duck_reset(&d);
+    duck_curve_of(&d, g2, 24000, 6000, 0.01f, 0.0f);
+    for (int i = 0; i < 24000; i++)
+        CHECK(g2[i] == 0.0f, "ducker: a key at -40 dBFS triggered it (%.2f dB at %d)", (double)g2[i], i);
+    /* the tempo grid: a quarter at 120 bpm is 24000 samples; triggers at each wrap after the first */
+    duck_reset(&d);
+    duck_curve_of(&d, g2, 48000, 0, 0.0f, 1.0f / 24000.0f);
+    CHECK(fabsf(g2[24096] + 18.0f) < 0.3f, "ducker on the tempo: %.2f dB after the beat", (double)g2[24096]);
+    CHECK(g2[23990] > -0.01f, "ducker on the tempo: down before the beat (%.2f dB)", (double)g2[23990]);
+    /* deterministic */
+    duck_reset(&d);
+    duck_curve_of(&d, g, 48000, 24000, 0.5f, 0.0f);
+    duck_reset(&d);
+    duck_curve_of(&d, g2, 48000, 24000, 0.5f, 0.0f);
+    CHECK(memcmp(g, g2, sizeof g) == 0, "ducker not deterministic");
 }
 
 /* a tone of `amp` at `hz` through the compressor for `secs`: the output peak over the last 100 ms (the reduction, in
@@ -1537,6 +1610,7 @@ void suite_fx(void)
     test_spatial();
     test_rotary();
     test_comp();
+    test_duck();
     test_outfilter();
     test_modfx();
     test_dist();

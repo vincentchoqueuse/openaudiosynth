@@ -126,6 +126,9 @@ Three tools for ambient and electronica, on any engine:
 | tame peaks | `comp_attack` 0.5–1 ms, `comp_ratio` 4–8, `comp_knee` 6 dB (the first half millisecond of a click still passes: the limiter is for that) |
 | parallel (dense but alive) | `comp_mix` 0.3–0.5, `comp_threshold` -36 dB, `comp_ratio` 10, `comp_attack` 1 ms |
 | less pumping from kick and bass | `comp_sidechain` 100–200 Hz |
+| the kick's pump on a held bass or pad | ducker keyed by the kick: `duck_depth` 12–16 dB, `duck_attack` 2–12 ms, `duck_hold` 10 ms, `duck_release` 0.25–0.3 s at 128 bpm, `duck_curve` 0 (the same curve at every hit, whatever the levels) |
+| pump without a kick (a break) | `duck_trigger` 1/4: on the tempo |
+| a soft clipper before the limiter | `drive` soft, `drive_amount` 3–6 dB, `drive_tone` 20 kHz, `drive_mix` 1, then the limiter 2 dB less driven: louder for the same crest |
 | louder, no clipping | `limiter` on, `limiter_gain` 3–6 dB, `limiter_ceiling` -1 dB, `limiter_release` 0.1–0.2 s |
 
 The compressor (`comp_*`, off at `comp_mix` 0) sits after the width and before the limiter by default, like any

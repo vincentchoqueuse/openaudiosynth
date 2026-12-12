@@ -89,7 +89,7 @@ enum {
     SYNTH_PARAM_FLANGER_DEPTH,   /* 0 .. 1 */
     SYNTH_PARAM_FLANGER_FEEDBACK, /* -0.9 .. 0.9 */
     /* the effect rack: which effect sits at each place of the bus, in the order the signal goes through */
-    SYNTH_PARAM_FX_SLOT_1,       /* phaser, flanger, chorus, delay, reverb, tape, gain, drive, outfilter, crush, limiter, eq, autopan, width, rotary, comp (default: in that order; the 7th to 15th places: SYNTH_PARAM_FX_SLOT_7 .. _15) */
+    SYNTH_PARAM_FX_SLOT_1,       /* phaser, flanger, chorus, delay, reverb, tape, gain, drive, outfilter, crush, limiter, eq, autopan, width, rotary, comp, duck (default: in that order; the 7th to 15th places: SYNTH_PARAM_FX_SLOT_7 .. _15) */
     SYNTH_PARAM_FX_SLOT_6 = SYNTH_PARAM_FX_SLOT_1 + 5,
     /* tape: wow, flutter, saturation, loss of highs and hiss on the whole signal (a place of the rack) */
     SYNTH_PARAM_TAPE,            /* off, on */
@@ -167,6 +167,15 @@ enum {
     SYNTH_PARAM_COMP_AUTO_MAKEUP, /* off, on (default): half the reduction of a full-scale sound added back */
     SYNTH_PARAM_COMP_DETECTOR,   /* peak (default), rms */
     SYNTH_PARAM_COMP_SIDECHAIN,  /* 20 .. 500 Hz (60): the lows left out of the measure */
+    SYNTH_PARAM_FX_SLOT_17,      /* place 17 of the rack (default: none) */
+    /* a ducker, the kick's pump drawn as a gain curve (by default after the width, before the compressor); off at depth 0 */
+    SYNTH_PARAM_DUCK_DEPTH,      /* 0 (off, default) .. 48 dB at each hit */
+    SYNTH_PARAM_DUCK_ATTACK,     /* 0.0005 .. 0.05 s (0.002) */
+    SYNTH_PARAM_DUCK_HOLD,       /* 0 .. 0.25 s (0.01) */
+    SYNTH_PARAM_DUCK_RELEASE,    /* 0.02 .. 1 s (0.2) */
+    SYNTH_PARAM_DUCK_CURVE,      /* -1 (quick then slow) .. 0 (straight in dB) .. 1 (late) */
+    SYNTH_PARAM_DUCK_TRIGGER,    /* off (the key's hits, default) or a division of the tempo */
+    SYNTH_PARAM_DUCK_SENS,       /* -60 .. 0 dBFS (-30): the key's level that counts as a hit */
     SYNTH_PARAM_GLOBAL_END
 };
 

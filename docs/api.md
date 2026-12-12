@@ -527,6 +527,15 @@ a distortion for a synth voice: a drive into one of four shapers, 2x oversampled
 - `void dist_set(dist_t *d, dist_mode_t mode, float drive_db, float tone_hz, float mix)` — drive_db: gain into the shaper (0..36 dB); tone_hz: low-pass after it; mix: 0 dry .. 1 wet.
 - `void dist_process(dist_t *d, const float *in, float *out, int n)` — in place allowed; does nothing (out = in) when the mode is off
 
+## `dsp/fx/duck.h`
+a ducker (volume shaper) for the kick's pump: each trigger draws the same gain curve, whatever the levels: down by `depth` dB in `attack`, held for `hold`, back up over `release` along a curve. The trigger is an onset of a key signal (the kick's part, through the mixer's key; without a key, the sound itself), or a division of the tempo. A compressor keyed by the kick only approximates this (its depth follows the kick's level and the threshold); production music draws the curve, as here. Reference: the "volume shaper" or "sidechain envelope" of production tools, described in the sidechain pumping literature (e.g. Sound On Sound, "Sidechain compression: part 2", 2014); no code is copied.
+- types: `duck_t`
+- `void duck_init(duck_t *d, float sample_rate)`
+- `void duck_reset(duck_t *d)`
+- `void duck_set(duck_t *d, float depth_db, float attack_s, float hold_s, float release_s, float curve, float sens_db)` — depth_db 0 (off) .. 48; attack 0.5..50 ms, hold 0..250 ms, release 20 ms..1 s, all in seconds; curve -1..1 (the release: -1 comes back quickly then slowly, 0 straight in dB, 1 stays down then comes back late); sens_db...
+- `void duck_process(duck_t *d, float *L, float *R, const float *keyL, const float *keyR, int n, float grid0, float grid_step)` — In place. keyL / keyR: the trigger's key (NULL: the sound itself). grid: the tempo grid's phase at the block's first sample and its step per sample (grid0 < 0: trigger by the key).
+- `float duck_reduction_db(const duck_t *d)` — Reduction applied on the last sample, in dB (0 none .. negative), for a meter.
+
 ## `dsp/fx/eq.h`
 a four-band parametric equalizer on the whole signal (an effect of the rack): a low shelf, two bells (peak or dip, their width by Q) and a high shelf, each a state variable filter in TPT form whose outputs are mixed into the band's response, so it stays stable and quiet while its settings move. Frequencies, gains and Qs glide (about 5 ms, at control rate); a band at 0 dB is skipped. Switched on and off through a cross-fade over a block; off, the signal passes untouched. Reference: A. Simper, "Linear trapezoidal integrated state variable filter with low noise optimisation" (Cytomic technical paper, 2013: bell and shelf responses from the SVF's low, band and high outputs); V. Zavalishin, "The Art of VA Filter Design" (TPT).
 - types: `eq_coef_t`, `eq_t`
@@ -564,7 +573,7 @@ stereo phaser: a chain of first-order all-pass filters (TPT, Zavalishin) whose b
 - `void phaser_process(phaser_t *p, float *L, float *R, int n)` — in place allowed; passes the signal through untouched while the mix is and was 0
 
 ## `dsp/fx/rack.h`
-the synth's effect rack: effects on the bus (phaser, flanger, chorus, tape delay, reverb of four types with its shimmer, tape machine, gain, distortion, a four-band equalizer, an auto-pan, a stereo width, a rotary speaker, a compressor, and the output filter, crush and limiter of the mix) run in the order of its places, with their parameter descriptors. The delay and the reverb add their wet to the signal; the reverb takes what reaches it, the echoes too when it follows the delay. Delay, reverb, shimmer and tape memory comes from a caller-provided arena; if it is too small the reverb size and the maximum delay time shrink. An effect whose mix stays at 0 is fed silence, then stops being computed after its tail (CPU).
+the synth's effect rack: effects on the bus (phaser, flanger, chorus, tape delay, reverb of four types with its shimmer, tape machine, gain, distortion, a four-band equalizer, an auto-pan, a stereo width, a rotary speaker, a compressor, a ducker (the kick's pump, a drawn gain curve), and the output filter, crush and limiter of the mix) run in the order of its places, with their parameter descriptors. The delay and the reverb add their wet to the signal; the reverb takes what reaches it, the echoes too when it follows the delay. Delay, reverb, shimmer and tape memory comes from a caller-provided arena; if it is too small the reverb size and the maximum delay time shrink. An effect whose mix stays at 0 is fed silence, then stops being computed after its tail (CPU).
 - types: `rack_t`
 - data: `const param_desc_t rack_params[RACK_P_COUNT]`
 - `int rack_slot_param(int k)` — the parameter of place k (0..RACK_UNITS-1)

@@ -15,6 +15,7 @@ const FX = {
   drive: 'Drives the sound into a curve that rounds or cuts its peaks: soft and tube warm it, hard clips it, fold folds it back; at a low drive and all wet, the gentle saturation of a mix.',
   autopan: 'Moves the sound from one side to the other and back, at its own speed or on the tempo, without changing its loudness.',
   rotary: 'A rotating speaker cabinet: a horn for the highs and a drum for the lows turn in front of two microphones, slow (a gentle swirl) or fast (a shimmering tremolo); switching speeds, they take their time.',
+  duck: 'A ducker: at each hit of the kick (or on the tempo) it turns the sound down by the depth and brings it back along a drawn curve, the same every time whatever the levels: the pump of a bass or a pad under the kick.',
   comp: 'A compressor: it turns the sound down when it gets louder than the threshold, by the ratio, then brings the level back, so the quiet parts come up and the whole holds together. A slow attack lets the transients through; mixed with the dry sound it fills in under it (parallel compression).',
   width: 'How wide the stereo image is: narrower towards mono, or wider than it was (what is only on one side, made more so).',
   master: 'The level of the whole sound, after every effect.',

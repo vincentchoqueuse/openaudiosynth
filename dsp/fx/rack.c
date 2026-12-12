@@ -14,13 +14,13 @@ static const char *const chorus_labels[] = {"off", "I", "II", "I+II", "ensemble"
 static const char *const phaser_stage_labels[] = {"2", "4", "6", "8", "10", "12", NULL};
 /* the effects of the rack, by the id of their stage (synth_fx_stages) */
 static const char *const rack_labels[] = {"phaser", "flanger", "chorus", "delay", "reverb", "tape", "gain", "drive",
-                                          "outfilter", "crush", "limiter", "eq", "autopan", "width", "rotary", "comp", "none", NULL};
+                                          "outfilter", "crush", "limiter", "eq", "autopan", "width", "rotary", "comp", "duck", "none", NULL};
 static const char *const drive_labels[] = {"soft", "tube", "hard", "fold", NULL};
 static const char *const shimmer_labels[] = {"octave_up", "fifth_up", "twelfth_up", "octave_down", NULL};
 static const float shimmer_semitones[4] = {12.0f, 7.0f, 19.0f, -12.0f};
 /* a place's default names the effect of its number; the places 9 .. 16 name none (so the output filter and the
  * crush stay in front, the equalizer and the limiter at the end) */
-#define SLOT(K, N) PARAM((K) < 6 ? RACK_P_SLOT_1 + (K) : (K) == 6 ? RACK_P_SLOT_7 : (K) == 7 ? RACK_P_SLOT_8 : (K) < 12 ? RACK_P_SLOT_9 + (K) - 8 : (K) < 15 ? RACK_P_SLOT_13 + (K) - 12 : RACK_P_SLOT_16, "fx_slot" #N, "fx.rack.slot" #N, 0.0f, (float)RACK_UNITS, (K) < 8 ? (float)(K) : (float)RACK_UNITS, PARAM_INT, "", 0, \
+#define SLOT(K, N) PARAM((K) < 6 ? RACK_P_SLOT_1 + (K) : (K) == 6 ? RACK_P_SLOT_7 : (K) == 7 ? RACK_P_SLOT_8 : (K) < 12 ? RACK_P_SLOT_9 + (K) - 8 : (K) < 15 ? RACK_P_SLOT_13 + (K) - 12 : (K) == 15 ? RACK_P_SLOT_16 : RACK_P_SLOT_17, "fx_slot" #N, "fx.rack.slot" #N, 0.0f, (float)RACK_UNITS, (K) < 8 ? (float)(K) : (float)RACK_UNITS, PARAM_INT, "", 0, \
                            rack_labels, "the effect at this place of the rack (the signal goes through the places in order); an effect named twice keeps its first place, one not named goes just before the effect that usually follows it")
 
 static const char *const reverb_type_labels[] = {"plate", "room", "hall", "spring", "concert", NULL};
@@ -214,6 +214,24 @@ const param_desc_t rack_params[RACK_P_COUNT] = {
           "loudness, gentler)"),
     PARAM(RACK_P_COMP_SIDECHAIN, "comp_sidechain", "fx.comp.sidechain", 20.0f, 500.0f, 60.0f, PARAM_EXP, "Hz", 1, NULL,
           "the lows below this are not measured (they still play): higher = the kick and the bass pump the mix less"),
+    SLOT(16, 17),
+    PARAM(RACK_P_DUCK_DEPTH, "duck_depth", "fx.duck.depth", 0.0f, 48.0f, 0.0f, PARAM_LIN, "dB", 1, NULL,
+          "how far the sound is turned down at each hit of the key (the kick): 0 off, 6-10 a gentle pump, 15-20 the "
+          "progressive house bass, 30 and more a gate; the same curve whatever the levels, unlike a compressor"),
+    PARAM(RACK_P_DUCK_ATTACK, "duck_attack", "fx.duck.attack", 0.0005f, 0.05f, 0.002f, PARAM_EXP, "s", 1, NULL,
+          "how fast it goes down after the hit: 1-3 ms clean, 10 ms and more a softer dip"),
+    PARAM(RACK_P_DUCK_HOLD, "duck_hold", "fx.duck.hold", 0.0f, 0.25f, 0.01f, PARAM_LIN, "s", 1, NULL,
+          "how long it stays fully down before coming back (the kick's body: 10-40 ms)"),
+    PARAM(RACK_P_DUCK_RELEASE, "duck_release", "fx.duck.release", 0.02f, 1.0f, 0.2f, PARAM_EXP, "s", 1, NULL,
+          "how long it takes to come back up: about half a beat (230 ms at 128 bpm) for the classic pump"),
+    PARAM(RACK_P_DUCK_CURVE, "duck_curve", "fx.duck.curve", -1.0f, 1.0f, 0.0f, PARAM_LIN, "", 1, NULL,
+          "the shape of the way back: -1 up quickly then slowly (soft, natural), 0 straight in dB, 1 stays down "
+          "then up late (the exaggerated, swelling pump)"),
+    PARAM(RACK_P_DUCK_TRIGGER, "duck_trigger", "fx.duck.trigger", 0.0f, (float)TEMPO_DIV_COUNT - 1.0f, 0.0f, PARAM_INT,
+          "", 0, tempo_div_labels, "what triggers it: off = the hits of the key (the kick's part; without a key, "
+          "the sound itself), or every division of the tempo (it pumps even where the kick stops)"),
+    PARAM(RACK_P_DUCK_SENS, "duck_sens", "fx.duck.sens", -60.0f, 0.0f, -30.0f, PARAM_LIN, "dB", 1, NULL,
+          "the level of the key (dBFS) that counts as a hit; it re-arms once the key is 12 dB under that hit"),
 };
 
 static void apply_extra(rack_t *f, int id);
@@ -247,6 +265,7 @@ void rack_init(rack_t *f, float sr, float *mem, size_t mem_floats, float max_del
     autopan_init(&f->autopan, sr);
     rotary_init(&f->rotary, sr);
     comp_init(&f->comp, sr);
+    duck_init(&f->duck, sr);
     f->keyL = f->keyR = NULL;
     f->width_prev = 1.0f;
     f->beat = 0.0f, f->bpm = 120.0f;
@@ -325,7 +344,7 @@ static void set_tape(rack_t *f)
  * values are. */
 static const uint8_t USUAL[RACK_UNITS] = {RACK_OUTFILTER, RACK_CRUSH, RACK_PHASER, RACK_FLANGER, RACK_CHORUS, RACK_ROTARY,
                                           RACK_DELAY, RACK_REVERB, RACK_TAPE, RACK_GAIN, RACK_DRIVE, RACK_EQ, RACK_AUTOPAN,
-                                          RACK_WIDTH, RACK_COMP, RACK_LIMITER};
+                                          RACK_WIDTH, RACK_DUCK, RACK_COMP, RACK_LIMITER};
 #define USUAL_HEAD 2 /* the output filter and the crush */
 
 static void rack_resolve(rack_t *f)
@@ -379,6 +398,11 @@ static void apply_extra(rack_t *f, int id)
     else if (id == RACK_P_TAPE_MIX)
         return; /* read each block, ramped */
     else if (id == RACK_P_SLOT_8)
+        rack_resolve(f);
+    else if (id >= RACK_P_DUCK_DEPTH)
+        duck_set(&f->duck, p[RACK_P_DUCK_DEPTH], p[RACK_P_DUCK_ATTACK], p[RACK_P_DUCK_HOLD], p[RACK_P_DUCK_RELEASE],
+                 p[RACK_P_DUCK_CURVE], p[RACK_P_DUCK_SENS]);
+    else if (id == RACK_P_SLOT_17)
         rack_resolve(f);
     else if (id >= RACK_P_COMP_MIX)
         comp_set(&f->comp, p[RACK_P_COMP_MIX], p[RACK_P_COMP_THRESHOLD], p[RACK_P_COMP_RATIO], p[RACK_P_COMP_KNEE],
@@ -695,6 +719,15 @@ DSP_FAST_CODE void rack_process(rack_t *f, float *L, float *R, int n)
             if (f->comp.mix > 0.0f || f->comp.mix_prev > 0.0f) { /* off (its default): untouched */
                 flush(f, L, R, n);
                 comp_process(&f->comp, L, R, f->keyL, f->keyR, n);
+            }
+            break;
+        case RACK_DUCK:
+            if (f->duck.depth > 0.0f || f->duck.gain_prev < 1.0f) { /* off (its default): untouched */
+                flush(f, L, R, n);
+                const int div = (int)f->p[RACK_P_DUCK_TRIGGER];
+                const float per = div > 0 ? 1.0f / tempo_div_beats[div] : 0.0f;
+                duck_process(&f->duck, L, R, f->keyL, f->keyR, n, div > 0 ? f->beat * per : -1.0f,
+                             f->bpm * (1.0f / 60.0f) / f->sr * per);
             }
             break;
         case RACK_OUTFILTER:

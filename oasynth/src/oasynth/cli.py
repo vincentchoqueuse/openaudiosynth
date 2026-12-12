@@ -66,7 +66,22 @@ def cmd_describe(a):
         return _out(a, info.engine(what), lambda e: "\n".join(
             [f"{e['name']}: {e['description']}"] + ([f"notes: {e['notes']}"] if e.get("notes") else []) + _param_lines(e["params"])))
     if what.endswith(".json") and Path(what).is_file() and "oasynth" in json.loads(Path(what).read_text()):
-        return _out(a, info.song_structure(load_song(what)), lambda s: json.dumps(s, indent=1))
+        def text(s):
+            lines = [f"{s['name']}: {s['bpm']:g} BPM, {s['bars']:g} bars, {s['seconds']} s"]
+            for n, tr in s["tracks"].items():
+                extra = "".join(f", {k} {tr[k]}" for k in ("out", "sends", "fx", "key", "macros", "set") if tr[k] and tr[k] != "master")
+                lines.append(f"  track {n:<8} {tr['patch']} ({tr['engine']}), level {tr['level']:g} dB, pan {tr['pan']:g}{extra}")
+            for n, b in s["buses"].items():
+                lines.append(f"  bus {n:<10} level {b['level']:g} dB, fx {b['fx']}" + (f", key {b['key']}" if b["key"] else ""))
+            lines.append(f"  master         level {s['master']['level']:g} dB, fx {s['master']['fx']}")
+            for sec in s["sections"]:
+                lines.append(f"bars {sec['start_bar']:g}-{sec['start_bar'] + sec['bars'] - 1:g}  {sec['name']} ({sec['start_s']} s)")
+                for tr, d in sec["tracks"].items():
+                    lines.append(f"    {tr:<8} {d['notes']:>4} notes, bars {d['bars']}  {d['play']}")
+                for au in sec["automation"]:
+                    lines.append(f"    ~ {au}")
+            return "\n".join(lines + [f"~ {au}" for au in s["automation"]])
+        return _out(a, info.song_structure(load_song(what)), text)
     try:
         p = info.patch(what)
     except SongError:
@@ -88,8 +103,23 @@ def cmd_describe(a):
     return _out(a, p, text)
 
 
+def _pairs(items, what):
+    """["Brightness=0.6", "cutoff=800"] as a dict; numbers when they read as numbers."""
+    out = {}
+    for item in items or []:
+        if "=" not in item:
+            raise SongError(f"{what} {item!r}: NAME=VALUE is expected")
+        k, v = item.split("=", 1)
+        try:
+            out[k] = float(v)
+        except ValueError:
+            out[k] = v
+    return out
+
+
 def cmd_audition(a):
-    audio, report = audition(a.patch, a.notes.split() if a.notes else None, a.velocity)
+    audio, report = audition(a.patch, a.notes.split() if a.notes else None, a.velocity, macros=_pairs(a.macro, "--macro"),
+                             settings=_pairs(a.set, "--set"), held_beats=a.beats, tail_s=a.tail)
     if a.out:
         write_wav(a.out, audio.samples, audio.sr)
         report["wav"] = a.out
@@ -109,25 +139,33 @@ def _sections(song):
     return [{"name": s["name"], "start_s": round(s["start"] * spb, 3), "seconds": s["beats"] * spb} for s in song.sections]
 
 
+def _stems(song, rate=48000, duration=None):
+    """Each track alone as it reaches the master (before the master's level, effects and normalization)."""
+    return {name: render(song, sample_rate=rate, duration=duration, only=name, master=False) for name in song.tracks}
+
+
+def _report(song, audio, stems):
+    r = analyze(audio.samples, audio.sr, stems={n: s.samples for n, s in stems.items()}, sections=_sections(song))
+    r["stems_note"] = ("each track alone, before the master (its level, effects and normalization): the numbers follow the "
+                       "faders; they do not add up to the whole, which the master has changed")
+    return r
+
+
 def cmd_render(a):
     song = load_song(a.song)
     out_path = Path(a.out) if a.out else Path(a.song).with_suffix(".wav")
     audio = render(song, sample_rate=a.rate, duration=a.duration)
     write_wav(out_path, audio.samples, audio.sr)
     result = {"wav": str(out_path), **audio.info}
-    stems = None
     if a.stems or a.report:
-        stems = {}
-        for name in song.tracks:
-            s = render(song, sample_rate=a.rate, duration=a.duration, only=name)
-            s.samples *= np.float32(10.0 ** (audio.info["gain_db"] / 20.0) / 10.0 ** (s.info["gain_db"] / 20.0))
-            stems[name] = s.samples
-            if a.stems:
+        stems = _stems(song, a.rate, a.duration)
+        if a.stems:
+            for name, s in stems.items():
                 p = out_path.with_name(f"{out_path.stem}_{name}.wav")
                 write_wav(p, s.samples, s.sr)
                 result.setdefault("stems", []).append(str(p))
-    if a.report:
-        result["report"] = analyze(audio.samples, audio.sr, stems=stems, sections=_sections(song))
+        if a.report:
+            result["report"] = _report(song, audio, stems)
     print(json.dumps(result, indent=1))
     return 0
 
@@ -153,12 +191,7 @@ def cmd_analyze(a):
     if path.suffix.lower() == ".json":
         song = load_song(path)
         audio = render(song)
-        gain = 10.0 ** (audio.info["gain_db"] / 20.0)
-        stems = {}
-        for name in song.tracks:
-            s = render(song, only=name)
-            stems[name] = s.samples * np.float32(gain / 10.0 ** (s.info["gain_db"] / 20.0))
-        report = analyze(audio.samples, audio.sr, stems=stems, sections=_sections(song))
+        report = _report(song, audio, _stems(song))
         report["render"] = audio.info
     else:
         try:
@@ -190,6 +223,10 @@ def main(argv=None):
     p = sub.add_parser("audition", help="a patch played alone and measured (level, bands, attack, length per note)")
     p.add_argument("patch"), p.add_argument("--notes", help='names separated by spaces: "C2 C3" or "kick snare"')
     p.add_argument("--velocity", type=int, default=100), p.add_argument("-o", "--out", help="also write the WAV file")
+    p.add_argument("--macro", action="append", help="NAME=VALUE, a macro of the patch (repeat for several)")
+    p.add_argument("--set", action="append", help="NAME=VALUE, a parameter of the instrument (repeat for several)")
+    p.add_argument("--beats", type=float, default=2.0, help="how long each note is held, in beats at 120 BPM (2: one second)")
+    p.add_argument("--tail", type=float, default=3.0, help="seconds measured after each note")
     p.set_defaults(fn=cmd_audition)
     p = sub.add_parser("validate", help="check a song without rendering it whole")
     p.add_argument("song")

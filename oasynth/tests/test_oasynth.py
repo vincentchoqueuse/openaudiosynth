@@ -188,6 +188,22 @@ class Info(unittest.TestCase):
         self.assertEqual(s["sections"][1]["start_bar"], 5.0)
         self.assertEqual(s["tracks"]["bass"]["key"], "drums")
         self.assertEqual(s["patterns"]["four"]["pitches"], ["kick", "chat", "clap"])
+        self.assertEqual(s["sections"][0]["tracks"]["pluck"]["bars"], "1-4")
+        self.assertNotIn("bass", s["sections"][0]["tracks"])
+
+    def test_rest_and_stems(self):
+        s = song(sections=[{"bars": 2, "play": {"lead": ["-", "one"]}}])
+        self.assertEqual([n[1] for n in s.notes], [4.0])  # silent first bar, then the note
+        # a stem is measured before the master: it follows its fader whatever the master does
+        loud = dict(BASE["master"], fx=[{"limiter": {"gain": 12}}])
+        a = rms_db(render(song(master=loud), only="lead", master=False).samples)
+        b = rms_db(render(song(master=loud, tracks={"lead": {"patch": "va_saw_pad", "level": -6}}), only="lead", master=False).samples)
+        self.assertAlmostEqual(a - b, 6.0, delta=0.3)
+
+    def test_click_is_measured(self):
+        _, r = audition("micro_click_grid", ["C4"])
+        self.assertGreater(r["notes"]["C4"]["loudest_hz"], 1000)
+        self.assertGreater(max(r["bands_dbfs"].values()), -80)
 
     def test_audition(self):
         _, r = audition("kick_tight_house", ["C2"])
@@ -195,9 +211,13 @@ class Info(unittest.TestCase):
         self.assertLess(n["attack_ms"], 10)
         self.assertLess(n["length_s"], 0.6)
         self.assertLess(n["loudest_hz"], 120)
-        _, r = audition("va_saw_pad", ["A3"])
+        _, r = audition("va_saw_pad", ["A3", "A3+E4"])
         self.assertAlmostEqual(r["notes"]["A3"]["loudest_hz"], 220.0, delta=3.0)
         self.assertGreater(r["notes"]["A3"]["length_s"], 1.0)
+        self.assertGreater(r["notes"]["A3+E4"]["rms_dbfs"], r["notes"]["A3"]["rms_dbfs"])
+        _, dark = audition("mono_prog_pluck", ["A3"], macros={"Brightness": 0.0})
+        _, bright = audition("mono_prog_pluck", ["A3"], macros={"Brightness": 1.0})
+        self.assertGreater(bright["notes"]["A3"]["centroid_hz"], 1.5 * dark["notes"]["A3"]["centroid_hz"])
 
     def test_command_json(self):
         import contextlib, io, json

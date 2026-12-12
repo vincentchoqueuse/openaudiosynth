@@ -163,9 +163,28 @@ def _span(notes):
     return sorted(set(names), key=names.index)[:16] + sorted(set(midi))[:16]
 
 
+def _bars(beats, per_bar):
+    """Bars (1-based, within a section) that hold a note, as ranges: "1-4, 7"."""
+    bars = sorted({int(b // per_bar) + 1 for b in beats})
+    out, i = [], 0
+    while i < len(bars):
+        j = i
+        while j + 1 < len(bars) and bars[j + 1] == bars[j] + 1:
+            j += 1
+        out.append(str(bars[i]) if i == j else f"{bars[i]}-{bars[j]}")
+        i = j + 1
+    return ", ".join(out)
+
+
+def _curve(a):
+    pts = a.get("points", [])
+    ends = f"{pts[0][1]:g} -> {pts[-1][1]:g} over beats {pts[0][0]:g}-{pts[-1][0]:g}" if pts else ""
+    return f"{a.get('track') or a.get('bus') or 'master'}.{a.get('param')}: {ends} ({len(pts)} points)"
+
+
 def song_structure(song):
-    """A song already written, as a composer reads it: the tracks and where they go, the patterns, what plays in
-    each section, the automation."""
+    """A song already written, as a composer reads it: the tracks and where they go (with what was set on them), the
+    patterns, and for each section what each track plays and in which bars it has notes, and the automation."""
     if not isinstance(song, Song):
         raise SongError("a Song is expected (load_song)")
     spb = 60.0 / song.bpm
@@ -173,21 +192,25 @@ def song_structure(song):
     for name, t in song.tracks.items():
         p = t["patch"]
         tracks[name] = {"patch": p.get("name", "?"), "engine": p.get("engine"), "level": t["level"], "pan": t["pan"],
-                        "out": t["out"], "sends": t["sends"], "fx": [n for n, _ in t["fx"]], "key": t["key"],
-                        "macros": t["macros"], "notes": sum(1 for n in song.notes if n[0] == name)}
+                        "out": t["out"], "sends": t["sends"], "fx": [{n: s} for n, s in t["fx"]], "key": t["key"],
+                        "macros": t["macros"], "set": t["set"], "notes": sum(1 for n in song.notes if n[0] == name)}
     sections = []
     for i, s in enumerate(song.sections):
         raw = song.data["sections"][i]
+        playing = {}
+        for name, what in raw.get("play", {}).items():
+            beats = [n[1] - s["start"] for n in song.notes if n[0] == name and s["start"] <= n[1] < s["start"] + s["beats"]]
+            playing[name] = {"play": what, "notes": len(beats), "bars": _bars(beats, song.beats_per_bar)}
         sections.append({"name": s["name"], "start_bar": s["start"] / song.beats_per_bar + 1, "bars": s["beats"] / song.beats_per_bar,
-                         "start_s": round(s["start"] * spb, 2), "play": raw.get("play", {}),
-                         "automation": [f"{a.get('track') or a.get('bus') or 'master'}.{a.get('param')}" for a in raw.get("automation", [])]})
+                         "start_s": round(s["start"] * spb, 2), "tracks": playing,
+                         "automation": [_curve(a) for a in raw.get("automation", [])]})
     return {
         "name": song.name, "bpm": song.bpm, "beats_per_bar": song.beats_per_bar, "bars": song.beats / song.beats_per_bar,
         "seconds": round(song.seconds, 2), "tracks": tracks,
-        "buses": {n: {"level": b["level"], "fx": [x for x, _ in b["fx"]], "key": b["key"]} for n, b in song.buses.items()},
-        "master": {"level": song.master["level"], "fx": [x for x, _ in song.master["fx"]]},
+        "buses": {n: {"level": b["level"], "fx": [{x: s} for x, s in b["fx"]], "key": b["key"]} for n, b in song.buses.items()},
+        "master": {"level": song.master["level"], "fx": [{x: s} for x, s in song.master["fx"]]},
         "patterns": {n: {"beats": p.length, "notes": len(p.events), "pitches": _span([e[0] for e in p.events])}
-                     for n, p in song.patterns.items()},
+                     for n, p in song.patterns.items() if n != "-"},
         "sections": sections,
-        "automation": [f"{a.get('track') or a.get('bus') or 'master'}.{a.get('param')}" for a in song.data.get("automation", [])],
+        "automation": [_curve(a) for a in song.data.get("automation", [])],
     }

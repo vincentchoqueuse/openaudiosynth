@@ -65,7 +65,7 @@ FORMAT = {
     "section": {
         "name": "the section's name",
         "bars": "its length in bars",
-        "play": '{"TRACK": "PATTERN" or ["P1", "P2"]}: patterns one after the other, repeated to the end of the section; a track not named is silent',
+        "play": '{"TRACK": "PATTERN" or ["P1", "P2"]}: patterns one after the other, repeated to the end of the section; "-" in a list is one bar of silence; a track not named is silent',
         "automation": "list of curves, their beats counted from the start of the section",
     },
     "automation": {
@@ -79,6 +79,7 @@ FORMAT = {
 TRACK_KEYS, BUS_KEYS, MASTER_KEYS = set(FORMAT["track"]), set(FORMAT["bus"]), set(FORMAT["master"])
 PATTERN_KEYS, SECTION_KEYS, SONG_KEYS = set(FORMAT["pattern"]), set(FORMAT["section"]), set(FORMAT["song"])
 AUTOMATION_KEYS = set(FORMAT["automation"])
+REST = "-"  # in a section's play list: one bar of silence
 GRID_VELOCITY = {"x": None, "X": 127, "o": 55}
 
 
@@ -158,6 +159,13 @@ class Pattern:
         self.length = _number(spec, "length", natural, where, 1.0 / 64.0, 4096.0) if "length" in spec else natural
         if self.length <= 0.0:
             _fail(where, "the pattern is empty")
+
+    @classmethod
+    def rest(cls, beats):
+        """One bar of silence."""
+        p = cls.__new__(cls)
+        p.name, p.events, p.length = REST, [], float(beats)
+        return p
 
     def _phrase(self, text, step, velocity, gate, where):
         if not isinstance(text, str):
@@ -345,7 +353,10 @@ class Song:
         patterns = data.get("patterns", {})
         if not isinstance(patterns, dict):
             _fail("song.patterns", "an object of patterns is expected")
+        if REST in patterns:
+            _fail(f"patterns.{REST}", f'"{REST}" is the built-in rest of one bar: choose another name')
         self.patterns = {name: Pattern(name, spec, swing) for name, spec in patterns.items()}
+        self.patterns[REST] = Pattern.rest(self.beats_per_bar)
 
         sections = data.get("sections")
         if not isinstance(sections, list) or not sections:

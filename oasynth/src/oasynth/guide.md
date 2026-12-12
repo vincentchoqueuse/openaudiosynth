@@ -30,7 +30,7 @@ Every answer exists as text and, with `--json`, as data (`oasynth.info` gives th
 | `oasynth describe mixer`, `part`, `modulation`, `global` | the other groups of parameters |
 | `oasynth describe format` | this format, key by key |
 | `oasynth describe SONG.json` | a song already written: tracks, routing, patterns, sections, automation |
-| `oasynth audition PATCH --notes "C2 C3"` | the patch played alone and measured: level, bands, and per note the attack, the length, the brightness and the loudest frequency (`-o` writes the WAV) |
+| `oasynth audition PATCH --notes "C2 A3+C4+E4"` | the patch played alone and measured, each note (or chord) on its own from silence: level, bands, attack, length, brightness, strongest partial. `--macro Brightness=0.8`, `--set glide=0.04`, `--beats 0.25` (a sixteenth at 120 BPM) play it as the song will; `-o` writes the WAV |
 
 An audition tells what a description cannot: how loud a patch is next to another, whether a bass has its weight at
 30 Hz or at 60, whether a sound rings past the note.
@@ -47,7 +47,7 @@ One track is one instrument and one strip of the mixing desk.
 | `mute` | true or false |
 | `out` | `"master"` (default) or a bus's name |
 | `sends` | `{ "space": 0.3 }`: how much of the track also goes to a bus (0 .. 1, after the fader) |
-| `fx` | the strip's effects, see below; they come after the patch's own effects settings on the same strip |
+| `fx` | the strip's effects, see below. A patch's own effects (its echo, its reverb) are these same effects on this same strip, already set by the patch: a setting written here replaces the patch's, it does not add a second effect |
 | `key` | another track's name: the compressor of this strip listens to that track (sidechain), even if it is muted |
 | `macros` | `{ "Brightness": 0.2 }`: the patch's macros by name, 0 .. 1 |
 | `set` | `{ "cutoff": 800 }`: any parameter of the instrument, in its units, over the patch |
@@ -79,7 +79,7 @@ A pattern is a few notes over a length in beats. Three ways to write one:
   `_` holds the note before it, `A2+C3+E3` a chord, `|` is ignored (a bar line for the eye). After a note: `!`
   accent, `?` soft, `~` slide into the next step (a mono instrument glides).
 - `"grid"`: rows of steps for drums, `{ "kick": "x...x...", "chat": "..x...X." }`: `x` hit, `X` accent, `o` soft,
-  `.` rest. Row names are the instrument's drum names (kick, snare, clap, rim, chat, ohat, ltom, mtom, htom,
+  `.` rest. Note names take sharps and flats (`F#3`, `Bb1`). Row names are the instrument's drum names (kick, snare, clap, rim, chat, ohat, ltom, mtom, htom,
   cymbal, cowbell, clave) or notes.
 - `"events"`: `[[note, start, length, velocity], ...]` in beats, for free timing; the note is a name or a MIDI
   number.
@@ -90,7 +90,8 @@ second step late by that part of a step), `length` (beats; by default the number
 ## Sections
 
 The song is its sections one after the other. Each has `bars`, a `name`, and `play`: for each track, a pattern or
-a list of patterns played one after the other, repeated until the section ends. A track not named is silent.
+a list of patterns played one after the other, repeated until the section ends. In a list, `"-"` is one bar of silence (`["-", "-", "riff"]` starts the riff
+in bar 3). A track not named is silent. A note is cut at the end of its section.
 
 ## Automation
 
@@ -106,13 +107,17 @@ start of the song):
   `send:BUS`, an effect's setting (`reverb.mix`, `comp.threshold`), or any parameter's name;
 - `points`: `[beat, value]` or `[beat, value, curve]`; the curve (-1 .. 1) bends the segment that arrives at the
   point: above 0 slow then fast, under 0 fast then slow. Before its first point a curve does nothing; after its
-  last it holds.
+  last it holds, into the next sections too: a level, a send or a macro moved in one section stays there until
+  another curve gives it a point (put one at beat 0 of the next section to bring it back).
+- the master's `level` can be automated (`"master": true, "param": "level"`), as can its effects' settings.
 
 ## The listening report
 
 Numbers a sound engineer checks: peak, RMS, integrated loudness (LUFS, ITU-R BS.1770), loudness range, crest
 factor, the level of seven bands (sub 20-60 Hz, bass, low_mid, mid, high_mid, high, air), stereo correlation and
-width, silences, a level per section, and per track when a song is analyzed. `findings` are sentences on what
+width, silences, a level per section, and per track when a song is analyzed. Each track's numbers are taken
+before the master (its level, effects and normalization), so they follow the faders; the whole song's numbers are
+after it. `findings` are sentences on what
 departs from a usual mix (too much sub, two tracks competing in one band, a track probably inaudible, mono, out of
 phase, clipping). They are measures, not taste: a finding can be a choice.
 

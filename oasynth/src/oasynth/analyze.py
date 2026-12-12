@@ -60,13 +60,22 @@ def loudness(x, sr):
     return integrated, lra
 
 
-def band_levels(x, sr):
-    """The level of each band (dBFS, RMS of the band over the whole sound), mono sum."""
+def _spectrum(x):
+    """Power of the mono sum per frequency bin, from one transform of the whole sound: the sum over a band is that
+    band's mean square exactly (Parseval), whether the sound is a held note or a 2 ms click."""
     mono = np.mean(x, axis=1)
     n = len(mono)
-    if n < 64:
+    p = np.abs(np.fft.rfft(mono)) ** 2 * (2.0 / (float(n) * float(n)))
+    p[0] *= 0.5
+    return p
+
+
+def band_levels(x, sr):
+    """The level of each band (dBFS, RMS of the band over the whole sound), mono sum."""
+    if len(x) < 64:
         return {name: -120.0 for name, _, _ in BANDS}
-    f, p = signal.welch(mono, sr, nperseg=min(8192, n), scaling="spectrum")
+    p = _spectrum(x)
+    f = np.fft.rfftfreq(len(x), 1.0 / sr)
     return {name: round(_db(math.sqrt(float(np.sum(p[(f >= lo) & (f < min(hi, sr / 2))])))), 1) for name, lo, hi in BANDS}
 
 
@@ -96,9 +105,9 @@ def analyze(samples, sr, stems=None, sections=None):
         "balance_db": round(_db(math.sqrt(er)) - _db(math.sqrt(el)), 1) if el > 0 and er > 0 else None}
     out["dc_offset"] = round(float(abs(np.mean(mid))), 5) if len(x) else 0.0
     out["clipped_samples"] = int(np.sum(np.abs(x) >= 0.999))
-    mono = np.mean(x, axis=1)
-    if len(mono) >= 64:
-        f, p = signal.welch(mono, sr, nperseg=min(8192, len(mono)))
+    if len(x) >= 64:
+        p = _spectrum(x)
+        f = np.fft.rfftfreq(len(x), 1.0 / sr)
         out["centroid_hz"] = round(float(np.sum(f * p) / np.sum(p)), 0) if np.sum(p) > 0 else None
     # silences: the envelope by 50 ms, under -60 dBFS
     w = max(1, int(0.05 * sr))
@@ -123,7 +132,7 @@ def analyze(samples, sr, stems=None, sections=None):
         out["stems"] = {}
         for name, s in stems.items():
             st, _, _, _ = _stats(s, sr)
-            out["stems"][name] = {k: st[k] for k in ("peak_dbfs", "rms_dbfs", "loudness_lufs", "bands_dbfs")}
+            out["stems"][name] = {k: st[k] for k in ("peak_dbfs", "rms_dbfs", "loudness_lufs", "crest_db", "bands_dbfs")}
         findings += _masking(out["stems"])
     out["findings"] = findings
     return out

@@ -99,10 +99,11 @@ def _auto_param(eng, song, a):
     return scope, index, p
 
 
-def _setup(eng, song, only):
+def _setup(eng, song, only, master):
     for i, (name, t) in enumerate(song.tracks.items()):
         where = f"tracks.{name}"
-        eng.track_patch(i, t["patch"], f"{where}.patch")
+        # a patch's tempo is its own audition's: in a song the tempo is the song's
+        eng.track_patch(i, {k: v for k, v in t["patch"].items() if k != "tempo"}, f"{where}.patch")
         macros = [m.lower() for m in eng.macros(i)]
         for key, value in t["set"].items():
             eng.set(TRACK, i, key, value, f"{where}.set.{key}")
@@ -132,8 +133,9 @@ def _setup(eng, song, only):
         if b["key"]:
             eng.set(BUS, i, "mix_key", song.track_names.index(b["key"]) + 1, f"{where}.key")
     eng.set(MASTER, 0, "tempo", song.bpm, "bpm")
-    eng.set(MASTER, 0, "master", song.master["level"], "master.level")
-    _apply_fx(eng, MASTER, 0, song.master["fx"], song.master["fx_ordered"], "master.fx")
+    if master:
+        eng.set(MASTER, 0, "master", song.master["level"], "master.level")
+        _apply_fx(eng, MASTER, 0, song.master["fx"], song.master["fx_ordered"], "master.fx")
 
 
 def _events(eng, song, sr):
@@ -155,10 +157,11 @@ def _events(eng, song, sr):
     return out
 
 
-def render(song, sample_rate=48000, duration=None, only=None):
+def render(song, sample_rate=48000, duration=None, only=None, master=True):
     """Renders a song. duration: its exact length in seconds (cut with a fade, or silence added); by default the
     song then its tail. only: a track's name, to hear it alone (a stem: the others muted, their sidechain keys
-    kept). Returns an Audio."""
+    kept). master: False leaves out the master's level, effects and normalization and the master's automation: what
+    reaches the master, as it is before the master changes it (a stem's true level). Returns an Audio."""
     if only is not None and only not in song.tracks:
         raise SongError(f"no track named {only!r}")
     sr = int(sample_rate)
@@ -169,10 +172,10 @@ def render(song, sample_rate=48000, duration=None, only=None):
     fp = ctypes.POINTER(ctypes.c_float)
     with Engine(sr) as eng:
         try:
-            _setup(eng, song, only)
+            _setup(eng, song, only, master)
             eng.render(PREROLL)
             events = _events(eng, song, sr)
-            autos = [(a, *_auto_param(eng, song, a), [None]) for a in song.automation]
+            autos = [(a, *_auto_param(eng, song, a), [None]) for a in song.automation if master or a.scope != "master"]
         except EngineError as e:
             raise SongError(str(e)) from None
         beats_per_frame = song.bpm / 60.0 / sr
@@ -210,7 +213,7 @@ def render(song, sample_rate=48000, duration=None, only=None):
     peak = float(np.max(np.abs(x))) if total else 0.0
     info = {"seconds": total / sr, "peak_before_dbfs": round(20.0 * math.log10(peak), 2) if peak > 0 else None,
             "gain_db": 0.0, "warnings": warnings}
-    if m["normalize"] is not None and peak > 1e-6:
+    if master and m["normalize"] is not None and peak > 1e-6:
         gain = min(10.0 ** (m["normalize"] / 20.0) / peak, 10.0 ** (24.0 / 20.0))
         x *= np.float32(gain)
         info["gain_db"] = round(20.0 * math.log10(gain), 2)

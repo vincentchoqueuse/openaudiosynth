@@ -154,8 +154,7 @@ toms: electro, hip-hop, ambient. `kit` hybrid = punchy clicky kick, bright snapp
 6-bit hats and ride: house, techno. Per instrument: `<name>_level`, `_tune`, `_decay`, `_tone`
 (kick: click; snare: snappy; hats/cymbal: brightness). `accent` makes velocity matter; `drive` glues
 the kit. Program with step grids (see `docs/patch_format.md`), add `swing` 0.12-0.2 for house,
-`pump` on chords and bass for sidechain feel. Examples: `songs/electro_analog.json`,
-`techno_hybrid.json`, `house_piano.json`, `prog_pump.json`.
+`pump` on chords and bass for sidechain feel.
 
 ## Monophonic play, glide, slides (`va`)
 
@@ -170,7 +169,7 @@ Microsound palette on the GM drum notes: kick = gated sub sine pulse, snare = wh
 sample-rate reduction), clap = single-sample click + 8 kHz blip, chat = micro tick, ohat = 12 kHz
 beep, toms = gated data tones 220/440/880 Hz (tone adds harmonics), cymbal = decimated 2-bit data
 noise, cowbell = ring-modulated modem chirp, clave = sub pop. Decay = gate length. Use precise
-grids, silences and pure sine drones (`va_sine_drone`); see `songs/microsound.json`.
+grids, silences and pure sine drones (`va_sine_drone`).
 
 ## Classic instruments
 
@@ -199,7 +198,7 @@ grids, silences and pure sine drones (`va_sine_drone`); see `songs/microsound.js
   +/-24 st, cutoff +/-8 oct, detune +/-50 cents, others +/-1. `via` = mod wheel turns a slot into a
   performance control (vibrato depth, warp amount).
 - Recipes: `wt_hyper_lead`, `wt_growl_bass`, `wt_reese`, `wt_frozen_choir`, `wt_pluck`, `wt_sync_lead`,
-  `wt_digital_pad`, `wt_talking_fold`; demo song `songs/wavetable_drive.json`.
+  `wt_digital_pad`, `wt_talking_fold`.
 
 ## Per-voice movement, comb filters, tunings, MPE (every engine)
 
@@ -276,7 +275,6 @@ then slow) or gate-like (< 0). For exact rhythms built from pure tones.
   ticks at the edge of hearing (`micro_ultra_tick`: 13 kHz, 3 ms, to one side), and silence between them. No
   reverb to speak of, hard pans, every length a number of samples.
 
-See `songs/grille_fine.json` and `songs/trame_blanche.json`.
 
 - **The grid** (`lock`: 1/64 .. bar): each sine (the main one, the low layer) moves to the nearest frequency that makes a whole number of cycles in that length of the tempo (1003 Hz at 1/16 and 120 BPM: 1000 Hz, 125 cycles), and the beatings (`osc2_offset` in hz mode, `low_beat`) to a whole number of beats. With `phase_reset` on, a hit on the grid starts and ends on the same point of its wave: every repeat is identical to the sample. The pitch is set when the note starts, from the tempo then.
 - **The space** (`space`): `hard` snaps every pan to left, centre or right, as exact gains (one side is exactly silent); `alternate` puts each hit, a note or a ratchet repeat, fully on the other side, the switch on the hit's own sample (the low layer stays in the centre). `space_delay` makes one channel late by an exact number of samples (positive: the right): a few samples widen, twenty and more split a click in two (`micro_grid_tick`).

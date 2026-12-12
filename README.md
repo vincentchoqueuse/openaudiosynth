@@ -98,7 +98,7 @@ emscripten (`brew install emscripten`, wasm), the Arm GNU Toolchain (STM32 build
 just setup                 # Python venv, npm, configure every preset whose toolchain is installed
 just test                  # build, then unit tests, code rules, audio fingerprints, plugin test
 just render mono_d_bass    # render a patch to build-host/renders/ and play it
-just song trame_blanche    # render a song
+just song NAME             # render a song put in songs/
 just play mono             # play live with a USB MIDI controller (or the computer keyboard)
 just web                   # browser prototype on http://localhost:5173
 just plugin-install        # install OASynth.clap in ~/Library/Audio/Plug-Ins/CLAP
@@ -109,7 +109,7 @@ just check                 # everything: host, Debug, ASan, ARM, wasm
 
 Patches, songs and controller maps are plain JSON described by schemas in [spec/](spec/) (format OID 0.3): a patch
 names an engine and its parameters in physical units (Hz, seconds, dB, semitones). The same file plays on the Mac,
-in the browser, in the plugin and on the boards. The patches are in [patches/](patches/), songs in [songs/](songs/).
+in the browser, in the plugin and on the boards. The patches are in [patches/](patches/); [songs/](songs/) is empty for now (the format is being reworked).
 
 ## Layout
 

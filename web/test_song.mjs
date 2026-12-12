@@ -35,8 +35,13 @@ w.w_init(SR);
 const cat = JSON.parse(str(w.w_catalog()));
 const reverbMix = cat.shared.find((d) => d.name === 'reverb_mix').id;
 let fail = 0;
-for (const f of readdirSync('songs').filter((f) => f.endsWith('.json')).sort()) {
-  const song = JSON.parse(readFileSync('songs/' + f, 'utf8'));
+// the songs of songs/, and one made here (two tracks on two engines) so the player is tested when the folder is empty
+const builtIn = { version: 2, name: 'test_two_tracks', bpm: 120, length_beats: 16, tail_s: 2, tracks: [
+  { patch: 'patches/mono_d_bass.json', step: 1, notes: 'E2 - G2 A2 E2 - D2 B1 E2 - G2 A2 E2 - D2 B1', gain_db: -3, reverb_send: 0 },
+  { patch: 'patches/va_dub_chords.json', step: 4, notes: 'E3+G3+B3 A3+C4+E4 E3+G3+B3 D3+F#3+A3', gain_db: -6, reverb_send: 0.3 }] };
+const songs = [['test_two_tracks', builtIn], ...readdirSync('songs').filter((f) => f.endsWith('.json')).sort()
+  .map((f) => [f, JSON.parse(readFileSync('songs/' + f, 'utf8'))])];
+for (const [f, song] of songs) {
   for (const t of song.tracks) if (typeof t.patch === 'string') t.patch = JSON.parse(readFileSync(t.patch, 'utf8'));
   const p = cstr(JSON.stringify(song));
   const len = w.w_song(p, 0);

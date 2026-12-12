@@ -123,7 +123,7 @@ next note (overlap -> legato glide on mono/legato voices), per note in chords; `
   `predelay_s` ≤ 0.25, `size` 0.5..2.
 - The mix is normalized to -1 dBFS peak (the applied gain is reported).
 
-Render: `./build-host/host/synth_render --song songs/drift.json --out build-host/renders/song_drift.wav`
+Render: `./build-host/host/synth_render --song songs/NAME.json --out build-host/renders/song_NAME.wav` (`songs/` is empty for now: see its README)
 
 ## Modulation, parts and tempo in a patch
 

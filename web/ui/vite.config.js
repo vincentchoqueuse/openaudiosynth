@@ -33,7 +33,7 @@ function patchIndex() {
 // the songs (songs/): name, description, tempo, length and track count, for the Song tab
 function songIndex() {
   const out = [];
-  for (const file of readdirSync(SONGS).filter((f) => f.endsWith('.json')).sort()) {
+  for (const file of (existsSync(SONGS) ? readdirSync(SONGS) : []).filter((f) => f.endsWith('.json')).sort()) {
     try {
       const s = JSON.parse(readFileSync(resolve(SONGS, file), 'utf8'));
       out.push({ file, name: s.name ?? file.replace(/\.json$/, ''), description: s.description ?? '', bpm: s.bpm ?? 90,

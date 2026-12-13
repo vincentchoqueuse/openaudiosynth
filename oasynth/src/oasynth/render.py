@@ -170,6 +170,8 @@ def render(song, sample_rate=48000, duration=None, only=None, master=True):
     left = np.zeros(total, dtype=np.float32)
     right = np.zeros(total, dtype=np.float32)
     fp = ctypes.POINTER(ctypes.c_float)
+    for d in getattr(song, "kit_dirs", []):  # before the engine reads the patches that name their kits
+        _engine.add_kit_dir(d)
     with Engine(sr) as eng:
         try:
             _setup(eng, song, only, master)

@@ -35,6 +35,11 @@ Every answer exists as text and, with `--json`, as data (`oasynth.info` gives th
 An audition tells what a description cannot: how loud a patch is next to another, whether a bass has its weight at
 30 Hz or at 60, whether a sound rings past the note.
 
+A song can bring its own samples: `"kit_dirs": ["samples"]` lists folders, relative to the song's file, where the
+kits its patches name (`"kit": "NAME"`: `NAME.oidk`, or a folder `NAME` of WAV files) are looked for after the
+bundled ones; `OASYNTH_KITS` (folders separated by `:`) adds more for every song. A kit is known by its name for the
+whole run: give a song's kits names of their own.
+
 ## Tracks (16 at most)
 
 One track is one instrument and one strip of the mixing desk.

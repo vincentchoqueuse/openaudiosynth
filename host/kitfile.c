@@ -12,7 +12,7 @@
 #include "osc/splay.h"
 #include "wav.h"
 
-#define KITFILE_DIRS 8
+#define KITFILE_DIRS 32
 #define KITFILE_CACHE 64 /* kits kept loaded (a plugin session browsing kits); past it, one is reported missing */
 
 static int by_note(const void *a, const void *b)

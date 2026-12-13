@@ -1,10 +1,13 @@
 /* test_kick.c — kick designer: every hit the same waveform wherever it falls in a block, a body that starts
  * pitch_range above its final frequency and ends on it (fixed, or on the key), a hit that ends with its level
  * envelope and lasts twice as long at length 2, a pure sine once click and drive are off, a second hit that takes
- * over without a step, and random settings and notes bounded and deterministic. */
+ * over without a step, a noise layer the same on every hit that lasts through the body under its own envelope or
+ * ends with the body's, a body delayed behind the attack, an attack read from the part's kit, and random settings
+ * and notes bounded and deterministic. */
 #include <math.h>
 #include <string.h>
 
+#include "core/kit.h"
 #include "engines/kick.h"
 #include "synth.h"
 #include "test.h"
@@ -135,6 +138,84 @@ void suite_kick(void)
     for (int i = 1; i < 14400; i++)
         jump = fmaxf(jump, fabsf(L[i] - L[i - 1]));
     CHECK(jump < 0.02f, "kick retriggered: largest step %.4f (a 50 Hz sine at 0.5 steps by 0.0033)", (double)jump);
+
+    /* the noise layer: the same on every hit, wherever it falls in a block */
+    fresh();
+    setp(KICK_P_NOISE_LEVEL, -20.0f);
+    memset(L, 0, sizeof L);
+    t_midi3(0x90, 36, 100);
+    t_render(L, R, 24000);
+    {
+        const uint8_t on[3] = {0x90, 36, 100};
+        synth_midi(synth_default(), on, 3, 11); /* 11 samples into the next block */
+    }
+    t_render(L + 24000, R, 24000);
+    float nworst = 0.0f;
+    for (int i = 0; i < 20000; i++)
+        nworst = fmaxf(nworst, fabsf(L[24000 + 11 + i] - L[i]));
+    CHECK(nworst < 2e-5f, "kick with noise: two hits differ by %.2g (the same noise on every hit expected)", (double)nworst);
+
+    /* it lasts through the body: its own envelope (louder in the first 30 ms, gone at its end), or the body's */
+    for (int follow = 0; follow < 2; follow++) {
+        fresh();
+        setp(KICK_P_CLICK_TYPE, (float)KICK_CLICK_OFF);
+        t_midi3(0x90, 36, 127);
+        t_render(L2, R, 48000);
+        fresh();
+        setp(KICK_P_CLICK_TYPE, (float)KICK_CLICK_OFF);
+        setp(KICK_P_NOISE_LEVEL, -10.0f);
+        setp(KICK_P_NOISE_FOLLOW, (float)follow);
+        t_midi3(0x90, 36, 127);
+        t_render(L, R, 48000);
+        for (int i = 0; i < 48000; i++)
+            L[i] -= L2[i]; /* the noise alone (the master is linear at this level) */
+        const float early = rms(L, 1440), mid = rms(L + 1920, 5280), after = max_abs(L + 26400, 21600);
+        if (!follow)
+            CHECK(early > 1.5f * mid && mid > 1e-3f && after < 1e-4f,
+                  "kick noise (own envelope): rms %.4f in 0-30 ms, %.4f in 40-150 ms, %.2g after 550 ms", (double)early,
+                  (double)mid, (double)after);
+        else
+            CHECK(mid > 1e-3f && max_abs(L + 22000, 26000) < 1e-4f,
+                  "kick noise (the body's envelope): rms %.4f in 40-150 ms, %.2g after the body's end", (double)mid,
+                  (double)max_abs(L + 22000, 26000));
+    }
+
+    /* the body delayed behind the attack: silent for body_delay, then the same body */
+    fresh();
+    setp(KICK_P_CLICK_TYPE, (float)KICK_CLICK_OFF);
+    setp(KICK_P_BODY_DELAY, 0.02f);
+    t_midi3(0x90, 36, 127);
+    t_render(L, R, 24000);
+    int first = 0;
+    while (first < 24000 && fabsf(L[first]) < 1e-3f)
+        first++;
+    CHECK(first >= 955 && first < 1000, "kick body_delay 20 ms: the body starts at sample %d (960 expected)", first);
+
+    /* an attack read from the part's kit: a 3 kHz tone heard before the delayed body */
+    {
+        enum { FR = 4800 };
+        static int16_t kitmem[(KIT_HEADER + KIT_ENTRY) / 2 + FR];
+        kit_entry_t en = {{0}, 60, 0, KIT_HEADER + KIT_ENTRY, FR};
+        memcpy(en.name, "tick", 5);
+        kit_write_directory((uint8_t *)kitmem, &en, 1);
+        int16_t *pcm = kitmem + (KIT_HEADER + KIT_ENTRY) / 2;
+        for (int i = 0; i < FR; i++)
+            pcm[i] = (int16_t)(16000.0f * sinf(6.2831853f * 3000.0f * (float)i / 48000.0f));
+        fresh();
+        synth_part_kit(synth_default(), 0, kitmem, sizeof kitmem);
+        setp(KICK_P_CLICK_TYPE, (float)KICK_CLICK_OFF);
+        setp(KICK_P_BODY_DELAY, 0.03f);
+        setp(KICK_P_ATTACK_SAMPLE, 1.0f);
+        setp(KICK_P_ATTACK_LENGTH, 0.02f);
+        t_midi3(0x90, 36, 127);
+        t_render(L, R, 24000);
+        const float f = estimate_freq(L + 96, 768, SR);
+        CHECK(rms(L + 96, 768) > 0.05f && fabsf(f / 3000.0f - 1.0f) < 0.02f,
+              "kick attack sample: rms %.3f, %.0f Hz before the body (3000 Hz expected)", (double)rms(L + 96, 768),
+              (double)f);
+        CHECK(max_abs(L + 1100, 300) < 0.01f, "kick attack sample: %.3f left after its 20 ms", (double)max_abs(L + 1100, 300));
+        synth_part_kit(synth_default(), 0, NULL, 0);
+    }
 
     /* random settings and notes: bounded, and the same twice */
     for (int pass = 0; pass < 2; pass++) {

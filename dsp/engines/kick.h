@@ -1,6 +1,8 @@
 /* kick.h — kick drum designer: one hit = a sine body whose pitch and level each follow a drawn envelope (up to 8
  * points with curves, read at their exact time every eight samples from the hit), a click (a band of noise or a filtered
- * impulse, the same on every hit), a drive on the body, and a length that stretches both envelopes. The body sits on
+ * impulse, the same on every hit), a noise layer that lasts through the body (filtered, with its own drawn envelope or
+ * following the body's, the same noise on every hit), an attack read from a sample of the part's kit, a delay of the
+ * body behind those attacks, a drive on the body, and a length that stretches the envelopes. The body sits on
  * a fixed frequency or follows the key (a kick tuned to the song). A hit starts on its sample inside the block and
  * always from the same phase: every hit is the same waveform; a new hit fades the previous one out in 3 ms.
  * References: the swept-sine bass drum of analog drum machines (a damped oscillator whose pitch falls after the
@@ -8,9 +10,11 @@
 #ifndef ENGINE_KICK_H
 #define ENGINE_KICK_H
 
+#include "../core/kit.h"
 #include "../env/mseg.h"
 #include "../filter/svf_tpt.h"
 #include "../fx/dist.h"
+#include "../osc/splay.h"
 #include "engine.h"
 
 #define KICK_VOICES 2
@@ -28,8 +32,16 @@ enum {
     KICK_P_DRIVE_MODE, KICK_P_DRIVE, KICK_P_DRIVE_TONE, KICK_P_DRIVE_MIX,
     KICK_P_PITCH_ENV,
     KICK_P_AMP_ENV = KICK_P_PITCH_ENV + KICK_ENV_PARAMS,
-    KICK_P_COUNT = KICK_P_AMP_ENV + KICK_ENV_PARAMS
+    /* added after the first version: appended, so the earlier ids stay */
+    KICK_P_NOISE_LEVEL = KICK_P_AMP_ENV + KICK_ENV_PARAMS, KICK_P_NOISE_FILTER, KICK_P_NOISE_CUTOFF, KICK_P_NOISE_Q,
+    KICK_P_NOISE_FOLLOW, KICK_P_NOISE_FENV, KICK_P_NOISE_FENV_DECAY,
+    KICK_P_NOISE_ENV,
+    KICK_P_BODY_DELAY = KICK_P_NOISE_ENV + KICK_ENV_PARAMS,
+    KICK_P_ATTACK_SAMPLE, KICK_P_ATTACK_LEVEL, KICK_P_ATTACK_START, KICK_P_ATTACK_LENGTH, KICK_P_ATTACK_PITCH,
+    KICK_P_ATTACK_HP, KICK_P_ATTACK_LP,
+    KICK_P_COUNT
 };
+#define KICK_NOISE_OFF_DB (-59.5f) /* a noise level at or below this: the layer is off (and costs nothing) */
 enum { KICK_PITCH_FIXED = 0, KICK_PITCH_KEY };
 enum { KICK_CLICK_OFF = 0, KICK_CLICK_NOISE, KICK_CLICK_IMPULSE };
 
@@ -47,6 +59,16 @@ typedef struct {
     uint32_t rng;       /* the click's noise, started again on every hit */
     svf_t click_f;
     dist_t dist;
+    /* the noise layer: its own time and envelope readings (from the hit, not delayed with the body) */
+    float nt, n, dn;    /* seconds since the hit, its envelope level and step per sample */
+    float fenv;         /* the filter's opening still left, in octaves */
+    uint32_t nrng;      /* its noise, started again on every hit */
+    svf_t noise_f;
+    /* the sampled attack */
+    splay_t att;
+    svf_t att_hp, att_lp;
+    int32_t wait;       /* samples before the body starts (body_delay) */
+    int16_t nleft;      /* samples up to the next reading of the noise envelope */
     int16_t skip;       /* samples of the first block before the hit */
     int16_t left;       /* samples up to the next reading of the envelopes (counted from the hit, not the block) */
     uint8_t on, choking, impulse;
@@ -55,8 +77,11 @@ typedef struct {
 typedef struct {
     float sr, inv_sr;
     float p[KICK_P_COUNT];
-    mseg_shape_t pitch, amp;
+    mseg_shape_t pitch, amp, noise;
     float amp_len;      /* seconds, before the length setting */
+    float noise_len;    /* the noise envelope's, likewise */
+    const uint8_t *kit; /* the part's kit (attack samples), or NULL */
+    int kit_n;
     float vol_prev, bend_semi;
     int dirty;          /* the shapes are to be rebuilt from the settings */
     vpoly_t poly;

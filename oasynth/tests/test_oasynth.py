@@ -120,6 +120,24 @@ class Render(unittest.TestCase):
             render(song(automation=[{"track": "lead", "param": "no_such", "points": [[0, 1]]}]))
 
 
+    def test_kit_dirs(self):
+        """A song brings its own kits: a folder next to it, named by kit_dirs, holds the kit a kick's attack reads."""
+        import shutil, tempfile
+        src = paths.kits_dir() / "synth_hybrid.oidk"
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "samples").mkdir()
+            shutil.copy(src, Path(tmp) / "samples" / "test_song_kit.oidk")
+            patch = {"version": 2, "engine": "kick", "name": "k", "kit": "test_song_kit",
+                     "kick": {"click": {"type": "off"}, "body": {"delay": 0.03}, "attack": {"sample": 1, "length": 0.03}}}
+            d = copy.deepcopy(BASE)
+            d.update(tracks={"k": {"patch": patch}}, patterns={"one": {"events": [["C2", 0, 1]]}},
+                     sections=[{"name": "a", "bars": 1, "play": {"k": "one"}}], kit_dirs=["samples"])
+            x = render(Song(d, tmp)).samples
+            self.assertGreater(np.abs(x[: int(0.025 * SR)]).max(), 1e-3)  # the attack, before the delayed body
+            with self.assertRaises(SongError):
+                Song(dict(d, kit_dirs=["no_such_folder"]), tmp)
+
+
 class Report(unittest.TestCase):
     def test_sine_levels(self):
         t = np.arange(10 * SR) / SR

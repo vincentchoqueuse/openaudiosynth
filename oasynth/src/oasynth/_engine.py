@@ -2,6 +2,7 @@
 settings by name, notes, and the render."""
 import ctypes
 import json
+import os
 
 import numpy as np
 
@@ -36,7 +37,22 @@ def lib():
         if kits:
             L.oa_kit_dir(str(kits).encode())
         _lib = L
+        for d in os.environ.get("OASYNTH_KITS", "").split(os.pathsep):  # added to the bundled kits, not instead
+            if d:
+                add_kit_dir(d)
     return _lib
+
+
+_kit_dirs = set()
+
+
+def add_kit_dir(path):
+    """Adds a folder where kits are looked for (NAME.oidk, or a folder of WAV files), after those already known.
+    A kit is known by its name for the whole process: the first found under a name is the one played."""
+    p = os.path.realpath(str(path))
+    if p not in _kit_dirs:
+        _kit_dirs.add(p)
+        lib().oa_kit_dir(p.encode())
 
 
 def tracks():

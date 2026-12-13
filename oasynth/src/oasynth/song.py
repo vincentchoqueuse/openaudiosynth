@@ -25,6 +25,8 @@ FORMAT = {
         "patterns": "object of patterns by name: a few notes over a length in beats",
         "sections": "list of sections played one after the other",
         "automation": "list of curves, their beats counted from the start of the song",
+        "kit_dirs": "list of folders, relative to the song's file, where the kits its patches name are looked for "
+                    "after the bundled ones (NAME.oidk, or a folder NAME of WAV files): samples the song brings",
     },
     "track": {
         "patch": "a bundled patch's name, a patch file next to the song, or the patch itself as an object",
@@ -285,6 +287,15 @@ class Song:
             _fail("song.oasynth", f'the format\'s version is expected: "oasynth": {VERSION}')
         self.data = data
         self.base = Path(base) if base else Path.cwd()
+        kit_dirs = data.get("kit_dirs", [])
+        if not isinstance(kit_dirs, list) or not all(isinstance(d, str) for d in kit_dirs):
+            _fail("song.kit_dirs", 'a list of folders is expected: ["samples"]')
+        self.kit_dirs = []
+        for d in kit_dirs:
+            p = (self.base / d).resolve()
+            if not p.is_dir():
+                _fail("song.kit_dirs", f"{d}: no such folder next to the song ({p})")
+            self.kit_dirs.append(p)
         self.name = str(data.get("name", "song"))
         self.bpm = _number(data, "bpm", 120.0, "song", 20.0, 300.0)
         self.beats_per_bar = _number(data, "beats_per_bar", 4.0, "song", 1.0, 32.0)

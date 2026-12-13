@@ -1515,7 +1515,7 @@ modal piano: per note up to 96 inharmonic string modes struck by a nonlinear fel
 
 ## Engine `kick` (2 voices)
 
-kick drum designer: a sine body whose pitch and level each follow a drawn envelope of up to 8 points, a click (noise band or impulse), a drive, a length; fixed frequency or tuned to the key; every hit the same waveform, exact to the sample (2 voices: a hit fades the previous one out)
+kick drum designer: a sine body whose pitch and level each follow a drawn envelope of up to 8 points, a click (noise band or impulse), a noise layer through the body (filtered, its own envelope or the body's), an attack from a sample of the part's kit, a body delay, a drive, a length; fixed frequency or tuned to the key; every hit the same waveform, exact to the sample (2 voices: a hit fades the previous one out)
 
 | name | range / choices | default | live | role | what it does |
 |---|---|---|---|---|---|
@@ -1585,6 +1585,46 @@ kick drum designer: a sine body whose pitch and level each follow a drawn envelo
 | `amp_env_t8` | 0 .. 4 s | 0.1 |  | `kick.amp_env.point8.time` | time to reach point 8 from the previous one (before the length setting) |
 | `amp_env_l8` | 0 .. 1 | 0 |  | `kick.amp_env.point8.level` | level of point 8 |
 | `amp_env_c8` | -1 .. 1 | 0 |  | `kick.amp_env.point8.curve` | curve of the segment ending at point 8 (0 straight, + fast start, - slow start) |
+| `noise_level` | -60 .. 12 dB | -60 | yes | `kick.noise.level` | level of the noise layer (0 dB: white noise at the body's full level, before its filter): -60 off; through a wide band at 1.5 kHz, -10 dB sits about 37 dB under the body from 40 to 150 ms, 0 dB about 27, +10 about 17 (recorded house kicks: 20 to 45 dB under) |
+| `noise_filter` | lp, bp, hp | bp |  | `kick.noise.filter` | the noise's filter: low-pass, band-pass (a band around the cutoff) or high-pass |
+| `noise_cutoff` | 100 .. 16000 Hz | 1500 | yes | `kick.noise.cutoff` | where the noise sits (500 Hz - 3 kHz the body's grit, higher an airy top) |
+| `noise_q` | 0.5 .. 10 | 0.7 | yes | `kick.noise.q` | resonance of the noise's filter: 0.5-1 a wide band, 4 and more a ringing tone |
+| `noise_follow` | 0 .. 1 | 0 | yes | `kick.noise.follow` | how much of the body's level envelope the noise follows: 0 its own envelope (noise_env), 1 the body's |
+| `noise_fenv` | -4 .. 4 oct | 0 | yes | `kick.noise.fenv` | the filter's opening at the hit, falling back to the cutoff: + brighter at the start, - darker |
+| `noise_fenv_decay` | 0.002 .. 0.5 s | 0.03 | yes | `kick.noise.fenv_decay` | how fast the filter's opening goes back to the cutoff (to a third of it) |
+| `noise_env_points` | 2 .. 8 | 3 |  | `kick.noise_env.points` | number of points of the noise's own envelope (its last point is silence) |
+| `noise_env_t1` | 0 .. 4 s | 0 |  | `kick.noise_env.point1.time` | time to reach point 1 from the previous one (before the length setting) |
+| `noise_env_l1` | 0 .. 1 | 1 |  | `kick.noise_env.point1.level` | level of point 1 |
+| `noise_env_c1` | -1 .. 1 | 0 |  | `kick.noise_env.point1.curve` | curve of the segment ending at point 1 (0 straight, + fast start, - slow start) |
+| `noise_env_t2` | 0 .. 4 s | 0.03 |  | `kick.noise_env.point2.time` | time to reach point 2 from the previous one (before the length setting) |
+| `noise_env_l2` | 0 .. 1 | 0.32 |  | `kick.noise_env.point2.level` | level of point 2 |
+| `noise_env_c2` | -1 .. 1 | 0.5 |  | `kick.noise_env.point2.curve` | curve of the segment ending at point 2 (0 straight, + fast start, - slow start) |
+| `noise_env_t3` | 0 .. 4 s | 0.22 |  | `kick.noise_env.point3.time` | time to reach point 3 from the previous one (before the length setting) |
+| `noise_env_l3` | 0 .. 1 | 0 |  | `kick.noise_env.point3.level` | level of point 3 |
+| `noise_env_c3` | -1 .. 1 | 0.5 |  | `kick.noise_env.point3.curve` | curve of the segment ending at point 3 (0 straight, + fast start, - slow start) |
+| `noise_env_t4` | 0 .. 4 s | 0.1 |  | `kick.noise_env.point4.time` | time to reach point 4 from the previous one (before the length setting) |
+| `noise_env_l4` | 0 .. 1 | 0 |  | `kick.noise_env.point4.level` | level of point 4 |
+| `noise_env_c4` | -1 .. 1 | 0 |  | `kick.noise_env.point4.curve` | curve of the segment ending at point 4 (0 straight, + fast start, - slow start) |
+| `noise_env_t5` | 0 .. 4 s | 0.1 |  | `kick.noise_env.point5.time` | time to reach point 5 from the previous one (before the length setting) |
+| `noise_env_l5` | 0 .. 1 | 0 |  | `kick.noise_env.point5.level` | level of point 5 |
+| `noise_env_c5` | -1 .. 1 | 0 |  | `kick.noise_env.point5.curve` | curve of the segment ending at point 5 (0 straight, + fast start, - slow start) |
+| `noise_env_t6` | 0 .. 4 s | 0.1 |  | `kick.noise_env.point6.time` | time to reach point 6 from the previous one (before the length setting) |
+| `noise_env_l6` | 0 .. 1 | 0 |  | `kick.noise_env.point6.level` | level of point 6 |
+| `noise_env_c6` | -1 .. 1 | 0 |  | `kick.noise_env.point6.curve` | curve of the segment ending at point 6 (0 straight, + fast start, - slow start) |
+| `noise_env_t7` | 0 .. 4 s | 0.1 |  | `kick.noise_env.point7.time` | time to reach point 7 from the previous one (before the length setting) |
+| `noise_env_l7` | 0 .. 1 | 0 |  | `kick.noise_env.point7.level` | level of point 7 |
+| `noise_env_c7` | -1 .. 1 | 0 |  | `kick.noise_env.point7.curve` | curve of the segment ending at point 7 (0 straight, + fast start, - slow start) |
+| `noise_env_t8` | 0 .. 4 s | 0.1 |  | `kick.noise_env.point8.time` | time to reach point 8 from the previous one (before the length setting) |
+| `noise_env_l8` | 0 .. 1 | 0 |  | `kick.noise_env.point8.level` | level of point 8 |
+| `noise_env_c8` | -1 .. 1 | 0 |  | `kick.noise_env.point8.curve` | curve of the segment ending at point 8 (0 straight, + fast start, - slow start) |
+| `body_delay` | 0 .. 0.04 s | 0 |  | `kick.body.delay` | the body (its sine and both its envelopes) starts this late behind the click, the noise and the attack: 20-30 ms an attack heard before the boom |
+| `attack_sample` | 0 .. 128 | 0 |  | `kick.attack.sample` | which sample of the part's kit is the attack, 1..: 0 none |
+| `attack_level` | -60 .. 12 dB | 0 | yes | `kick.attack.level` | level of the attack sample against the body |
+| `attack_start` | 0 .. 1 | 0 |  | `kick.attack.start` | where in the sample the attack starts (a fraction of it) |
+| `attack_length` | 0.002 .. 2 s | 0.1 |  | `kick.attack.length` | how much of the sample is read (it fades out over its last frames) |
+| `attack_pitch` | -24 .. 24 st | 0 |  | `kick.attack.pitch` | transposition of the attack (faster and shorter up) |
+| `attack_hp` | 20 .. 16000 Hz | 20 | yes | `kick.attack.hp` | high-pass on the attack: keep its low end out of the body (20 Hz off) |
+| `attack_lp` | 200 .. 20000 Hz | 20000 | yes | `kick.attack.lp` | low-pass on the attack (20 kHz off) |
 
 ## Engine `grain` (6 voices)
 

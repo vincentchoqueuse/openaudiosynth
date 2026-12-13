@@ -33,6 +33,38 @@ const param_desc_t *synth_global_param(int index);
  * the crush, the limiter, and SYNTH_PARAM_PHASER_MIX and above), normalized. Returns 0, and does nothing, for the
  * ids that are not a rack's: the master level, the tempo, the tuning, the old master saturation. */
 int synth_rack_apply(rack_t *fx, int id, float norm);
+/* 1 for the ids a rack takes that a macro target or a route can move (synth_rack_apply's, without the tempo's
+ * delay sync): with a mixer, a part's own strip has them; the master level and the old saturation are the master's. */
+static inline int synth_rack_param(int id)
+{
+    return (id >= SYNTH_PARAM_CHORUS_MODE && id < SYNTH_PARAM_TEMPO) ||
+           (id >= SYNTH_PARAM_OUT_FILTER && id < SYNTH_PARAM_SATURATION) || (id >= SYNTH_PARAM_LIMITER && id < SYNTH_PARAM_GLOBAL_END);
+}
+
+/* The master's or a rack's parameters as last set (normalized, by index id - SYNTH_PARAM_GLOBAL), and those a macro
+ * target or a route holds now: a held one comes back to its base once nothing moves it any more. */
+typedef struct {
+    float base[SYNTH_GLOBAL_COUNT];
+    float applied[SYNTH_GLOBAL_COUNT]; /* the value the macros and routes gave */
+    uint8_t held[SYNTH_GLOBAL_COUNT];
+    int n_held;
+} synth_hold_t;
+/* Every base at its parameter's default, nothing held. */
+void synth_hold_init(synth_hold_t *h);
+/* A value set for global id: kept as its base. Returns 1 if the caller applies it now (no macro or route holds it,
+ * or id is not a global one). */
+static inline int synth_hold_set(synth_hold_t *h, int id, float norm)
+{
+    if (id < SYNTH_PARAM_GLOBAL || id >= SYNTH_PARAM_GLOBAL_END)
+        return 1;
+    h->base[id - SYNTH_PARAM_GLOBAL] = norm;
+    return !h->held[id - SYNTH_PARAM_GLOBAL];
+}
+/* One block of macro targets and routes (partmod_global_targets: val/set, off/routed) on the ids `take` accepts
+ * (NULL: every one): each moved one gets its macro value (or its base) plus its route offset, each released one its
+ * base back, through apply(ctx, id, norm); a value that did not change is not applied again. */
+void synth_hold_step(synth_hold_t *h, const float *val, const uint8_t *set, const float *off, const uint8_t *routed,
+                     int (*take)(int id), void (*apply)(void *ctx, int id, float norm), void *ctx);
 
 #define SYNTH_PART_COUNT (SYNTH_PART_PARAM_END - SYNTH_PART_PARAM)
 /* Descriptor of part parameter SYNTH_PART_PARAM + index, or NULL. */

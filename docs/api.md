@@ -647,7 +647,7 @@ a mixing desk around the parts of the synth: one strip per part and a few buses,
 - `size_t mixer_size(size_t fx_floats)` — Bytes a mixer needs when each of its racks has fx_floats floats of effect memory.
 - `mixer_t *mixer_place(void *mem, size_t bytes, float sample_rate, size_t fx_floats, float max_delay_s, float reverb_size)` — Places a mixer in mem (mixer_size(fx_floats) bytes, 16-byte aligned) and initializes it; NULL if it does not fit. max_delay_s and reverb_size: as rack_init.
 - `void mixer_init(mixer_t *m, float sample_rate)` — Every rack and setting back to its default (strips to the master, no send, buses at 0 dB, no key).
-- `void mixer_set(mixer_t *m, int channel, int id, float norm)` — A parameter of a channel (SYNTH_MIX_STRIP(part) or SYNTH_MIX_BUS(bus)), normalized: a channel parameter (SYNTH_MIX_*), a parameter of its rack by its global id (synth_rack_apply), or SYNTH_PARAM_DELAY_SYNC. Others, an...
+- `void mixer_set(mixer_t *m, int channel, int id, float norm)` — A parameter of a channel (SYNTH_MIX_STRIP(part) or SYNTH_MIX_BUS(bus)), normalized: a channel parameter (SYNTH_MIX_*), a parameter of its rack by its global id (synth_rack_apply; kept as its base, applied unless a mac...
 - `void mixer_begin(mixer_t *m, const tempo_t *t)` — One block, in this order. mixer_begin: empties the buses and the keys, gives the racks the tempo.
 - `float *mixer_raw(mixer_t *m, int part, int side)` — Where part k's engine renders (side 0 left, 1 right): SYNTH_BLOCK samples, zeroed by mixer_begin. Every part is rendered before the first mixer_strip, so that a key is this block's whatever the order of the parts.
 - `void mixer_strip(mixer_t *m, int part, float *L, float *R)` — Part k through its strip's rack, into L and R.
@@ -755,11 +755,15 @@ wavetable synthesizer in the spirit of modern wavetable instruments: two wavetab
 
 ## `dsp/global_params.h`
 descriptors of the global parameters (SYNTH_PARAM_GLOBAL and above): master level, effect bus, tempo, tuning, output filter, master saturation and limiter, a part's strip (the tables are in global_params.c). The audio path decodes its parameters through them.
-- types: `synth_cc_doc_t`
+- types: `synth_cc_doc_t`, `synth_hold_t`
 - constants: `SYNTH_MOD_COUNT`
 - data: `const synth_cc_doc_t synth_midi_cc[]`, `const int synth_midi_cc_count`, `const engine_stage_t synth_fx_stages[]`, `const engine_stage_t synth_event_stages[]`, `const int synth_event_stage_count`, `const int synth_fx_stage_count`, `const int synth_mod_count`
 - `const param_desc_t *synth_global_param(int index)` — Descriptor of global parameter SYNTH_PARAM_GLOBAL + index, or NULL.
 - `int synth_rack_apply(rack_t *fx, int id, float norm)` — Gives a rack the value of one of its parameters by its global id (the chorus .. the reverb, the output filter, the crush, the limiter, and SYNTH_PARAM_PHASER_MIX and above), normalized. Returns 0, and does nothing, fo...
+- `int synth_rack_param(int id)` — 1 for the ids a rack takes that a macro target or a route can move (synth_rack_apply's, without the tempo's delay sync): with a mixer, a part's own strip has them; the master level and the old saturation are the maste...
+- `void synth_hold_init(synth_hold_t *h)` — Every base at its parameter's default, nothing held.
+- `int synth_hold_set(synth_hold_t *h, int id, float norm)` — A value set for global id: kept as its base. Returns 1 if the caller applies it now (no macro or route holds it, or id is not a global one).
+- `void synth_hold_step(synth_hold_t *h, const float *val, const uint8_t *set, const float *off, const uint8_t *routed, int (*take)(int id), void (*apply)(void *ctx, int id, float norm), void *ctx)` — One block of macro targets and routes (partmod_global_targets: val/set, off/routed) on the ids `take` accepts (NULL: every one): each moved one gets its macro value (or its base) plus its route offset, each released o...
 - `const param_desc_t *synth_part_param_info(int index)` — Descriptor of part parameter SYNTH_PART_PARAM + index, or NULL.
 - `const param_desc_t *synth_mod_param_info(int index)`
 - `int rack_index(int id)` — a global id of the rack -> its index in rack_params

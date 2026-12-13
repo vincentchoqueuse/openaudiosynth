@@ -114,9 +114,7 @@ struct synth {
     float master_db;
     int sat_on; /* the old master saturation is on: it drives the rack's distortion */
     /* the master level and effects as last set (normalized): what a macro target returns them to */
-    float gbase[SYNTH_GLOBAL_COUNT];
-    float gapplied[SYNTH_GLOBAL_COUNT]; /* the value a macro gave them */
-    uint8_t gheld[SYNTH_GLOBAL_COUNT];  /* 1 while a macro target holds them (master, effects, output filter) */
+    synth_hold_t hold;
     smooth_t master;
     float master_prev;
     dcblock_t dc[2];
@@ -549,7 +547,7 @@ static void global_apply(synth_t *s, int id, float norm)
         float sat[3]; /* mode, drive, tone: the one being set from norm (a macro may hold it), the others as set */
         for (int k = 0; k < 3; k++) {
             const int g = SYNTH_PARAM_SATURATION - SYNTH_PARAM_GLOBAL + k;
-            sat[k] = param_from_norm(synth_global_param(g), SYNTH_PARAM_SATURATION + k == id ? norm : s->gbase[g]);
+            sat[k] = param_from_norm(synth_global_param(g), SYNTH_PARAM_SATURATION + k == id ? norm : s->hold.base[g]);
         }
         const int mode = (int)sat[0];
         static const int ids[5] = {SYNTH_PARAM_DRIVE_MODE, SYNTH_PARAM_DRIVE_AMOUNT, SYNTH_PARAM_DRIVE_TONE,
@@ -565,9 +563,9 @@ static void global_apply(synth_t *s, int id, float norm)
             if (mode == 0 && (!was || ids[k] != SYNTH_PARAM_DRIVE_MIX))
                 continue;
             const int g = ids[k] - SYNTH_PARAM_GLOBAL, r = rack_index(ids[k]);
-            s->gbase[g] = param_to_norm(&rack_params[r], phys[k]);
-            if (!s->gheld[g])
-                rack_set_param(&s->fx, r, s->gbase[g]);
+            s->hold.base[g] = param_to_norm(&rack_params[r], phys[k]);
+            if (!s->hold.held[g])
+                rack_set_param(&s->fx, r, s->hold.base[g]);
         }
     } else
         synth_rack_apply(&s->fx, id, norm);
@@ -576,35 +574,41 @@ static void global_apply(synth_t *s, int id, float norm)
 /* a new value for the master or an effect (event, effect CC): kept as the base, applied unless a macro holds it */
 static void global_set(synth_t *s, int id, float norm)
 {
-    s->gbase[id - SYNTH_PARAM_GLOBAL] = norm;
-    if (!s->gheld[id - SYNTH_PARAM_GLOBAL])
+    if (synth_hold_set(&s->hold, id, norm))
         global_apply(s, id, norm);
 }
 
+static void master_apply(void *ctx, int id, float norm) { global_apply((synth_t *)ctx, id, norm); }
+static void strip_apply(void *ctx, int id, float norm) { synth_rack_apply((rack_t *)ctx, id, norm); }
+static int master_param(int id) { return !synth_rack_param(id); }
+
 /* Macro targets and routes on the master and the effects (several parts or macros add their travel; routes add
  * their offset, an LFO or an MSEG moving an effect): applied once per block on top of the value last set, which
- * comes back when nothing moves it any more. */
+ * comes back when nothing moves it any more. With a mixer, the effects a part's macros move are those of its own
+ * strip, where its patch put them; only the master level and the old saturation stay shared. */
 static void global_targets(synth_t *s)
 {
     enum { G = SYNTH_GLOBAL_COUNT };
     float val[G], off[G];
-    uint8_t set[G] = {0}, routed[G] = {0};
+    uint8_t set[G], routed[G];
     for (int g = 0; g < G; g++)
-        off[g] = 0.0f;
+        off[g] = 0.0f, set[g] = routed[g] = 0;
     for (int k = 0; k < SYNTH_PARTS; k++)
         if (s->part[k].ops)
-            partmod_global_targets(&s->part[k].mod, s->gbase, val, set, off, routed);
-    for (int g = 0; g < G; g++) {
-        if (set[g] || routed[g]) {
-            const float want = dsp_clampf((set[g] ? val[g] : s->gbase[g]) + off[g], 0.0f, 1.0f);
-            if (!s->gheld[g] || want != s->gapplied[g])
-                global_apply(s, SYNTH_PARAM_GLOBAL + g, want);
-            s->gapplied[g] = want;
-            s->gheld[g] = 1;
-        } else if (s->gheld[g]) { /* released: back to the value last set */
-            global_apply(s, SYNTH_PARAM_GLOBAL + g, s->gbase[g]);
-            s->gheld[g] = 0;
-        }
+            partmod_global_targets(&s->part[k].mod, s->hold.base, val, set, off, routed);
+    synth_hold_step(&s->hold, val, set, off, routed, s->mix ? master_param : NULL, master_apply, s);
+    if (!s->mix)
+        return;
+    for (int k = 0; k < SYNTH_PARTS; k++) {
+        mixer_chan_t *ch = &s->mix->ch[k];
+        const partmod_t *pm = s->part[k].ops ? &s->part[k].mod : NULL;
+        if (!ch->hold.n_held && (!pm || (!pm->n_maps && !pm->n_routes)))
+            continue;
+        for (int g = 0; g < G; g++)
+            off[g] = 0.0f, set[g] = routed[g] = 0;
+        if (pm)
+            partmod_global_targets(pm, ch->hold.base, val, set, off, routed);
+        synth_hold_step(&ch->hold, val, set, off, routed, synth_rack_param, strip_apply, &ch->fx);
     }
 }
 
@@ -922,14 +926,10 @@ void synth_init(synth_t *s, float sample_rate)
     tuning_apply(s);
     s->master_db = synth_global_param(SYNTH_PARAM_MASTER_DB - SYNTH_PARAM_GLOBAL)->def;
     s->sat_on = 0;
-    for (int g = 0; g < SYNTH_GLOBAL_COUNT; g++) {
-        const param_desc_t *d = synth_global_param(g);
-        s->gbase[g] = param_to_norm(d, d->def);
-        s->gapplied[g] = s->gbase[g];
-        s->gheld[g] = 0;
-        if (pm_global_target(SYNTH_PARAM_GLOBAL + g) && g > RACK_P_BUS_COUNT)
-            global_apply(s, SYNTH_PARAM_GLOBAL + g, s->gbase[g]); /* the output filter's defaults */
-    }
+    synth_hold_init(&s->hold);
+    for (int g = RACK_P_BUS_COUNT + 1; g < SYNTH_GLOBAL_COUNT; g++)
+        if (pm_global_target(SYNTH_PARAM_GLOBAL + g))
+            global_apply(s, SYNTH_PARAM_GLOBAL + g, s->hold.base[g]); /* the output filter's defaults */
     if (s->mix)
         mixer_init(s->mix, sample_rate);
     smooth_init(&s->master, 0.005f, sample_rate / (float)SYNTH_BLOCK, fm_db2lin(s->master_db));

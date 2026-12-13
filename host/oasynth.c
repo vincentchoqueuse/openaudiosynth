@@ -109,8 +109,7 @@ static void pushed(oa_t *o)
 /* a global id (the synth's effects) is a rack's: a strip or a bus takes it */
 static int rack_id(int id)
 {
-    return (id >= SYNTH_PARAM_CHORUS_MODE && id < SYNTH_PARAM_TEMPO) || id == SYNTH_PARAM_DELAY_SYNC ||
-           (id >= SYNTH_PARAM_OUT_FILTER && id < SYNTH_PARAM_SATURATION) || (id >= SYNTH_PARAM_LIMITER && id < SYNTH_PARAM_GLOBAL_END);
+    return synth_rack_param(id) || id == SYNTH_PARAM_DELAY_SYNC;
 }
 
 static void track_level(oa_t *o, int track)

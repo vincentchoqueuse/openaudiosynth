@@ -95,6 +95,16 @@ class Render(unittest.TestCase):
         cut = render(song(tracks={"lead": {"patch": "va_saw_pad", "fx": [{"outfilter": {"filter": "lp", "cutoff": 200}}]}})).samples
         self.assertGreater(analyze(dry, SR)["centroid_hz"], 1.5 * analyze(cut, SR)["centroid_hz"])
 
+    def test_macro_effects_stay_on_their_track(self):
+        # a patch whose macro moves its own reverb and delay (mono_prog_pluck, "Space"), on a track that never
+        # plays: the kick beside it comes out the same to the sample, no echo, no tail, still mono
+        kick = {"length": 4, "events": [["C2", 0, 0.25, 110]]}
+        alone = song(tracks={"kick": {"patch": "kick_classic"}}, patterns={"kick": kick},
+                     sections=[{"name": "a", "bars": 1, "play": {"kick": "kick"}}])
+        beside = song(tracks={"kick": {"patch": "kick_classic"}, "x": {"patch": "mono_prog_pluck"}},
+                      patterns={"kick": kick}, sections=[{"name": "a", "bars": 1, "play": {"kick": "kick"}}])
+        self.assertTrue(np.array_equal(render(alone).samples, render(beside).samples))
+
     def test_sidechain(self):
         tracks = {"lead": {"patch": "va_saw_pad", "fx": [{"comp": {"threshold": -40, "ratio": 20, "attack": 0.001}}]},
                   "kick": {"patch": "drums_analog", "mute": True}}

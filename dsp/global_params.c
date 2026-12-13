@@ -130,6 +130,38 @@ const param_desc_t *synth_global_param(int index)
     return 0;
 }
 
+void synth_hold_init(synth_hold_t *h)
+{
+    for (int g = 0; g < SYNTH_GLOBAL_COUNT; g++) {
+        const param_desc_t *d = synth_global_param(g);
+        h->base[g] = h->applied[g] = param_to_norm(d, d->def);
+        h->held[g] = 0;
+    }
+    h->n_held = 0;
+}
+
+void synth_hold_step(synth_hold_t *h, const float *val, const uint8_t *set, const float *off, const uint8_t *routed,
+                     int (*take)(int id), void (*apply)(void *ctx, int id, float norm), void *ctx)
+{
+    for (int g = 0; g < SYNTH_GLOBAL_COUNT; g++) {
+        const int id = SYNTH_PARAM_GLOBAL + g;
+        if (take && !take(id))
+            continue;
+        if (set[g] || routed[g]) {
+            const float want = dsp_clampf((set[g] ? val[g] : h->base[g]) + off[g], 0.0f, 1.0f);
+            if (!h->held[g] || want != h->applied[g])
+                apply(ctx, id, want);
+            h->applied[g] = want;
+            if (!h->held[g])
+                h->held[g] = 1, h->n_held++;
+        } else if (h->held[g]) { /* released: back to the value last set */
+            apply(ctx, id, h->base[g]);
+            h->held[g] = 0;
+            h->n_held--;
+        }
+    }
+}
+
 int synth_rack_apply(rack_t *fx, int id, float norm)
 {
     if (id == SYNTH_PARAM_OUT_FILTER || id == SYNTH_PARAM_OUT_CUTOFF || id == SYNTH_PARAM_OUT_RESO) {

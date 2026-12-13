@@ -79,6 +79,7 @@ void mixer_init(mixer_t *m, float sample_rate)
     for (int c = 0; c < MIXER_CHANNELS; c++) {
         mixer_chan_t *ch = &m->ch[c];
         rack_init(&ch->fx, sample_rate, ch->mem, m->fx_floats, m->max_delay_s, m->reverb_size);
+        synth_hold_init(&ch->hold);
         for (int i = 0; i < MIXER_P_COUNT; i++)
             ch->p[i] = mixer_params[i].def;
         ch->delay_div = 0;
@@ -128,7 +129,7 @@ void mixer_set(mixer_t *m, int number, int id, float norm)
         ch->p[id - SYNTH_MIX_PARAM] = param_from_norm(&mixer_params[id - SYNTH_MIX_PARAM], norm);
     else if (id == SYNTH_PARAM_DELAY_SYNC)
         ch->delay_div = (int)param_from_norm(synth_global_param(SYNTH_PARAM_DELAY_SYNC - SYNTH_PARAM_GLOBAL), norm);
-    else
+    else if (synth_hold_set(&ch->hold, id, norm))
         synth_rack_apply(&ch->fx, id, norm);
 }
 

@@ -12,6 +12,7 @@
 
 #include "../core/smooth.h"
 #include "../fx/rack.h"
+#include "../global_params.h"
 #include "../mod/params.h"
 #include "../mod/tempo.h"
 #include "../synth.h"
@@ -24,6 +25,7 @@ extern const param_desc_t mixer_params[MIXER_P_COUNT];
 typedef struct {
     rack_t fx;
     float *mem;                /* the rack's arena */
+    synth_hold_t hold;         /* its rack's parameters as set, and those its part's macros and routes hold */
     float p[MIXER_P_COUNT];    /* physical values */
     int delay_div;             /* the echo follows this division of the tempo (0: free) */
     smooth_t level;            /* a bus: its gain (linear), smoothed */
@@ -50,8 +52,9 @@ mixer_t *mixer_place(void *mem, size_t bytes, float sample_rate, size_t fx_float
 /* Every rack and setting back to its default (strips to the master, no send, buses at 0 dB, no key). */
 void mixer_init(mixer_t *m, float sample_rate);
 /* A parameter of a channel (SYNTH_MIX_STRIP(part) or SYNTH_MIX_BUS(bus)), normalized: a channel parameter
- * (SYNTH_MIX_*), a parameter of its rack by its global id (synth_rack_apply), or SYNTH_PARAM_DELAY_SYNC. Others,
- * and channels that do not exist, are ignored. */
+ * (SYNTH_MIX_*), a parameter of its rack by its global id (synth_rack_apply; kept as its base, applied unless a
+ * macro of the strip's part holds it), or SYNTH_PARAM_DELAY_SYNC. Others, and channels that do not exist, are
+ * ignored. */
 void mixer_set(mixer_t *m, int channel, int id, float norm);
 
 /* One block, in this order. mixer_begin: empties the buses and the keys, gives the racks the tempo. */

@@ -400,6 +400,23 @@ the imperfections of an analog oscillator, one state per oscillator: a static of
 - `void analog_init(analog_t *s, uint32_t seed)` — a new oscillator: its offset and a start already in the walk's spread (no settling from zero)
 - `float analog_next(analog_t *s, const analog_cfg_t *c)` — cents to add to the oscillator's pitch this block
 
+## `dsp/voice/perc.h`
+what the one-shot percussion engines share (kick, hat, snare): drawn envelopes as parameters (up to 8 points with curves, the segments of dsp/env/mseg), an attack read from a sample of the part's kit (osc/splay with a high- and a low-pass), a fixed draw per hit for an asked-for variation, stereo noise decorrelated between the channels, and the reading of an envelope every PERC_STEP samples joined by lines. References: envelope segments as dsp/env/mseg.h; band-limited sample playback as dsp/osc/splay.h.
+- types: `perc_line_t`, `perc_attack_t`, `perc_attack_set_t`, `perc_kit_t`
+- constants: `PERC_ENV_POINTS` = 8, `PERC_ENV_PARAMS`
+- `void perc_shape(mseg_shape_t *s, const float *p, int ends, float *len)` — An envelope's shape from its parameters (p: its points parameter, then the points); its last point is silence when ends (a hit's level envelope), and *len its length in seconds.
+- `void perc_line_start(perc_line_t *l, const mseg_shape_t *s)` — From the hit: at the shape's start level.
+- `void perc_line_run(perc_line_t *l, const mseg_shape_t *s, float stretch, float gain, float inv_sr, float *out, int n)` — n samples of the envelope (times gain) into out, the shape's time scaled by stretch.
+- `perc_attack_set_t perc_attack_settings(const float *p)` — the seven settings of an attack, read from the parameters that start at p (in the order of perc_attack_set_t)
+- `void perc_attack_init(perc_attack_t *a, float sample_rate)`
+- `void perc_attack_start(perc_attack_t *a, const uint8_t *kit, int kit_n, const perc_attack_set_t *s)` — At the hit: starts reading the chosen sample of kit (kit_n samples, NULL for none).
+- `void perc_attack_add(perc_attack_t *a, const perc_attack_set_t *s, float sample_rate, float *x, int from, int n)` — Adds n samples of the attack into x from `from` (the hit's sample in the block).
+- `void perc_attack_stop(perc_attack_t *a)`
+- `int perc_attack_active(const perc_attack_t *a)`
+- `void perc_kit_set(perc_kit_t *k, const uint8_t *kit, size_t bytes)`
+- `float perc_draw(uint32_t hit, uint32_t what)` — A draw in [-1, 1) for the hit number `hit` and what is drawn: the same sequence every time the engine starts again, so a loop that varies varies the same way at every playback.
+- `void perc_noise_stereo(uint32_t *a, uint32_t *b, float width, float rate_gain, float *l, float *r, int from, int n)` — Stereo noise: two white noises mixed so that the channels are the same at width 0 and uncorrelated at width 1 (side as loud as mid), with the same power at every width and the same level per Hz at every rate (rate_gai...
+
 ## `dsp/voice/voice.h`
 the few steps every engine voice shares: constant-power pan, glide coefficient, envelope x gain ramp, and the voice output (steal fade, NaN guard, pan into the stereo bus). Engines get it through engine.h; keeping these in one place keeps every voice tail identical.
 - `void voice_pan(float pos, float *pan_l, float *pan_r)` — Constant-power pan: pos -1 (left) .. +1 (right) -> gains for L and R (quarter of a sine cycle).
@@ -672,10 +689,16 @@ granular engine: a held note is a cloud of grains, short windowed readings of on
 - constants: `GRAIN_VOICES` = 6
 - data: `const param_desc_t grain_params[GRAIN_P_COUNT]`, `const engine_ops_t grain_engine`
 
+## `dsp/engines/hat.h`
+hi-hat and cymbal designer: six square oscillators on the ratios of the classic analog metal (dosed against white noise), a high-pass and a low-pass that open at the hit, a band of body under them (the "tss" of an open hat), a drawn level envelope (up to 8 points with curves: a soft attack, a tail with two slopes), stereo width (noise decorrelated between the channels, partials detuned between them), the closed and the open hat on two ranges of notes (a new hit chokes the previous one), and the variation per hit or with the velocity one asks for. Every hit is the same waveform but for that asked-for variation, which is the same at every playback. References: the six-square metal of analog drum machines (published circuit analyses: 205.3, 304.4, 369.6, 522.7, 540, 800 Hz); stereo noise as two uncorrelated sources (perc.h); envelope segments as dsp/env/mseg.h.
+- types: `hat_voice_t`, `hat_t`
+- constants: `HAT_VOICES` = 2, `HAT_METALS` = 6
+- data: `const param_desc_t hat_params[HAT_P_COUNT]`, `const engine_ops_t hat_engine`
+
 ## `dsp/engines/kick.h`
 kick drum designer: one hit = a sine body whose pitch and level each follow a drawn envelope (up to 8 points with curves, read at their exact time every eight samples from the hit), a click (a band of noise or a filtered impulse, the same on every hit), a noise layer that lasts through the body (filtered, with its own drawn envelope or following the body's, the same noise on every hit), an attack read from a sample of the part's kit, a delay of the body behind those attacks, a second sine in the tail (its own pitch and drawn level, beating against the first or holding the tail on another note), a drive on the body, and a length that stretches the envelopes. The body sits on a fixed frequency or follows the key (a kick tuned to the song). A hit starts on its sample inside the block and always from the same phase: every hit is the same waveform; a new hit fades the previous one out in 3 ms. References: the swept-sine bass drum of analog drum machines (a damped oscillator whose pitch falls after the trigger); envelope segments as dsp/env/mseg.h.
 - types: `kick_voice_t`, `kick_t`
-- constants: `KICK_VOICES` = 2, `KICK_ENV_POINTS` = 8, `KICK_ENV_PARAMS`
+- constants: `KICK_VOICES` = 2, `KICK_ENV_POINTS`, `KICK_ENV_PARAMS`
 - data: `const param_desc_t kick_params[KICK_P_COUNT]`, `const engine_ops_t kick_engine`
 
 ## `dsp/engines/micro.h`
@@ -711,6 +734,12 @@ a drum sampler: plays the samples of a kit (core/kit.h, given by synth_part_kit)
 - types: `sampler_stage_t`, `sampler_voice_t`, `sampler_sample_t`, `sampler_t`
 - constants: `SAMPLER_VOICES` = 12, `SAMPLER_PADS` = 16, `SAMPLER_P_COUNT`
 - data: `const param_desc_t sampler_params[SAMPLER_P_COUNT]`, `const engine_ops_t sampler_engine`
+
+## `dsp/engines/snare.h`
+snare and clap designer: a body (a sine whose pitch falls at the hit, and an optional second mode of the drum) under a drawn level envelope, the wires (white noise through a low-, band- or high-pass, its own drawn envelope, before or after the body), a clap's bursts of noise before its tail, stereo width (the noise decorrelated between the channels), a drive, an attack from a sample of the part's kit, and the variation per hit or with the velocity one asks for. Every hit is the same waveform but for that asked-for variation. References: the snare as a tone plus noise starting slightly before it (common subtractive recipes); a clap as three or four short noise bursts before a decaying tail (analog drum machine clap circuits); a membrane's second mode near 1.59 times the first (the circular membrane's Bessel zeros); envelope segments as dsp/env/mseg.h.
+- types: `snare_voice_t`, `snare_t`
+- constants: `SNARE_VOICES` = 2, `SNARE_BURSTS` = 8
+- data: `const param_desc_t snare_params[SNARE_P_COUNT]`, `const engine_ops_t snare_engine`
 
 ## `dsp/engines/va.h`
 "va" subtractive engine (M1, inspired by a 2-oscillator virtual analog). Per voice: 2 polyBLEP oscillators, each a unison of 1 to 16 detuned and spread copies (dsp/osc/unison.h), a sub oscillator one or two octaves under osc 1, + noise, two filter slots in series or parallel (state-variable, formant, screaming 2-pole), amp and filter ADSR, pitch envelope, three desynchronized detune LFOs, analog imperfections (tolerance, drift, jitter) per oscillator. Global: 1 LFO (pitch, cutoff, PWM), mod wheel -> vibrato, pitch bend; poly, mono or legato with glide.

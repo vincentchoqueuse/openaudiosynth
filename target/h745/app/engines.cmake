@@ -1,5 +1,5 @@
 # engines.cmake — the instruments this firmware is built with (read by both cores' projects).
-# "all", or some of: va modal drums mono fm6 wt sampler drone micro piano kick grain. Engines left out take no flash (code,
+# "all", or some of: va modal drums mono fm6 wt sampler drone micro piano kick grain hat snare. Engines left out take no flash (code,
 # tables, presets) and the state of the synth is as large as the largest engine kept; the selector on the screen
 # shows the presets of the engines kept. Their identifiers stay: a preset sent over the network for an engine
 # the board does not have is ignored.

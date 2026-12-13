@@ -365,7 +365,7 @@ int main(int argc, char **argv)
         }
         /* engines that play only samples are silent until given a kit, which the plugin cannot load yet (the kick
          * reads a kit for its optional attack layer and plays without one) */
-        const int needs_kit = en->kit && strcmp(en->name, "kick") != 0;
+        const int needs_kit = en->kit && strcmp(en->name, "kick") != 0 && strcmp(en->name, "snare") != 0;
         EXPECT(needs_kit ? pk == 0.0f : pk > 1e-4f && pk <= 1.0f, "%s: peak %g", want, (double)pk);
         /* its state names its engine, and the state of another engine is refused */
         mem_t ms = {0};

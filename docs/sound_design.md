@@ -303,6 +303,37 @@ One hit is a sine whose pitch and level are drawn, plus a click and a drive; eve
 - **Click** (`click_type`, `click_level`, `click_tone`, `click_decay`): noise is a beater, impulse a tick; high tone and short decay cut through a mix without adding level.
 - **Drive** (`drive_shape`, `drive`, `drive_filter`, `drive_blend`): on the body only, before the level envelope's end; soft thickens, hard squares the body (louder harmonics on small speakers), fold growls.
 
+## Hi-hat and cymbal designer (`hat`)
+
+White noise and six band-limited squares (the analog machine's metal) through a high-pass and a low-pass, a band
+of body taken from the noise, a drawn level envelope. Notes below A#2 (46) play the closed hat, A#2 and above the
+open one (`open_length` times longer); a hit chokes the previous one (`choke`).
+
+- **Noise or metal**: recorded house hats are noise (under 2 % of their energy in sharp partials): `metal_level`
+  -60 (`hat_wide_house`, `hat_dark_tight`); 0 dB is the analog machine's metal (`hat_metal_classic`).
+- **Body**: the high-pass at 300-500 Hz and a wide band (`bp_level` +6 dB, `bp_freq` 1-2.5 kHz, `bp_q` 0.7)
+  keep the spectrum within about 8 dB from 500 Hz to 16 kHz, like recorded hats; `hp` 7-9 kHz is the thin
+  bright one. `lp` 3-4 kHz makes it dark.
+- **Two slopes**: a fast fall to 0.1 in 30 ms then a slower one to the end (-20 dB near 40 ms, -40 dB near 120 ms).
+- **Width** (`width`): the noise decorrelated between the channels; 0.85 gives side 1.6 dB under mid. `vary_*`
+  changes level, brightness or length from hit to hit, the same at every playback; `velocity_tone` and
+  `velocity_decay` make a hard hit brighter and longer.
+- **Cymbal**: a long `open_length` (20), the metal spread wider, a band at 4-5 kHz (`cymbal_wash`).
+
+## Snare and clap designer (`snare`)
+
+A sine body that falls `body_pitch` semitones to `body_freq`, a second mode of the drum (`body2_ratio` 1.59), the
+wires (white noise through a low-, band- or high-pass), each under its drawn envelope.
+
+- **Two layers**: `noise_delay` +3-5 ms puts the wires just after the body, an attack in two layers; negative,
+  the wires lead.
+- **Bright and long** (`snare_bright_long`): the wires through a wide band at 7 kHz, their tail at 0.22 s with a
+  strong curve (-40 dB near 190 ms), the body at 250 Hz 7 dB under.
+- **Clap** (`clap_wide_body`): `clap_bursts` 4, `clap_spacing` 8 ms (the crest at 25 ms), the noise through a
+  band at 2.5 kHz, `width` near 1, and a low body (190 Hz) as loud as the noise's strongest octave.
+- `attack_sample` layers a sample of the part's kit (a recorded snare) as in `kick`; `drive_*` saturates both
+  layers.
+
 ## Granular (`grain`)
 
 A held note is a cloud of grains cut from one sample of the part's kit (`"kit": "synth_textures"`, or your own recordings: long and tonal work best).

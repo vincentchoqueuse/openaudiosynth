@@ -1,0 +1,11 @@
+{
+  "name": "clap_wide_body",
+  "bpm": 124,
+  "length": 4.0,
+  "loop": true,
+  "grid": "1/16",
+  "notes": [
+    {"pitch": 38, "start": 1.0, "length": 0.25, "velocity": 110},
+    {"pitch": 38, "start": 3.0, "length": 0.25, "velocity": 105}
+  ]
+}

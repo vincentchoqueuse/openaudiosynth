@@ -47,7 +47,7 @@ typedef struct {
     void (*init)(void *state, float sample_rate);           /* all parameters at their defaults */
     vpoly_t *(*poly)(void *state);                          /* note handling */
     void (*set_param)(void *state, int id, float norm);     /* id = index in params, value 0..1 */
-    void (*pitch_bend)(void *state, float bend);            /* -1..1 */
+    void (*pitch_bend)(void *state, float bend);            /* -1..1, or NULL (no bend) */
     void (*mod_wheel)(void *state, float value);            /* 0..1, may be NULL */
     void (*render)(void *state, float *L, float *R);        /* adds one SYNTH_BLOCK into L and R */
 

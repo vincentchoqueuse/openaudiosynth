@@ -1,0 +1,25 @@
+{
+  "version": 2,
+  "engine": "hat",
+  "name": "cymbal_wash",
+  "description": "A crash from the hat engine: metal and wide noise from 2 kHz, a short bloom then a tail of about three seconds (play it on A#2 and above for the full length).",
+  "tags": ["drum", "cymbal", "wide", "long"],
+  "hat": {
+    "metal": {"level": -8, "spread": 1.3, "tune": 5},
+    "hp": 2000,
+    "lp": 16000,
+    "bp": {"freq": 4500, "q": 0.8, "level": 0},
+    "width": 1,
+    "length": 1.5,
+    "open_length": 20,
+    "fenv": 0.7,
+    "fenv_decay": 0.08,
+    "amp_env": {
+      "points": 4,
+      "point2": {"time": 0.004, "level": 1},
+      "point3": {"time": 0.03, "level": 0.45, "curve": 0.4},
+      "point4": {"time": 0.12, "level": 0, "curve": 0.6}
+    }
+  }
+}
+

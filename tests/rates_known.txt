@@ -12,6 +12,14 @@ modal_frozen_bowl 44100
 modal_frozen_bowl 96000
 va_drum_snare 96000
 
+# Noise drives these hats and claps (hat and snare engines): the noise is another draw at every rate, so a band or the
+# strongest peak of a noise spectrum moves. Checked: their level is within 0.7 dB, and with the noise off the metal's
+# partials fall on the same frequencies at 48 and 96 kHz.
+clap_wide_body 96000
+hat_dark_tight 96000
+hat_metal_classic 96000
+hat_wide_house 96000
+
 # By design: micro's space_delay is a number of samples (the engine is exact to the sample); with it at 0 the
 # patch matches to 0.0 dB.
 micro_ortho_field 96000

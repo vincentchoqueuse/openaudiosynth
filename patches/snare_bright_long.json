@@ -1,0 +1,16 @@
+{
+  "version": 2,
+  "engine": "snare",
+  "name": "snare_bright_long",
+  "description": "A bright house snare: a 253 Hz body under wires through a wide band at 7 kHz that start 4 ms after it (an attack in two layers), centroid 8.5 kHz, -40 dB at 190 ms, a little width. Measured against a recorded house snare.",
+  "tags": ["drum", "snare", "bright"],
+  "snare": {
+    "body": {"freq": 253, "level": -7},
+    "noise": {"filter": "bp", "cutoff": 7000, "q": 0.5, "delay": 0.004},
+    "width": 0.3,
+    "vary": {"level": 0.2, "tone": 0.2},
+    "velocity": {"tone": 0.5},
+    "noise_env": {"point3": {"time": 0.22, "curve": 0.8}}
+  }
+}
+

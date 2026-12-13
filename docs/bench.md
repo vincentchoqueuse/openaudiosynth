@@ -155,3 +155,8 @@ about twice its present load.
 
 Host, `mono`, one voice at 2x: 56.8 ns per sample with the saturation at the input, 78.4 ns with one in each stage
 (bench line `mono-st`): five divisions per internal sample. Not measured on the board.
+
+## 2026-12-13 — hat and snare
+
+Host, 2 voices each: `hat` 6.9 ns per voice and sample with the six squares on (0.07 % of real time), `snare` 3.9
+ns (0.04 %). Not measured on the board.

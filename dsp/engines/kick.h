@@ -11,20 +11,18 @@
 #ifndef ENGINE_KICK_H
 #define ENGINE_KICK_H
 
-#include "../core/kit.h"
-#include "../env/mseg.h"
-#include "../filter/svf_tpt.h"
 #include "../fx/dist.h"
-#include "../osc/splay.h"
+#include "../voice/perc.h"
 #include "engine.h"
 
 #define KICK_VOICES 2
-#define KICK_ENV_POINTS 8
+#define KICK_ENV_POINTS PERC_ENV_POINTS
 
 /* the settings of an envelope: its number of points, then time, level and curve of each (KICK_ENV(base, i, f)) */
-enum { KICK_PT_TIME = 0, KICK_PT_LEVEL, KICK_PT_CURVE, KICK_PT_COUNT };
-#define KICK_ENV_PARAMS (1 + KICK_ENV_POINTS * KICK_PT_COUNT)
-#define KICK_ENV(base, i, f) ((base) + 1 + (i) * KICK_PT_COUNT + (f))
+enum { KICK_PT_TIME = PERC_PT_TIME, KICK_PT_LEVEL = PERC_PT_LEVEL, KICK_PT_CURVE = PERC_PT_CURVE,
+       KICK_PT_COUNT = PERC_PT_COUNT };
+#define KICK_ENV_PARAMS PERC_ENV_PARAMS
+#define KICK_ENV(base, i, f) PERC_ENV(base, i, f)
 
 enum {
     KICK_P_VOLUME = 0, KICK_P_VELOCITY,
@@ -44,7 +42,7 @@ enum {
     KICK_P_BODY2_ENV,
     KICK_P_COUNT = KICK_P_BODY2_ENV + KICK_ENV_PARAMS
 };
-#define KICK_NOISE_OFF_DB (-59.5f) /* a noise level at or below this: the layer is off (and costs nothing) */
+#define KICK_NOISE_OFF_DB PERC_OFF_DB /* a layer's level at or below this: the layer is off (and costs nothing) */
 enum { KICK_PITCH_FIXED = 0, KICK_PITCH_KEY };
 enum { KICK_CLICK_OFF = 0, KICK_CLICK_NOISE, KICK_CLICK_IMPULSE };
 
@@ -67,9 +65,7 @@ typedef struct {
     float fenv;         /* the filter's opening still left, in octaves */
     uint32_t nrng;      /* its noise, started again on every hit */
     svf_t noise_f;
-    /* the sampled attack */
-    splay_t att;
-    svf_t att_hp, att_lp;
+    perc_attack_t att; /* the sampled attack */
     int32_t wait;       /* samples before the body starts (body_delay) */
     float ph2, w2, dw2, a2, da2; /* the second body: phase, cycles per sample, level, and their steps */
     int16_t nleft;      /* samples up to the next reading of the noise envelope */
@@ -85,8 +81,7 @@ typedef struct {
     float amp_len;      /* seconds, before the length setting */
     float noise_len;    /* the noise envelope's, likewise */
     float body2_len;    /* the second body's level envelope's, likewise */
-    const uint8_t *kit; /* the part's kit (attack samples), or NULL */
-    int kit_n;
+    perc_kit_t kit;     /* the part's kit (attack samples) */
     float vol_prev, bend_semi;
     int dirty;          /* the shapes are to be rebuilt from the settings */
     vpoly_t poly;

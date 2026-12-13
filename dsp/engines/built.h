@@ -44,6 +44,12 @@ enum {
 #ifndef SYNTH_NO_GRAIN
                    | 1 << SYNTH_ENGINE_GRAIN
 #endif
+#ifndef SYNTH_NO_HAT
+                   | 1 << SYNTH_ENGINE_HAT
+#endif
+#ifndef SYNTH_NO_SNARE
+                   | 1 << SYNTH_ENGINE_SNARE
+#endif
 };
 
 #endif /* ENGINE_BUILT_H */

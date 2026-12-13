@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "engine": "hat",
+  "name": "hat_metal_classic",
+  "description": "The analog machine's hat: the six squares' metal over noise above 7 kHz, thin and bright, mono; the open hat on A#2 rings six times longer.",
+  "tags": ["drum", "hat", "bright", "metallic"],
+  "hat": {"metal": {"level": 0}, "noise": {"level": -6}, "fenv": 1, "fenv_decay": 0.01}
+}
+

@@ -1,0 +1,21 @@
+{
+  "version": 2,
+  "engine": "hat",
+  "name": "hat_dark_tight",
+  "description": "A dark, short hat: noise through 350 Hz - 3.5 kHz with a band at 900 Hz, centroid near 2 kHz, -20 dB at 25 ms, half wide.",
+  "tags": ["drum", "hat", "dark", "short"],
+  "hat": {
+    "metal": {"level": -60},
+    "hp": 350,
+    "lp": 3500,
+    "bp": {"freq": 900, "q": 0.8, "level": 6},
+    "width": 0.6,
+    "vary": {"level": 0.25},
+    "amp_env": {
+      "point2": {"time": 0.001, "level": 1},
+      "point3": {"time": 0.012, "level": 0.12, "curve": 0.6},
+      "point4": {"time": 0.06, "level": 0, "curve": 0.4}
+    }
+  }
+}
+

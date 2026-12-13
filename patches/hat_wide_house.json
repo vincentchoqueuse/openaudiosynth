@@ -1,0 +1,23 @@
+{
+  "version": 2,
+  "engine": "hat",
+  "name": "hat_wide_house",
+  "description": "Noise only, with a body: a high-pass at 450 Hz and a wide band at 2.2 kHz keep the spectrum within 9 dB from 500 Hz to 16 kHz, a tail in two slopes (-20 dB at 43 ms, -40 at 116 ms) and the noise almost uncorrelated between the channels. Measured against two recorded house hats.",
+  "tags": ["drum", "hat", "wide", "noisy"],
+  "hat": {
+    "metal": {"level": -60},
+    "hp": 450,
+    "lp": 16000,
+    "bp": {"freq": 2200, "q": 0.7, "level": 6},
+    "width": 0.85,
+    "vary": {"level": 0.3, "tone": 0.25},
+    "velocity": {"tone": 0.5},
+    "amp_env": {
+      "points": 4,
+      "point2": {"time": 0.002, "level": 1},
+      "point3": {"time": 0.03, "level": 0.1, "curve": 0.5},
+      "point4": {"time": 0.11, "level": 0, "curve": 0.4}
+    }
+  }
+}
+

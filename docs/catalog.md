@@ -1681,3 +1681,148 @@ granular engine: clouds of grains cut from a sample of the part's kit; position,
 | `decay` | 0.005 .. 10 s | 0.5 | yes | `amp.decay` | decay of the cloud |
 | `sustain` | 0 .. 1 | 1 | yes | `amp.sustain` | sustain level |
 | `release` | 0.005 .. 20 s | 0.8 | yes | `amp.release` | release of the cloud: the grains go on while it fades |
+
+## Engine `hat` (2 voices)
+
+hi-hat and cymbal designer: six band-limited squares (the analog machine's metal) and white noise through a high-pass and a low-pass that open at the hit, a band of body, a drawn level envelope, stereo width, closed and open on two ranges of notes, variation per hit and with the velocity (2 voices: a hit chokes the previous one)
+
+| name | range / choices | default | live | role | what it does |
+|---|---|---|---|---|---|
+| `volume` | -60 .. 12 dB | 0 | yes | `output.volume` | engine volume |
+| `velocity` | 0 .. 1 | 0.5 | yes | `amp.velocity` | how much the velocity sets the level (0: every hit as loud) |
+| `length` | 0.25 .. 4 x | 1 | yes | `hat.length` | stretches the level envelope: 0.5 half as long, 2 twice as long |
+| `open_length` | 1 .. 30 x | 6 | yes | `hat.open_length` | how much longer the open hat rings (notes A#2 (46) and above) than the closed one (below) |
+| `choke` | off, on | on |  | `hat.choke` | a new hit cuts the previous one in 3 ms (the closed hat stops the open one); off, they overlap |
+| `metal_level` | -60 .. 12 dB | -14 | yes | `hat.metal.level` | the six squares' metal against the noise: -60 off (a hat of noise only, like most recorded house hats), -12 a hint, 0 the analog machine's metal |
+| `metal_tune` | -24 .. 24 st | 0 | yes | `hat.metal.tune` | transposition of the six squares |
+| `metal_spread` | 0 .. 1.5 | 1 | yes | `hat.metal.spread` | how far apart the squares are: 1 the analog machine's ratios, 0 all on one pitch (a buzz), more wider |
+| `noise_level` | -60 .. 12 dB | 0 | yes | `hat.noise.level` | level of the white noise |
+| `hp` | 20 .. 20000 Hz | 7000 | yes | `hat.hp` | high-pass: 7-9 kHz the thin bright hat, 1-2 kHz one with a body, 300 Hz a dark one |
+| `lp` | 200 .. 20000 Hz | 18000 | yes | `hat.lp` | low-pass: lower for a dark or a worn hat |
+| `bp_freq` | 200 .. 12000 Hz | 2500 | yes | `hat.bp.freq` | centre of the band of body, taken from the noise before the high-pass (1-4 kHz the tss of an open hat) |
+| `bp_q` | 0.5 .. 10 | 1 | yes | `hat.bp.q` | width of the band of body: 0.5-1 wide, 4 and more a ringing tone |
+| `bp_level` | -60 .. 12 dB | -60 | yes | `hat.bp.level` | level of the band of body: -60 off |
+| `fenv` | -4 .. 4 oct | 0 | yes | `hat.fenv` | both filters' opening at the hit, falling back to their settings: + brighter at the start |
+| `fenv_decay` | 0.002 .. 0.5 s | 0.02 | yes | `hat.fenv_decay` | how fast the opening goes back (to a third of it) |
+| `width` | 0 .. 1 | 0 | yes | `hat.width` | stereo width of the hat itself: the noise decorrelated between the channels and the squares detuned between them (1: side as loud as mid); the pan places it, this makes it wide |
+| `vary_level` | 0 .. 1 | 0 | yes | `hat.vary.level` | a different level on every hit (up to 6 dB either way), the same at every playback |
+| `vary_tone` | 0 .. 1 | 0 | yes | `hat.vary.tone` | a different brightness on every hit (up to 0.7 octave either way) |
+| `vary_decay` | 0 .. 1 | 0 | yes | `hat.vary.decay` | a different length on every hit (up to 35 % either way) |
+| `velocity_tone` | 0 .. 1 | 0 | yes | `hat.velocity.tone` | a harder hit is brighter (up to an octave between the softest and the hardest) |
+| `velocity_decay` | 0 .. 1 | 0 | yes | `hat.velocity.decay` | a harder hit rings longer (up to twice between the softest and the hardest) |
+| `amp_env_points` | 2 .. 8 | 4 |  | `hat.amp_env.points` | number of points of the level envelope (the hit ends at its last point, read as silence) |
+| `amp_env_t1` | 0 .. 4 s | 0 |  | `hat.amp_env.point1.time` | time to reach point 1 from the previous one (before the length setting) |
+| `amp_env_l1` | 0 .. 1 | 0 |  | `hat.amp_env.point1.level` | level of point 1 |
+| `amp_env_c1` | -1 .. 1 | 0 |  | `hat.amp_env.point1.curve` | curve of the segment ending at point 1 (0 straight, + fast start, - slow start) |
+| `amp_env_t2` | 0 .. 4 s | 0.0005 |  | `hat.amp_env.point2.time` | time to reach point 2 from the previous one (before the length setting) |
+| `amp_env_l2` | 0 .. 1 | 1 |  | `hat.amp_env.point2.level` | level of point 2 |
+| `amp_env_c2` | -1 .. 1 | 0 |  | `hat.amp_env.point2.curve` | curve of the segment ending at point 2 (0 straight, + fast start, - slow start) |
+| `amp_env_t3` | 0 .. 4 s | 0.02 |  | `hat.amp_env.point3.time` | time to reach point 3 from the previous one (before the length setting) |
+| `amp_env_l3` | 0 .. 1 | 0.12 |  | `hat.amp_env.point3.level` | level of point 3 |
+| `amp_env_c3` | -1 .. 1 | 0.6 |  | `hat.amp_env.point3.curve` | curve of the segment ending at point 3 (0 straight, + fast start, - slow start) |
+| `amp_env_t4` | 0 .. 4 s | 0.1 |  | `hat.amp_env.point4.time` | time to reach point 4 from the previous one (before the length setting) |
+| `amp_env_l4` | 0 .. 1 | 0 |  | `hat.amp_env.point4.level` | level of point 4 |
+| `amp_env_c4` | -1 .. 1 | 0.4 |  | `hat.amp_env.point4.curve` | curve of the segment ending at point 4 (0 straight, + fast start, - slow start) |
+| `amp_env_t5` | 0 .. 4 s | 0.1 |  | `hat.amp_env.point5.time` | time to reach point 5 from the previous one (before the length setting) |
+| `amp_env_l5` | 0 .. 1 | 0 |  | `hat.amp_env.point5.level` | level of point 5 |
+| `amp_env_c5` | -1 .. 1 | 0 |  | `hat.amp_env.point5.curve` | curve of the segment ending at point 5 (0 straight, + fast start, - slow start) |
+| `amp_env_t6` | 0 .. 4 s | 0.1 |  | `hat.amp_env.point6.time` | time to reach point 6 from the previous one (before the length setting) |
+| `amp_env_l6` | 0 .. 1 | 0 |  | `hat.amp_env.point6.level` | level of point 6 |
+| `amp_env_c6` | -1 .. 1 | 0 |  | `hat.amp_env.point6.curve` | curve of the segment ending at point 6 (0 straight, + fast start, - slow start) |
+| `amp_env_t7` | 0 .. 4 s | 0.1 |  | `hat.amp_env.point7.time` | time to reach point 7 from the previous one (before the length setting) |
+| `amp_env_l7` | 0 .. 1 | 0 |  | `hat.amp_env.point7.level` | level of point 7 |
+| `amp_env_c7` | -1 .. 1 | 0 |  | `hat.amp_env.point7.curve` | curve of the segment ending at point 7 (0 straight, + fast start, - slow start) |
+| `amp_env_t8` | 0 .. 4 s | 0.1 |  | `hat.amp_env.point8.time` | time to reach point 8 from the previous one (before the length setting) |
+| `amp_env_l8` | 0 .. 1 | 0 |  | `hat.amp_env.point8.level` | level of point 8 |
+| `amp_env_c8` | -1 .. 1 | 0 |  | `hat.amp_env.point8.curve` | curve of the segment ending at point 8 (0 straight, + fast start, - slow start) |
+
+## Engine `snare` (2 voices)
+
+snare and clap designer: a sine body whose pitch falls at the hit and a second mode of the drum, the wires' white noise through a low-, band- or high-pass, each under a drawn level envelope, the wires before or after the body, a clap's strikes before its tail, stereo width, a drive, an attack from a sample of the part's kit, variation per hit and with the velocity (2 voices: a hit fades the previous one out)
+
+| name | range / choices | default | live | role | what it does |
+|---|---|---|---|---|---|
+| `volume` | -60 .. 12 dB | 0 | yes | `output.volume` | engine volume |
+| `velocity` | 0 .. 1 | 0.5 | yes | `amp.velocity` | how much the velocity sets the level (0: every hit as loud) |
+| `length` | 0.25 .. 4 x | 1 | yes | `snare.length` | stretches both envelopes: 0.5 half as long, 2 twice as long |
+| `body_level` | -60 .. 12 dB | -4 | yes | `snare.body.level` | level of the drum's body: -60 off (a clap, or wires only) |
+| `body_freq` | 60 .. 600 Hz | 190 | yes | `snare.body.freq` | pitch of the body once its drop is over: 150-200 Hz a deep snare, 250-300 a tight one |
+| `body_pitch` | 0 .. 24 st | 7 | yes | `snare.body.pitch` | how far above its pitch the body starts |
+| `body_pitch_decay` | 0.002 .. 0.2 s | 0.015 | yes | `snare.body.pitch_decay` | how fast the body falls to its pitch (to a third of the drop) |
+| `body2_level` | -60 .. 12 dB | -10 | yes | `snare.body2.level` | level of the drum's second mode, against the body: -60 off |
+| `body2_ratio` | 1 .. 3 | 1.59 | yes | `snare.body2.ratio` | pitch of the second mode, as a ratio of the body's (1.59 a stretched membrane's next mode) |
+| `noise_level` | -60 .. 12 dB | 0 | yes | `snare.noise.level` | level of the wires (white noise): -60 off (a tom) |
+| `noise_filter` | lp, bp, hp | hp |  | `snare.noise.filter` | the wires' filter: lp dark, bp a band (a clap), hp bright |
+| `noise_cutoff` | 100 .. 18000 Hz | 1500 | yes | `snare.noise.cutoff` | where the wires' filter sits (a clap: bp near 1-1.5 kHz) |
+| `noise_q` | 0.5 .. 10 | 0.7 | yes | `snare.noise.q` | resonance of the wires' filter |
+| `noise_delay` | -0.01 .. 0.02 s | 0 | yes | `snare.noise.delay` | the wires after the body (+) or before it (-): a few ms either way gives an attack in two layers |
+| `clap_bursts` | 1 .. 8 | 1 |  | `snare.clap.bursts` | how many times the noise strikes before its tail: 1 a snare, 3-4 a clap |
+| `clap_spacing` | 0.002 .. 0.03 s | 0.009 | yes | `snare.clap.spacing` | time between two strikes of a clap |
+| `clap_spread` | 0 .. 1 | 0.3 | yes | `snare.clap.spread` | irregularity of the strikes (up to half the spacing either way), the same on every hit |
+| `width` | 0 .. 1 | 0 | yes | `snare.width` | stereo width of the wires: the noise decorrelated between the channels (1: side as loud as mid); the body stays in the middle |
+| `drive_shape` | off, soft, tube, hard, fold | off |  | `snare.drive.mode` | saturation of the body and the wires: soft and tube thicken, hard squares, fold adds metal |
+| `drive` | 0 .. 36 dB | 12 | yes | `snare.drive.amount` | gain into the shaper |
+| `drive_filter` | 200 .. 18000 Hz | 12000 | yes | `snare.drive.tone` | low-pass after the shaper |
+| `drive_blend` | 0 .. 1 | 1 | yes | `snare.drive.mix` | share of the saturated sound |
+| `vary_level` | 0 .. 1 | 0 | yes | `snare.vary.level` | a different level on every hit (up to 6 dB either way), the same at every playback |
+| `vary_tone` | 0 .. 1 | 0 | yes | `snare.vary.tone` | a different brightness of the wires on every hit (up to 0.7 octave either way) |
+| `vary_decay` | 0 .. 1 | 0 | yes | `snare.vary.decay` | a different length on every hit (up to 35 % either way) |
+| `velocity_tone` | 0 .. 1 | 0 | yes | `snare.velocity.tone` | a harder hit has brighter wires (up to an octave between the softest and the hardest) |
+| `velocity_decay` | 0 .. 1 | 0 | yes | `snare.velocity.decay` | a harder hit rings longer (up to twice between the softest and the hardest) |
+| `attack_sample` | 0 .. 128 | 0 |  | `snare.attack.sample` | which sample of the part's kit is the attack, 1..: 0 none |
+| `attack_level` | -60 .. 12 dB | 0 | yes | `snare.attack.level` | level of the attack sample against the body |
+| `attack_start` | 0 .. 1 | 0 |  | `snare.attack.start` | where in the sample the attack starts (a fraction of it) |
+| `attack_length` | 0.002 .. 2 s | 0.1 |  | `snare.attack.length` | how much of the sample is read (it fades out over its last frames) |
+| `attack_pitch` | -24 .. 24 st | 0 |  | `snare.attack.pitch` | transposition of the attack (faster and shorter up) |
+| `attack_hp` | 20 .. 16000 Hz | 20 | yes | `snare.attack.hp` | high-pass on the attack: keep its low end out of the body (20 Hz off) |
+| `attack_lp` | 200 .. 20000 Hz | 20000 | yes | `snare.attack.lp` | low-pass on the attack (20 kHz off) |
+| `body_env_points` | 2 .. 8 | 3 |  | `snare.body_env.points` | number of points of the body's level envelope (it ends at its last point, read as silence) |
+| `body_env_t1` | 0 .. 4 s | 0 |  | `snare.body_env.point1.time` | time to reach point 1 from the previous one (before the length setting) |
+| `body_env_l1` | 0 .. 1 | 0 |  | `snare.body_env.point1.level` | level of point 1 |
+| `body_env_c1` | -1 .. 1 | 0 |  | `snare.body_env.point1.curve` | curve of the segment ending at point 1 (0 straight, + fast start, - slow start) |
+| `body_env_t2` | 0 .. 4 s | 0.001 |  | `snare.body_env.point2.time` | time to reach point 2 from the previous one (before the length setting) |
+| `body_env_l2` | 0 .. 1 | 1 |  | `snare.body_env.point2.level` | level of point 2 |
+| `body_env_c2` | -1 .. 1 | 0 |  | `snare.body_env.point2.curve` | curve of the segment ending at point 2 (0 straight, + fast start, - slow start) |
+| `body_env_t3` | 0 .. 4 s | 0.12 |  | `snare.body_env.point3.time` | time to reach point 3 from the previous one (before the length setting) |
+| `body_env_l3` | 0 .. 1 | 0 |  | `snare.body_env.point3.level` | level of point 3 |
+| `body_env_c3` | -1 .. 1 | 0.7 |  | `snare.body_env.point3.curve` | curve of the segment ending at point 3 (0 straight, + fast start, - slow start) |
+| `body_env_t4` | 0 .. 4 s | 0.1 |  | `snare.body_env.point4.time` | time to reach point 4 from the previous one (before the length setting) |
+| `body_env_l4` | 0 .. 1 | 0 |  | `snare.body_env.point4.level` | level of point 4 |
+| `body_env_c4` | -1 .. 1 | 0 |  | `snare.body_env.point4.curve` | curve of the segment ending at point 4 (0 straight, + fast start, - slow start) |
+| `body_env_t5` | 0 .. 4 s | 0.1 |  | `snare.body_env.point5.time` | time to reach point 5 from the previous one (before the length setting) |
+| `body_env_l5` | 0 .. 1 | 0 |  | `snare.body_env.point5.level` | level of point 5 |
+| `body_env_c5` | -1 .. 1 | 0 |  | `snare.body_env.point5.curve` | curve of the segment ending at point 5 (0 straight, + fast start, - slow start) |
+| `body_env_t6` | 0 .. 4 s | 0.1 |  | `snare.body_env.point6.time` | time to reach point 6 from the previous one (before the length setting) |
+| `body_env_l6` | 0 .. 1 | 0 |  | `snare.body_env.point6.level` | level of point 6 |
+| `body_env_c6` | -1 .. 1 | 0 |  | `snare.body_env.point6.curve` | curve of the segment ending at point 6 (0 straight, + fast start, - slow start) |
+| `body_env_t7` | 0 .. 4 s | 0.1 |  | `snare.body_env.point7.time` | time to reach point 7 from the previous one (before the length setting) |
+| `body_env_l7` | 0 .. 1 | 0 |  | `snare.body_env.point7.level` | level of point 7 |
+| `body_env_c7` | -1 .. 1 | 0 |  | `snare.body_env.point7.curve` | curve of the segment ending at point 7 (0 straight, + fast start, - slow start) |
+| `body_env_t8` | 0 .. 4 s | 0.1 |  | `snare.body_env.point8.time` | time to reach point 8 from the previous one (before the length setting) |
+| `body_env_l8` | 0 .. 1 | 0 |  | `snare.body_env.point8.level` | level of point 8 |
+| `body_env_c8` | -1 .. 1 | 0 |  | `snare.body_env.point8.curve` | curve of the segment ending at point 8 (0 straight, + fast start, - slow start) |
+| `noise_env_points` | 2 .. 8 | 3 |  | `snare.noise_env.points` | number of points of the wires' level envelope (after a clap's strikes; it ends at its last point) |
+| `noise_env_t1` | 0 .. 4 s | 0 |  | `snare.noise_env.point1.time` | time to reach point 1 from the previous one (before the length setting) |
+| `noise_env_l1` | 0 .. 1 | 0 |  | `snare.noise_env.point1.level` | level of point 1 |
+| `noise_env_c1` | -1 .. 1 | 0 |  | `snare.noise_env.point1.curve` | curve of the segment ending at point 1 (0 straight, + fast start, - slow start) |
+| `noise_env_t2` | 0 .. 4 s | 0.001 |  | `snare.noise_env.point2.time` | time to reach point 2 from the previous one (before the length setting) |
+| `noise_env_l2` | 0 .. 1 | 1 |  | `snare.noise_env.point2.level` | level of point 2 |
+| `noise_env_c2` | -1 .. 1 | 0 |  | `snare.noise_env.point2.curve` | curve of the segment ending at point 2 (0 straight, + fast start, - slow start) |
+| `noise_env_t3` | 0 .. 4 s | 0.2 |  | `snare.noise_env.point3.time` | time to reach point 3 from the previous one (before the length setting) |
+| `noise_env_l3` | 0 .. 1 | 0 |  | `snare.noise_env.point3.level` | level of point 3 |
+| `noise_env_c3` | -1 .. 1 | 0.75 |  | `snare.noise_env.point3.curve` | curve of the segment ending at point 3 (0 straight, + fast start, - slow start) |
+| `noise_env_t4` | 0 .. 4 s | 0.1 |  | `snare.noise_env.point4.time` | time to reach point 4 from the previous one (before the length setting) |
+| `noise_env_l4` | 0 .. 1 | 0 |  | `snare.noise_env.point4.level` | level of point 4 |
+| `noise_env_c4` | -1 .. 1 | 0 |  | `snare.noise_env.point4.curve` | curve of the segment ending at point 4 (0 straight, + fast start, - slow start) |
+| `noise_env_t5` | 0 .. 4 s | 0.1 |  | `snare.noise_env.point5.time` | time to reach point 5 from the previous one (before the length setting) |
+| `noise_env_l5` | 0 .. 1 | 0 |  | `snare.noise_env.point5.level` | level of point 5 |
+| `noise_env_c5` | -1 .. 1 | 0 |  | `snare.noise_env.point5.curve` | curve of the segment ending at point 5 (0 straight, + fast start, - slow start) |
+| `noise_env_t6` | 0 .. 4 s | 0.1 |  | `snare.noise_env.point6.time` | time to reach point 6 from the previous one (before the length setting) |
+| `noise_env_l6` | 0 .. 1 | 0 |  | `snare.noise_env.point6.level` | level of point 6 |
+| `noise_env_c6` | -1 .. 1 | 0 |  | `snare.noise_env.point6.curve` | curve of the segment ending at point 6 (0 straight, + fast start, - slow start) |
+| `noise_env_t7` | 0 .. 4 s | 0.1 |  | `snare.noise_env.point7.time` | time to reach point 7 from the previous one (before the length setting) |
+| `noise_env_l7` | 0 .. 1 | 0 |  | `snare.noise_env.point7.level` | level of point 7 |
+| `noise_env_c7` | -1 .. 1 | 0 |  | `snare.noise_env.point7.curve` | curve of the segment ending at point 7 (0 straight, + fast start, - slow start) |
+| `noise_env_t8` | 0 .. 4 s | 0.1 |  | `snare.noise_env.point8.time` | time to reach point 8 from the previous one (before the length setting) |
+| `noise_env_l8` | 0 .. 1 | 0 |  | `snare.noise_env.point8.level` | level of point 8 |
+| `noise_env_c8` | -1 .. 1 | 0 |  | `snare.noise_env.point8.curve` | curve of the segment ending at point 8 (0 straight, + fast start, - slow start) |

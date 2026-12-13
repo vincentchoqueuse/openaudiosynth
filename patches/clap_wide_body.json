@@ -1,0 +1,17 @@
+{
+  "version": 2,
+  "engine": "snare",
+  "name": "clap_wide_body",
+  "description": "A wide clap with a low body: four strikes 8 ms apart reach their crest at 25 ms, over a 190 Hz body as loud as the noise's strongest octave, centroid 2.7 kHz, side 3 dB under mid. Measured against a recorded house clap.",
+  "tags": ["drum", "clap", "wide"],
+  "snare": {
+    "body": {"freq": 190, "level": -11, "pitch": 3},
+    "body_env": {"point2": {"time": 0.022, "level": 1}, "point3": {"time": 0.12, "curve": 0.6}},
+    "noise": {"filter": "bp", "cutoff": 2500, "q": 0.6, "level": 3},
+    "clap": {"bursts": 4, "spacing": 0.008},
+    "width": 0.95,
+    "vary": {"level": 0.2},
+    "noise_env": {"point3": {"time": 0.11, "curve": 0.9}}
+  }
+}
+

@@ -406,7 +406,8 @@ static void part_midi(synth_part_t *pt, int channel, int type, int d1, int d2, i
                 return;
             }
             partmod_midi_source(&pt->mod, PM_SRC_BEND, bend);
-            o->pitch_bend(&pt->eng, bend);
+            if (o->pitch_bend) /* NULL: an engine that does not bend (its routes still can) */
+                o->pitch_bend(&pt->eng, bend);
         }
         return;
     case 0xD0: /* channel pressure (MPE: the note's pressure) */

@@ -1,11 +1,12 @@
 // engines.js — how the engines are presented: the order of the families and one color each, the same as on
 // the board's screen (target/h745/app/m4/app_m4.c), so an instrument looks the same everywhere.
-export const ENGINE_ORDER = ['va', 'mono', 'wt', 'fm6', 'modal', 'piano', 'drums', 'kick', 'sampler', 'grain', 'drone', 'micro'];
+export const ENGINE_ORDER = ['va', 'mono', 'wt', 'fm6', 'modal', 'piano', 'drums', 'kick', 'snare', 'hat', 'sampler', 'grain', 'drone', 'micro'];
 
 const COLORS = {
   va: '#5ab4e0', mono: '#e5a33d', fm6: '#9b8cff', modal: '#4fd1c5',
   drums: '#e5534b', wt: '#56d39a', sampler: '#f08fb8', drone: '#8fc9e8',
   micro: '#e8e2d0', piano: '#d18f6b', kick: '#b5d34a', grain: '#c9a4f0',
+  hat: '#e8d36b', snare: '#e8955b',
 };
 
 export const engineColor = (name) => COLORS[name] ?? '#9aa5b1';
@@ -42,6 +43,8 @@ export const DEFAULT_MACROS = {
   micro: ['freq', 'pitch_amount', 'pitch_time', 'amp_decay', 'drive', 'click_level'],
   grain: ['position', 'spray', 'size', 'density', 'pitch_spray', 'scan'],
   kick: ['freq', 'pitch_range', 'length', 'click_level', 'click_tone', 'drive'],
+  hat: ['hp', 'lp', 'bp_level', 'metal_level', 'width', 'length'],
+  snare: ['body_freq', 'body_level', 'noise_cutoff', 'noise_level', 'width', 'length'],
   piano: ['hardness', 'decay', 'damping', 'unison', 'aftersound', 'damper'],
 };
 export const DEFAULT_MACRO_SENDS = ['delay_mix', 'reverb_mix'];

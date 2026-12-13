@@ -4,8 +4,8 @@
 #include "kick.h"
 
 #define KICK_GAIN 0.71f      /* a full-level body peaks at -6 dBFS once panned to the centre */
-#define KICK_STEP 8          /* samples between two readings of the envelopes */
-#define KICK_CHOKE_S 0.003f  /* fade of the previous hit when a new one starts */
+#define KICK_STEP PERC_STEP  /* samples between two readings of the envelopes */
+#define KICK_CHOKE_S PERC_CHOKE_S /* fade of the previous hit when a new one starts */
 #define KICK_SILENT 1e-4f
 #define KICK_CLICK_Q 0.8f
 #define KICK_TAIL 64         /* samples kept after the level envelope's end: the drive's delay */
@@ -16,16 +16,8 @@ static const char *const drive_labels[] = {"off", "soft", "tube", "hard", "fold"
 static const char *const noise_filter_labels[] = {"lp", "bp", "hp", NULL};
 static const svf_mode_t noise_modes[3] = {SVF_LP, SVF_BP, SVF_HP};
 
-#define PT(BASE, P, R, I, t, l, c)                                                                                   \
-    PARAM(KICK_ENV(BASE, I - 1, KICK_PT_TIME), P "_t" #I, R ".point" #I ".time", 0.0f, 4.0f, t, PARAM_LIN, "s", 0,   \
-          NULL, "time to reach point " #I " from the previous one (before the length setting)"),                     \
-    PARAM(KICK_ENV(BASE, I - 1, KICK_PT_LEVEL), P "_l" #I, R ".point" #I ".level", 0.0f, 1.0f, l, PARAM_LIN, "", 0,  \
-          NULL, "level of point " #I),                                                                               \
-    PARAM(KICK_ENV(BASE, I - 1, KICK_PT_CURVE), P "_c" #I, R ".point" #I ".curve", -1.0f, 1.0f, c, PARAM_LIN, "", 0, \
-          NULL, "curve of the segment ending at point " #I " (0 straight, + fast start, - slow start)")
-#define ENV_REST(BASE, P, R)                                                                                         \
-    PT(BASE, P, R, 4, 0.1f, 0.0f, 0.0f), PT(BASE, P, R, 5, 0.1f, 0.0f, 0.0f), PT(BASE, P, R, 6, 0.1f, 0.0f, 0.0f),   \
-    PT(BASE, P, R, 7, 0.1f, 0.0f, 0.0f), PT(BASE, P, R, 8, 0.1f, 0.0f, 0.0f)
+#define PT PERC_PT
+#define ENV_REST(BASE, P, R) PERC_ENV_REST(BASE, P, R, 4)
 
 const param_desc_t kick_params[KICK_P_COUNT] = {
     PARAM(KICK_P_VOLUME, "volume", "output.volume", -60.0f, 12.0f, 0.0f, PARAM_DB, "dB", 1, NULL, "engine volume"),
@@ -103,20 +95,7 @@ const param_desc_t kick_params[KICK_P_COUNT] = {
           "the body (its sine and both its envelopes) starts this late behind the click, the noise and the attack: "
           "20-30 ms an attack heard before the boom"),
     /* the sampled attack: a short sound of the part's kit, read at the hit */
-    PARAM(KICK_P_ATTACK_SAMPLE, "attack_sample", "kick.attack.sample", 0.0f, (float)KIT_MAX, 0.0f, PARAM_INT, "", 0,
-          NULL, "which sample of the part's kit is the attack, 1..: 0 none"),
-    PARAM(KICK_P_ATTACK_LEVEL, "attack_level", "kick.attack.level", -60.0f, 12.0f, 0.0f, PARAM_DB, "dB", 1, NULL,
-          "level of the attack sample against the body"),
-    PARAM(KICK_P_ATTACK_START, "attack_start", "kick.attack.start", 0.0f, 1.0f, 0.0f, PARAM_LIN, "", 0, NULL,
-          "where in the sample the attack starts (a fraction of it)"),
-    PARAM(KICK_P_ATTACK_LENGTH, "attack_length", "kick.attack.length", 0.002f, 2.0f, 0.1f, PARAM_EXP, "s", 0, NULL,
-          "how much of the sample is read (it fades out over its last frames)"),
-    PARAM(KICK_P_ATTACK_PITCH, "attack_pitch", "kick.attack.pitch", -24.0f, 24.0f, 0.0f, PARAM_LIN, "st", 0, NULL,
-          "transposition of the attack (faster and shorter up)"),
-    PARAM(KICK_P_ATTACK_HP, "attack_hp", "kick.attack.hp", 20.0f, 16000.0f, 20.0f, PARAM_EXP, "Hz", 1, NULL,
-          "high-pass on the attack: keep its low end out of the body (20 Hz off)"),
-    PARAM(KICK_P_ATTACK_LP, "attack_lp", "kick.attack.lp", 200.0f, 20000.0f, 20000.0f, PARAM_EXP, "Hz", 1, NULL,
-          "low-pass on the attack (20 kHz off)"),
+    PERC_ATTACK_PARAMS(KICK_P_ATTACK_SAMPLE, "kick"),
     /* the second body: a sine of its own in the tail, starting with the body (after body_delay) */
     PARAM(KICK_P_BODY2_LEVEL, "body2_level", "kick.body2.level", -60.0f, 12.0f, -60.0f, PARAM_DB, "dB", 1, NULL,
           "level of a second sine against the body: -60 off; -12 to -6 a tail that holds on after the boom"),
@@ -137,31 +116,12 @@ const param_desc_t kick_params[KICK_P_COUNT] = {
 /* per-sample multiplier that falls by 60 dB in t seconds */
 static float fall_coef(float t, float sr) { return fm_exp2(-FM_LOG2_1000 / (t * sr)); }
 
-static void shape_from(mseg_shape_t *s, const float *p)
-{
-    s->count = dsp_clampi((int)p[0], 2, KICK_ENV_POINTS);
-    s->mode = MSEG_ONESHOT;
-    s->sustain = s->loop_start = s->loop_end = -1;
-    for (int i = 0; i < MSEG_POINTS; i++) {
-        const int k = i < KICK_ENV_POINTS ? i : KICK_ENV_POINTS - 1;
-        s->time[i] = p[1 + k * KICK_PT_COUNT + KICK_PT_TIME];
-        s->level[i] = p[1 + k * KICK_PT_COUNT + KICK_PT_LEVEL];
-        s->curve[i] = p[1 + k * KICK_PT_COUNT + KICK_PT_CURVE];
-    }
-}
-
 static void build_shapes(kick_t *e)
 {
-    shape_from(&e->pitch, &e->p[KICK_P_PITCH_ENV]);
-    shape_from(&e->amp, &e->p[KICK_P_AMP_ENV]);
-    e->amp.level[e->amp.count - 1] = 0.0f; /* a hit ends */
-    e->amp_len = mseg_length(&e->amp);
-    shape_from(&e->noise, &e->p[KICK_P_NOISE_ENV]);
-    e->noise.level[e->noise.count - 1] = 0.0f;
-    e->noise_len = mseg_length(&e->noise);
-    shape_from(&e->body2, &e->p[KICK_P_BODY2_ENV]);
-    e->body2.level[e->body2.count - 1] = 0.0f;
-    e->body2_len = mseg_length(&e->body2);
+    perc_shape(&e->pitch, &e->p[KICK_P_PITCH_ENV], 0, NULL);
+    perc_shape(&e->amp, &e->p[KICK_P_AMP_ENV], 1, &e->amp_len); /* a hit ends */
+    perc_shape(&e->noise, &e->p[KICK_P_NOISE_ENV], 1, &e->noise_len);
+    perc_shape(&e->body2, &e->p[KICK_P_BODY2_ENV], 1, &e->body2_len);
     e->dirty = 0;
 }
 
@@ -178,6 +138,9 @@ static inline float body2_w(const kick_t *e, const kick_voice_t *v, float level,
                      0.01f * e->p[KICK_P_BODY2_FINE];
     return v->base_hz * fm_exp2(st * (1.0f / 12.0f)) * e->inv_sr;
 }
+
+/* the attack's settings */
+static inline perc_attack_set_t attack_settings(const kick_t *e) { return perc_attack_settings(&e->p[KICK_P_ATTACK_SAMPLE]); }
 
 /* ---------------- vpoly callbacks ---------------- */
 
@@ -223,20 +186,8 @@ static void voice_start(void *eng, int vi, int note, float vel, int hard)
     v->fenv = e->p[KICK_P_NOISE_FENV];
     v->nrng = dsp_seed(0x5E1Du);
     svf_reset(&v->noise_f);
-    /* the sampled attack */
-    splay_init(&v->att);
-    const int k = (int)e->p[KICK_P_ATTACK_SAMPLE] - 1;
-    if (e->kit && k >= 0 && k < e->kit_n) {
-        kit_entry_t en;
-        kit_entry(e->kit, k, &en);
-        if (en.frames > 0) {
-            const float start = e->p[KICK_P_ATTACK_START];
-            const float end = dsp_minf(1.0f, start + e->p[KICK_P_ATTACK_LENGTH] * (float)KIT_RATE / (float)en.frames);
-            splay_start(&v->att, kit_samples(e->kit, &en), (int32_t)en.frames, start, end, 0, 0);
-        }
-    }
-    svf_reset(&v->att_hp);
-    svf_reset(&v->att_lp);
+    const perc_attack_set_t as = attack_settings(e);
+    perc_attack_start(&v->att, e->kit.kit, e->kit.n, &as); /* the sampled attack */
     v->on = 1;
 }
 
@@ -256,7 +207,7 @@ static void voice_silence(void *eng, int vi)
     kick_voice_t *v = &((kick_t *)eng)->v[vi];
     v->on = v->choking = 0;
     v->click_env = 0.0f;
-    splay_init(&v->att);
+    perc_attack_stop(&v->att);
 }
 
 static const vpoly_ops_t kick_poly_ops = {voice_start, voice_release, voice_level, voice_silence, NULL};
@@ -273,18 +224,14 @@ static void kick_init(void *st, float sample_rate)
     build_shapes(e);
     e->vol_prev = fm_db2lin(e->p[KICK_P_VOLUME]);
     e->bend_semi = 0.0f;
-    e->kit = NULL;
-    e->kit_n = 0;
+    perc_kit_set(&e->kit, NULL, 0);
     vpoly_init(&e->poly, KICK_VOICES, sample_rate, &kick_poly_ops, e);
     vpoly_set_one_shot(&e->poly, 1);
     for (int i = 0; i < KICK_VOICES; i++) {
         kick_voice_t *v = &e->v[i];
         svf_init(&v->click_f, sample_rate);
         svf_init(&v->noise_f, sample_rate);
-        svf_init(&v->att_hp, sample_rate);
-        svf_init(&v->att_lp, sample_rate);
-        svf_set_mode(&v->att_hp, SVF_HP);
-        svf_set_mode(&v->att_lp, SVF_LP);
+        perc_attack_init(&v->att, sample_rate);
         dist_init(&v->dist, sample_rate);
         v->nt = v->n = v->dn = v->fenv = 0.0f;
         v->nleft = 0;
@@ -381,27 +328,6 @@ static void noise_block(const kick_t *e, kick_voice_t *v, float *x, const float 
     svf_process(&v->noise_f, c, c, n);
     for (int i = 0; i < n; i++)
         x[i] += c[i];
-}
-
-/* the sampled attack of one block, added into x from `from` */
-static void attack_block(const kick_t *e, kick_voice_t *v, float *x, int from, int n)
-{
-    float c[SYNTH_BLOCK];
-    for (int i = 0; i < from; i++)
-        c[i] = 0.0f;
-    const float rate = (float)KIT_RATE * e->inv_sr * fm_exp2(e->p[KICK_P_ATTACK_PITCH] * (1.0f / 12.0f));
-    splay_process(&v->att, c + from, n - from, rate, rate);
-    if (e->p[KICK_P_ATTACK_HP] > 21.0f) {
-        svf_set(&v->att_hp, dsp_minf(e->p[KICK_P_ATTACK_HP], 0.45f * e->sr), 0.707f);
-        svf_process(&v->att_hp, c, c, n);
-    }
-    if (e->p[KICK_P_ATTACK_LP] < 19900.0f) {
-        svf_set(&v->att_lp, dsp_minf(e->p[KICK_P_ATTACK_LP], 0.45f * e->sr), 0.707f);
-        svf_process(&v->att_lp, c, c, n);
-    }
-    const float gain = fm_db2lin(e->p[KICK_P_ATTACK_LEVEL]);
-    for (int i = 0; i < n; i++)
-        x[i] += gain * c[i];
 }
 
 static DSP_FAST_CODE void kick_render(void *st, float *L, float *R)
@@ -502,8 +428,10 @@ static DSP_FAST_CODE void kick_render(void *st, float *L, float *R)
                 x[i] += y[i];
         if (noise_on)
             noise_block(e, v, x, be, from, n, stretch);
-        if (v->att.active)
-            attack_block(e, v, x, from, n);
+        if (perc_attack_active(&v->att)) {
+            const perc_attack_set_t as = attack_settings(e);
+            perc_attack_add(&v->att, &as, e->sr, x, from, n);
+        }
 
         dsp_ramp_mul(x, KICK_GAIN * v->vel_gain * vol0, KICK_GAIN * v->vel_gain * vol1, n);
         if (v->choking) {
@@ -519,7 +447,7 @@ static DSP_FAST_CODE void kick_render(void *st, float *L, float *R)
         const int noise_left = noise_on && e->p[KICK_P_NOISE_FOLLOW] < 1.0f && v->nt * stretch < e->noise_len;
         const float body_len = body2_on && e->body2_len > e->amp_len ? e->body2_len : e->amp_len;
         const int playing = (v->t * stretch < body_len + (float)KICK_TAIL * e->inv_sr || v->wait > 0 ||
-                             v->click_env > 0.0f || noise_left || v->att.active) &&
+                             v->click_env > 0.0f || noise_left || perc_attack_active(&v->att)) &&
                             v->choke > 0.0f;
         if (!playing)
             voice_silence(e, vi);
@@ -531,10 +459,8 @@ static void kick_kit(void *st, const uint8_t *kit, size_t bytes)
 {
     kick_t *e = st;
     for (int i = 0; i < KICK_VOICES; i++) /* none reads the previous kit after this */
-        splay_init(&e->v[i].att);
-    const int n = kit ? kit_count(kit, bytes) : -1;
-    e->kit = n > 0 ? kit : NULL;
-    e->kit_n = n > 0 ? n : 0;
+        perc_attack_stop(&e->v[i].att);
+    perc_kit_set(&e->kit, kit, bytes);
 }
 
 static const engine_stage_t kick_stages[] = {

@@ -24,6 +24,8 @@ typedef enum {
     SYNTH_ENGINE_PIANO,    /* modal piano: inharmonic string modes struck by a nonlinear felt hammer, unison, dampers */
     SYNTH_ENGINE_KICK,     /* kick drum designer: a sine body under drawn pitch and level envelopes, click, drive */
     SYNTH_ENGINE_GRAIN,    /* granular: clouds of grains cut from a sample of the part's kit (synth_part_kit) */
+    SYNTH_ENGINE_HAT,      /* hi-hat and cymbal designer: metal squares and stereo noise, filters, drawn envelope */
+    SYNTH_ENGINE_SNARE,    /* snare and clap designer: a drawn body, the wires' noise, clap bursts, stereo width */
     SYNTH_ENGINE_COUNT
 } synth_engine_t;
 

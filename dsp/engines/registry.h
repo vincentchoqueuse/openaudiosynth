@@ -30,6 +30,12 @@
 #ifndef SYNTH_NO_GRAIN
 #include "grain.h"
 #endif
+#ifndef SYNTH_NO_HAT
+#include "hat.h"
+#endif
+#ifndef SYNTH_NO_SNARE
+#include "snare.h"
+#endif
 #ifndef SYNTH_NO_PIANO
 #include "piano.h"
 #endif
@@ -76,6 +82,12 @@ typedef union {
 #endif
 #ifndef SYNTH_NO_GRAIN
     grain_t grain;
+#endif
+#ifndef SYNTH_NO_HAT
+    hat_t hat;
+#endif
+#ifndef SYNTH_NO_SNARE
+    snare_t snare;
 #endif
 #ifndef SYNTH_NO_PIANO
     piano_t piano;

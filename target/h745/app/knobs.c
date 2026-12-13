@@ -50,6 +50,8 @@ static const struct {
     {"micro", {"freq", "pitch_amount", "pitch_time", "amp_decay", "drive", "click_level"}},
     {"grain", {"position", "spray", "size", "density", "pitch_spray", "scan"}},
     {"kick", {"freq", "pitch_range", "length", "click_level", "click_tone", "drive"}},
+    {"hat", {"hp", "lp", "bp_level", "metal_level", "width", "length"}},
+    {"snare", {"body_freq", "body_level", "noise_cutoff", "noise_level", "width", "length"}},
     {"piano", {"hardness", "decay", "damping", "unison", "aftersound", "damper"}},
 };
 /* macros 7 and 8 on every engine: the effect sends */

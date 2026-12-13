@@ -1515,7 +1515,7 @@ modal piano: per note up to 96 inharmonic string modes struck by a nonlinear fel
 
 ## Engine `kick` (2 voices)
 
-kick drum designer: a sine body whose pitch and level each follow a drawn envelope of up to 8 points, a click (noise band or impulse), a noise layer through the body (filtered, its own envelope or the body's), an attack from a sample of the part's kit, a body delay, a drive, a length; fixed frequency or tuned to the key; every hit the same waveform, exact to the sample (2 voices: a hit fades the previous one out)
+kick drum designer: a sine body whose pitch and level each follow a drawn envelope of up to 8 points, a click (noise band or impulse), a noise layer through the body (filtered, its own envelope or the body's), an attack from a sample of the part's kit, a body delay, a second sine in the tail, a drive, a length; fixed frequency or tuned to the key; every hit the same waveform, exact to the sample (2 voices: a hit fades the previous one out)
 
 | name | range / choices | default | live | role | what it does |
 |---|---|---|---|---|---|
@@ -1625,6 +1625,35 @@ kick drum designer: a sine body whose pitch and level each follow a drawn envelo
 | `attack_pitch` | -24 .. 24 st | 0 |  | `kick.attack.pitch` | transposition of the attack (faster and shorter up) |
 | `attack_hp` | 20 .. 16000 Hz | 20 | yes | `kick.attack.hp` | high-pass on the attack: keep its low end out of the body (20 Hz off) |
 | `attack_lp` | 200 .. 20000 Hz | 20000 | yes | `kick.attack.lp` | low-pass on the attack (20 kHz off) |
+| `body2_level` | -60 .. 12 dB | -60 | yes | `kick.body2.level` | level of a second sine against the body: -60 off; -12 to -6 a tail that holds on after the boom |
+| `body2_tune` | -24 .. 24 st | 0 | yes | `kick.body2.tune` | its pitch against the body's final pitch, in semitones (12 an octave up, 7 a fifth) |
+| `body2_fine` | -100 .. 100 ct | 0 | yes | `kick.body2.fine` | fine pitch in cents: a few cents off the body, the two beat slowly |
+| `body2_sweep` | 0 .. 1 | 0 | yes | `kick.body2.sweep` | how much of the body's pitch sweep it follows: 0 a steady tone, 1 the same sweep |
+| `body2_env_points` | 2 .. 8 | 3 |  | `kick.body2_env.points` | number of points of the second body's level envelope (its last point is silence) |
+| `body2_env_t1` | 0 .. 4 s | 0 |  | `kick.body2_env.point1.time` | time to reach point 1 from the previous one (before the length setting) |
+| `body2_env_l1` | 0 .. 1 | 0 |  | `kick.body2_env.point1.level` | level of point 1 |
+| `body2_env_c1` | -1 .. 1 | 0 |  | `kick.body2_env.point1.curve` | curve of the segment ending at point 1 (0 straight, + fast start, - slow start) |
+| `body2_env_t2` | 0 .. 4 s | 0.08 |  | `kick.body2_env.point2.time` | time to reach point 2 from the previous one (before the length setting) |
+| `body2_env_l2` | 0 .. 1 | 1 |  | `kick.body2_env.point2.level` | level of point 2 |
+| `body2_env_c2` | -1 .. 1 | -0.5 |  | `kick.body2_env.point2.curve` | curve of the segment ending at point 2 (0 straight, + fast start, - slow start) |
+| `body2_env_t3` | 0 .. 4 s | 0.25 |  | `kick.body2_env.point3.time` | time to reach point 3 from the previous one (before the length setting) |
+| `body2_env_l3` | 0 .. 1 | 0 |  | `kick.body2_env.point3.level` | level of point 3 |
+| `body2_env_c3` | -1 .. 1 | 0.5 |  | `kick.body2_env.point3.curve` | curve of the segment ending at point 3 (0 straight, + fast start, - slow start) |
+| `body2_env_t4` | 0 .. 4 s | 0.1 |  | `kick.body2_env.point4.time` | time to reach point 4 from the previous one (before the length setting) |
+| `body2_env_l4` | 0 .. 1 | 0 |  | `kick.body2_env.point4.level` | level of point 4 |
+| `body2_env_c4` | -1 .. 1 | 0 |  | `kick.body2_env.point4.curve` | curve of the segment ending at point 4 (0 straight, + fast start, - slow start) |
+| `body2_env_t5` | 0 .. 4 s | 0.1 |  | `kick.body2_env.point5.time` | time to reach point 5 from the previous one (before the length setting) |
+| `body2_env_l5` | 0 .. 1 | 0 |  | `kick.body2_env.point5.level` | level of point 5 |
+| `body2_env_c5` | -1 .. 1 | 0 |  | `kick.body2_env.point5.curve` | curve of the segment ending at point 5 (0 straight, + fast start, - slow start) |
+| `body2_env_t6` | 0 .. 4 s | 0.1 |  | `kick.body2_env.point6.time` | time to reach point 6 from the previous one (before the length setting) |
+| `body2_env_l6` | 0 .. 1 | 0 |  | `kick.body2_env.point6.level` | level of point 6 |
+| `body2_env_c6` | -1 .. 1 | 0 |  | `kick.body2_env.point6.curve` | curve of the segment ending at point 6 (0 straight, + fast start, - slow start) |
+| `body2_env_t7` | 0 .. 4 s | 0.1 |  | `kick.body2_env.point7.time` | time to reach point 7 from the previous one (before the length setting) |
+| `body2_env_l7` | 0 .. 1 | 0 |  | `kick.body2_env.point7.level` | level of point 7 |
+| `body2_env_c7` | -1 .. 1 | 0 |  | `kick.body2_env.point7.curve` | curve of the segment ending at point 7 (0 straight, + fast start, - slow start) |
+| `body2_env_t8` | 0 .. 4 s | 0.1 |  | `kick.body2_env.point8.time` | time to reach point 8 from the previous one (before the length setting) |
+| `body2_env_l8` | 0 .. 1 | 0 |  | `kick.body2_env.point8.level` | level of point 8 |
+| `body2_env_c8` | -1 .. 1 | 0 |  | `kick.body2_env.point8.curve` | curve of the segment ending at point 8 (0 straight, + fast start, - slow start) |
 
 ## Engine `grain` (6 voices)
 

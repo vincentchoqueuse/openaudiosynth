@@ -2,7 +2,8 @@
  * points with curves, read at their exact time every eight samples from the hit), a click (a band of noise or a filtered
  * impulse, the same on every hit), a noise layer that lasts through the body (filtered, with its own drawn envelope or
  * following the body's, the same noise on every hit), an attack read from a sample of the part's kit, a delay of the
- * body behind those attacks, a drive on the body, and a length that stretches the envelopes. The body sits on
+ * body behind those attacks, a second sine in the tail (its own pitch and drawn level, beating against the first or
+ * holding the tail on another note), a drive on the body, and a length that stretches the envelopes. The body sits on
  * a fixed frequency or follows the key (a kick tuned to the song). A hit starts on its sample inside the block and
  * always from the same phase: every hit is the same waveform; a new hit fades the previous one out in 3 ms.
  * References: the swept-sine bass drum of analog drum machines (a damped oscillator whose pitch falls after the
@@ -39,7 +40,9 @@ enum {
     KICK_P_BODY_DELAY = KICK_P_NOISE_ENV + KICK_ENV_PARAMS,
     KICK_P_ATTACK_SAMPLE, KICK_P_ATTACK_LEVEL, KICK_P_ATTACK_START, KICK_P_ATTACK_LENGTH, KICK_P_ATTACK_PITCH,
     KICK_P_ATTACK_HP, KICK_P_ATTACK_LP,
-    KICK_P_COUNT
+    KICK_P_BODY2_LEVEL, KICK_P_BODY2_TUNE, KICK_P_BODY2_FINE, KICK_P_BODY2_SWEEP,
+    KICK_P_BODY2_ENV,
+    KICK_P_COUNT = KICK_P_BODY2_ENV + KICK_ENV_PARAMS
 };
 #define KICK_NOISE_OFF_DB (-59.5f) /* a noise level at or below this: the layer is off (and costs nothing) */
 enum { KICK_PITCH_FIXED = 0, KICK_PITCH_KEY };
@@ -68,6 +71,7 @@ typedef struct {
     splay_t att;
     svf_t att_hp, att_lp;
     int32_t wait;       /* samples before the body starts (body_delay) */
+    float ph2, w2, dw2, a2, da2; /* the second body: phase, cycles per sample, level, and their steps */
     int16_t nleft;      /* samples up to the next reading of the noise envelope */
     int16_t skip;       /* samples of the first block before the hit */
     int16_t left;       /* samples up to the next reading of the envelopes (counted from the hit, not the block) */
@@ -77,9 +81,10 @@ typedef struct {
 typedef struct {
     float sr, inv_sr;
     float p[KICK_P_COUNT];
-    mseg_shape_t pitch, amp, noise;
+    mseg_shape_t pitch, amp, noise, body2;
     float amp_len;      /* seconds, before the length setting */
     float noise_len;    /* the noise envelope's, likewise */
+    float body2_len;    /* the second body's level envelope's, likewise */
     const uint8_t *kit; /* the part's kit (attack samples), or NULL */
     int kit_n;
     float vol_prev, bend_semi;

@@ -2,7 +2,8 @@
  * pitch_range above its final frequency and ends on it (fixed, or on the key), a hit that ends with its level
  * envelope and lasts twice as long at length 2, a pure sine once click and drive are off, a second hit that takes
  * over without a step, a noise layer the same on every hit that lasts through the body under its own envelope or
- * ends with the body's, a body delayed behind the attack, an attack read from the part's kit, and random settings
+ * ends with the body's, a body delayed behind the attack, an attack read from the part's kit, a second body on its
+ * own pitch that holds the tail past the first, and random settings
  * and notes bounded and deterministic. */
 #include <math.h>
 #include <string.h>
@@ -216,6 +217,23 @@ void suite_kick(void)
         CHECK(max_abs(L + 1100, 300) < 0.01f, "kick attack sample: %.3f left after its 20 ms", (double)max_abs(L + 1100, 300));
         synth_part_kit(synth_default(), 0, NULL, 0);
     }
+
+    /* a second body an octave up, its tail longer than the first's: its pitch, then it alone, then silence */
+    fresh();
+    setp(KICK_P_CLICK_TYPE, (float)KICK_CLICK_OFF);
+    setp(KICK_P_PITCH_RANGE, 0.0f);
+    setp(KICK_P_FREQ, 50.0f);
+    setp(KICK_P_BODY2_LEVEL, 0.0f);
+    setp(KICK_P_BODY2_TUNE, 12.0f);
+    setp(KICK_ENV(KICK_P_BODY2_ENV, 2, KICK_PT_TIME), 0.6f); /* up in 80 ms, down to silence 0.6 s later */
+    t_midi3(0x90, 36, 127);
+    t_render(L, R, 48000);
+    const float f2 = estimate_freq(L + 26400, 4800, SR); /* 0.55-0.65 s: the first body is over (0.45 s) */
+    CHECK(fabsf(f2 / 100.0f - 1.0f) < 0.01f && rms(L + 26400, 4800) > 0.01f,
+          "kick second body: %.1f Hz, rms %.4f after the first's end (100 Hz expected)", (double)f2,
+          (double)rms(L + 26400, 4800));
+    CHECK(max_abs(L + 34000, 14000) < 1e-4f, "kick second body: %.2g left after its envelope's end",
+          (double)max_abs(L + 34000, 14000));
 
     /* random settings and notes: bounded, and the same twice */
     for (int pass = 0; pass < 2; pass++) {

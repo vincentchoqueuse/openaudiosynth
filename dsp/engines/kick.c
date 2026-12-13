@@ -117,6 +117,21 @@ const param_desc_t kick_params[KICK_P_COUNT] = {
           "high-pass on the attack: keep its low end out of the body (20 Hz off)"),
     PARAM(KICK_P_ATTACK_LP, "attack_lp", "kick.attack.lp", 200.0f, 20000.0f, 20000.0f, PARAM_EXP, "Hz", 1, NULL,
           "low-pass on the attack (20 kHz off)"),
+    /* the second body: a sine of its own in the tail, starting with the body (after body_delay) */
+    PARAM(KICK_P_BODY2_LEVEL, "body2_level", "kick.body2.level", -60.0f, 12.0f, -60.0f, PARAM_DB, "dB", 1, NULL,
+          "level of a second sine against the body: -60 off; -12 to -6 a tail that holds on after the boom"),
+    PARAM(KICK_P_BODY2_TUNE, "body2_tune", "kick.body2.tune", -24.0f, 24.0f, 0.0f, PARAM_LIN, "st", 1, NULL,
+          "its pitch against the body's final pitch, in semitones (12 an octave up, 7 a fifth)"),
+    PARAM(KICK_P_BODY2_FINE, "body2_fine", "kick.body2.fine", -100.0f, 100.0f, 0.0f, PARAM_LIN, "ct", 1, NULL,
+          "fine pitch in cents: a few cents off the body, the two beat slowly"),
+    PARAM(KICK_P_BODY2_SWEEP, "body2_sweep", "kick.body2.sweep", 0.0f, 1.0f, 0.0f, PARAM_LIN, "", 1, NULL,
+          "how much of the body's pitch sweep it follows: 0 a steady tone, 1 the same sweep"),
+    PARAM(KICK_P_BODY2_ENV, "body2_env_points", "kick.body2_env.points", 2.0f, (float)KICK_ENV_POINTS, 3.0f,
+          PARAM_INT, "", 0, NULL, "number of points of the second body's level envelope (its last point is silence)"),
+    PT(KICK_P_BODY2_ENV, "body2_env", "kick.body2_env", 1, 0.0f, 0.0f, 0.0f),
+    PT(KICK_P_BODY2_ENV, "body2_env", "kick.body2_env", 2, 0.08f, 1.0f, -0.5f),
+    PT(KICK_P_BODY2_ENV, "body2_env", "kick.body2_env", 3, 0.25f, 0.0f, 0.5f),
+    ENV_REST(KICK_P_BODY2_ENV, "body2_env", "kick.body2_env"),
 };
 
 /* per-sample multiplier that falls by 60 dB in t seconds */
@@ -144,6 +159,9 @@ static void build_shapes(kick_t *e)
     shape_from(&e->noise, &e->p[KICK_P_NOISE_ENV]);
     e->noise.level[e->noise.count - 1] = 0.0f;
     e->noise_len = mseg_length(&e->noise);
+    shape_from(&e->body2, &e->p[KICK_P_BODY2_ENV]);
+    e->body2.level[e->body2.count - 1] = 0.0f;
+    e->body2_len = mseg_length(&e->body2);
     e->dirty = 0;
 }
 
@@ -151,6 +169,14 @@ static void build_shapes(kick_t *e)
 static inline float body_hz(const kick_t *e, const kick_voice_t *v, float level, float semi)
 {
     return v->base_hz * fm_exp2((e->p[KICK_P_PITCH_RANGE] * level + semi) * (1.0f / 12.0f));
+}
+
+/* the second body's frequency (cycles per sample) for a pitch envelope level */
+static inline float body2_w(const kick_t *e, const kick_voice_t *v, float level, float semi)
+{
+    const float st = e->p[KICK_P_PITCH_RANGE] * level * e->p[KICK_P_BODY2_SWEEP] + semi + e->p[KICK_P_BODY2_TUNE] +
+                     0.01f * e->p[KICK_P_BODY2_FINE];
+    return v->base_hz * fm_exp2(st * (1.0f / 12.0f)) * e->inv_sr;
 }
 
 /* ---------------- vpoly callbacks ---------------- */
@@ -173,6 +199,10 @@ static void voice_start(void *eng, int vi, int note, float vel, int hard)
     v->w = body_hz(e, v, mseg_at(&e->pitch, 0.0f), e->bend_semi) * e->inv_sr;
     v->a = mseg_at(&e->amp, 0.0f);
     v->dw = v->da = 0.0f;
+    v->ph2 = e->p[KICK_P_PHASE];
+    v->w2 = body2_w(e, v, mseg_at(&e->pitch, 0.0f), e->bend_semi);
+    v->a2 = mseg_at(&e->body2, 0.0f) * fm_db2lin(e->p[KICK_P_BODY2_LEVEL]);
+    v->dw2 = v->da2 = 0.0f;
     v->left = 0;
     const float vs = e->p[KICK_P_VELOCITY];
     v->vel_gain = 1.0f - vs + vs * vel * vel;
@@ -260,6 +290,7 @@ static void kick_init(void *st, float sample_rate)
         v->nleft = 0;
         v->nrng = 1u;
         v->wait = 0;
+        v->ph2 = v->w2 = v->dw2 = v->a2 = v->da2 = 0.0f;
         v->phase = v->t = v->base_hz = v->w = v->dw = v->a = v->da = v->vel_gain = 0.0f;
         v->left = 0;
         v->rng = 1u;
@@ -377,7 +408,7 @@ static DSP_FAST_CODE void kick_render(void *st, float *L, float *R)
 {
     kick_t *e = st;
     const int n = SYNTH_BLOCK;
-    float x[SYNTH_BLOCK], c[SYNTH_BLOCK], be[SYNTH_BLOCK];
+    float x[SYNTH_BLOCK], c[SYNTH_BLOCK], be[SYNTH_BLOCK], y[SYNTH_BLOCK];
     if (e->dirty)
         build_shapes(e);
     const float vol0 = e->vol_prev, vol1 = fm_db2lin(e->p[KICK_P_VOLUME]);
@@ -386,6 +417,8 @@ static DSP_FAST_CODE void kick_render(void *st, float *L, float *R)
     const float choke_step = 1.0f / (KICK_CHOKE_S * e->sr);
     const int drive_mode = (int)e->p[KICK_P_DRIVE_MODE];
     const int noise_on = e->p[KICK_P_NOISE_LEVEL] > KICK_NOISE_OFF_DB;
+    const int body2_on = e->p[KICK_P_BODY2_LEVEL] > KICK_NOISE_OFF_DB;
+    const float body2_gain = fm_db2lin(e->p[KICK_P_BODY2_LEVEL]);
     float pl, pr;
     voice_pan(0.0f, &pl, &pr);
 
@@ -410,14 +443,19 @@ static DSP_FAST_CODE void kick_render(void *st, float *L, float *R)
             v->wait -= k;
         }
         for (int i = 0; i < body_from; i++)
-            x[i] = be[i] = 0.0f;
+            x[i] = be[i] = y[i] = 0.0f;
         float w = v->w, a = v->a, ph = v->phase;
+        float w2 = v->w2, a2 = v->a2, ph2 = v->ph2;
         for (int i = body_from; i < n;) {
             if (v->left == 0) { /* the next reading, KICK_STEP samples on: a line to it */
                 v->t += (float)KICK_STEP * e->inv_sr;
                 const float ts = v->t * stretch;
                 v->dw = (body_hz(e, v, mseg_at(&e->pitch, ts), semi) * e->inv_sr - w) * (1.0f / (float)KICK_STEP);
                 v->da = (mseg_at(&e->amp, ts) - a) * (1.0f / (float)KICK_STEP);
+                if (body2_on) {
+                    v->dw2 = (body2_w(e, v, mseg_at(&e->pitch, ts), semi) - w2) * (1.0f / (float)KICK_STEP);
+                    v->da2 = (mseg_at(&e->body2, ts) * body2_gain - a2) * (1.0f / (float)KICK_STEP);
+                }
                 v->left = KICK_STEP;
             }
             const int m = n - i < v->left ? n - i : v->left;
@@ -429,9 +467,22 @@ static DSP_FAST_CODE void kick_render(void *st, float *L, float *R)
                 w += dw;
                 a += da;
             }
+            if (body2_on) {
+                const float dw2 = v->dw2, da2 = v->da2;
+                for (int k = 0; k < m; k++) {
+                    y[i + k] = a2 * fm_sin_pos(ph2);
+                    ph2 += w2;
+                    ph2 -= (float)(int32_t)ph2;
+                    w2 += dw2;
+                    a2 += da2;
+                }
+            }
             v->left = (int16_t)(v->left - m);
             i += m;
         }
+        v->ph2 = ph2;
+        v->w2 = w2;
+        v->a2 = a2;
         v->phase = ph - (float)(int32_t)ph;
         v->w = w;
         v->a = a;
@@ -446,6 +497,9 @@ static DSP_FAST_CODE void kick_render(void *st, float *L, float *R)
             for (int i = 0; i < n; i++)
                 x[i] += cl * c[i];
         }
+        if (body2_on) /* after the drive: a clean second tone */
+            for (int i = 0; i < n; i++)
+                x[i] += y[i];
         if (noise_on)
             noise_block(e, v, x, be, from, n, stretch);
         if (v->att.active)
@@ -463,7 +517,8 @@ static DSP_FAST_CODE void kick_render(void *st, float *L, float *R)
         voice_out(&e->poly, vi, x, n, pl, pr, L, R);
 
         const int noise_left = noise_on && e->p[KICK_P_NOISE_FOLLOW] < 1.0f && v->nt * stretch < e->noise_len;
-        const int playing = (v->t * stretch < e->amp_len + (float)KICK_TAIL * e->inv_sr || v->wait > 0 ||
+        const float body_len = body2_on && e->body2_len > e->amp_len ? e->body2_len : e->amp_len;
+        const int playing = (v->t * stretch < body_len + (float)KICK_TAIL * e->inv_sr || v->wait > 0 ||
                              v->click_env > 0.0f || noise_left || v->att.active) &&
                             v->choke > 0.0f;
         if (!playing)
@@ -487,8 +542,9 @@ static const engine_stage_t kick_stages[] = {
     {"click", "Click", "source", "click_", "", NULL, "click_type", 0.0f, 1.0f},
     {"noise", "Noise", "source", "noise_", "", NULL, "noise_level", -60.0f, -30.0f},
     {"attack", "Attack", "source", "attack_", "", NULL, "attack_sample", 0.0f, 1.0f},
+    {"body2", "Body 2", "source", "body2_", "", NULL, "body2_level", -60.0f, -12.0f},
     {"drive", "Drive", "filter", "drive drive_", "body", NULL, "drive_shape", 0.0f, 1.0f},
-    {"amp", "Amp", "amp", "amp_env_ velocity volume", "drive click noise attack", NULL, NULL, 0.0f, 0.0f},
+    {"amp", "Amp", "amp", "amp_env_ velocity volume", "drive body2 click noise attack", NULL, NULL, 0.0f, 0.0f},
     {"pitch_env", "Pitch env", "mod", "pitch_range pitch_env_", "", "body", NULL, 0.0f, 0.0f},
 };
 
@@ -496,7 +552,8 @@ const engine_ops_t kick_engine = {
     .name = "kick",
     .description = "kick drum designer: a sine body whose pitch and level each follow a drawn envelope of up to 8 "
                    "points, a click (noise band or impulse), a noise layer through the body (filtered, its own envelope "
-                   "or the body's), an attack from a sample of the part's kit, a body delay, a drive, a length; fixed "
+                   "or the body's), an attack from a sample of the part's kit, a body delay, a second sine in the tail, a "
+                   "drive, a length; fixed "
                    "frequency or tuned to the key; "
                    "every hit the same waveform, exact to the sample (2 voices: a hit fades the previous one out)",
     .params = kick_params,

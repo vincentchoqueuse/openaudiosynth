@@ -9,7 +9,7 @@ from pathlib import Path
 from . import paths
 
 VERSION = 1
-MAX_TRACKS, MAX_BUSES = 16, 4
+MAX_TRACKS, MAX_BUSES = 16, 8   # as liboasynth is built (CMakeLists.txt)
 # The format, key by key: the single source for the checks below and for what a composing program is told (info.py).
 FORMAT = {
     "song": {

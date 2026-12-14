@@ -71,7 +71,8 @@ add_custom_target(kits_demo ALL DEPENDS ${CMAKE_BINARY_DIR}/kits/synth_analog.oi
 # of the DSP with 16 parts, so a song has up to 16 tracks.
 add_library(oasynth SHARED ${SYNTH_DSP_SOURCES} ${SYNTH_HOST_CORE_SOURCES} host/kitfile.c host/wav.c host/oasynth.c)
 target_include_directories(oasynth PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/dsp ${CMAKE_CURRENT_SOURCE_DIR}/host)
-target_compile_definitions(oasynth PRIVATE DSP_HOST SYNTH_PARTS=16)
+# 8 buses (the mixer's most): a song's reverbs, echoes and groups each on their own; the board has no mixer
+target_compile_definitions(oasynth PRIVATE DSP_HOST SYNTH_PARTS=16 SYNTH_MIX_BUSES=8)
 target_compile_options(oasynth PRIVATE -fvisibility=hidden)
 set_target_properties(oasynth PROPERTIES LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/oasynth)
 

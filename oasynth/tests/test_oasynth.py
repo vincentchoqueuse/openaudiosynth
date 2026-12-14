@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 
 from oasynth import Song, SongError, analyze, audition, info, load_song, paths, render
+from oasynth import _engine
 from oasynth.cli import main
 
 SR = 48000
@@ -85,6 +86,13 @@ class Render(unittest.TestCase):
         self.assertLess(rms_db(render(song(tracks={"lead": {"patch": "va_saw_pad", "mute": True}})).samples), -100)
         bus = song(tracks={"lead": {"patch": "va_saw_pad", "out": "b"}}, buses={"b": {"level": -6}})
         self.assertAlmostEqual(ref - rms_db(render(bus).samples), 6.0, delta=0.3)
+        # eight buses, the last one heard: the format's limit is the library's
+        eight = {f"b{k}": {"level": -60} for k in range(7)} | {"last": {"level": -6}}
+        last = song(tracks={"lead": {"patch": "va_saw_pad", "out": "last"}}, buses=eight)
+        self.assertAlmostEqual(ref - rms_db(render(last).samples), 6.0, delta=0.3)
+        with self.assertRaises(SongError) as c:
+            render(song(buses=eight | {"ninth": {}}), duration=0.2)
+        self.assertIn("song.buses", str(c.exception))
         only = song(tracks={"lead": {"patch": "va_saw_pad"}, "other": {"patch": "mono_warm_sub_bass"}})
         self.assertLess(rms_db(render(only, only="other").samples), -100)  # the other track plays nothing
 
@@ -183,6 +191,7 @@ class Info(unittest.TestCase):
     def test_overview_and_patches(self):
         o = info.overview()
         self.assertEqual(o["limits"]["tracks"], 16)
+        self.assertEqual((o["limits"]["tracks"], o["limits"]["buses"]), (_engine.tracks(), _engine.buses()))
         self.assertEqual(sum(e["patches"] for e in o["engines"].values()), o["patches"])
         self.assertIn("comp", o["effects"])
         basses = info.patches(engine="mono", tag="bass")

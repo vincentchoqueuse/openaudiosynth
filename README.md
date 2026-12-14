@@ -148,7 +148,11 @@ MIT license, see [LICENSE](LICENSE). Third-party parts keep their own licenses:
   `tools/tines_measure.py` (no sample is stored here);
 - the acoustic pianos were calibrated against recorded notes of the **Salamander Grand Piano V3** by Alexander Holm
   (CC BY 3.0) and the **Headroom Piano** by Bengt Nilsson (CC BY 4.0), measured with `tools/piano_partials.py` (no
-  sample is stored here).
+  sample is stored here);
+- `clips/piano_nocturne.json`, the opening of Chopin's Ballade No. 1 op. 23: its notes come from the Mutopia
+  Project's edition by Javier Ruiz-Alma (after Klindworth, Bote & Bock), CC BY-SA 4.0, and this file is shared
+  under the same license (https://creativecommons.org/licenses/by-sa/4.0/). The other demo clips of public-domain
+  works come from public-domain editions or were transcribed from the score.
 
 The web page loads nothing from third parties (no web fonts, no analytics, no cookies). Product names in the
 documentation only describe an inspiration or a compatible format; they belong to their owners.

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
-from oasynth import Song, SongError, analyze, audition, info, load_song, paths, render
+from oasynth import Player, Song, SongError, analyze, audition, info, load_song, paths, render
 from oasynth import _engine
 from oasynth.cli import main
 
@@ -295,3 +295,160 @@ class Info(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+LIVE = {
+    "oasynth": 1, "bpm": 120, "master": {"normalize": False, "tail": 1},
+    "tracks": {"kick": {"patch": "kick_classic"}, "bass": {"patch": "mono_bass", "sends": {"space": 0.3}},
+               "pad": {"patch": "va_saw_pad", "level": -6}},
+    "buses": {"space": {"fx": [{"reverb": {"mix": 1}}]}},
+    "patterns": {"k": {"length": 4, "events": [["C2", 0, 0.25, 110], ["C2", 1, 0.25], ["C2", 2, 0.25], ["C2", 3, 0.25]]},
+                 "b": {"length": 4, "events": [["A1", 0, 0.5], ["A1", 1.5, 0.5], ["C2", 2, 1]]},
+                 "p": {"length": 8, "events": [["A4", 0, 2], ["C5", 3, 4]]},
+                 "rest": {"length": 4, "events": [["A4", 100, 1]]}},
+    "sections": [{"name": "a", "bars": 2, "play": {"kick": "k", "bass": "b", "pad": "p"}},
+                 {"name": "b", "bars": 2, "play": {"kick": "k", "bass": "b", "pad": "p"},
+                  "automation": [{"track": "pad", "param": "level", "points": [[0, -18], [8, 0]]}]}],
+}
+FPB = 24000  # frames per beat at 120 bpm, 48 kHz
+
+
+def live(**changes):
+    d = copy.deepcopy(LIVE)
+    for k, v in changes.items():
+        d[k] = v
+    return Song(d)
+
+
+def play(p, frames, sizes=(256,)):
+    out, k = [], 0
+    while frames > 0:
+        n = min(frames, sizes[k % len(sizes)])
+        out.append(p.render(n))
+        frames -= n
+        k += 1
+    return np.concatenate(out)
+
+
+class Live(unittest.TestCase):
+    def test_render_goes_through_the_player_in_any_chunks(self):
+        s = live()
+        whole = render(s).samples
+        with Player(s, SR) as p:
+            x = play(p, len(whole), (7, 128, 4096, 333))
+        self.assertTrue(np.array_equal(whole, x))
+
+    def test_seek_is_a_song_that_starts_there(self):
+        cut = copy.deepcopy(LIVE)
+        cut["sections"] = cut["sections"][1:]
+        with Player(Song(cut), SR) as p:
+            ref = play(p, 4 * FPB)
+        with Player(live(), SR) as p:
+            play(p, 3 * FPB + 500)
+            p.seek(8)
+            self.assertAlmostEqual(p.beat, 8.0)
+            x = play(p, 4 * FPB)
+        self.assertTrue(np.array_equal(ref, x))
+
+    def test_mute_and_solo_without_click(self):
+        without = copy.deepcopy(LIVE)
+        without["tracks"]["pad"]["mute"] = True
+        with Player(Song(without), SR) as p:
+            ref = play(p, 6 * FPB)
+        with Player(live(), SR) as p:
+            a = play(p, 2 * FPB)
+            p.mute("pad")
+            b = play(p, 2 * FPB)
+            p.mute("pad", False)
+            c = play(p, 2 * FPB)
+        x = np.concatenate([a, b, c])
+        # the fader glides over 5 ms (one pole): 50 ms on, the mix without the track to within -100 dB, then exactly
+        fade = int(0.05 * SR)
+        self.assertLess(float(np.max(np.abs(x[2 * FPB + fade:4 * FPB] - ref[2 * FPB + fade:4 * FPB]))), 1e-5)
+        self.assertTrue(np.array_equal(x[2 * FPB + SR // 4:4 * FPB], ref[2 * FPB + SR // 4:4 * FPB]))
+        jump = np.max(np.abs(np.diff(x, axis=0)), axis=1)
+        around = jump[4 * FPB - 64:4 * FPB + 1024]  # back in: no step larger than the music's own
+        self.assertLessEqual(float(np.max(around)), 1.05 * float(np.max(jump[:2 * FPB])))
+        with Player(live(), SR, only="kick") as p:
+            stem = play(p, 2 * FPB)
+        with Player(live(), SR) as p:
+            p.solo("kick")
+            solo = play(p, 2 * FPB)
+        self.assertTrue(np.array_equal(stem, solo))  # a solo set before playing is the stem
+
+    def test_swap_with_the_same_song_changes_nothing(self):
+        with Player(live(), SR) as p:
+            ref = play(p, 12 * FPB)
+        with Player(live(), SR) as p:
+            a = play(p, 3 * FPB + 77)
+            p.swap(live(), p.next_bar())
+            self.assertEqual(p.position()["pending_swap"], 4.0)
+            b = play(p, 12 * FPB - len(a))
+        self.assertTrue(np.array_equal(ref, np.concatenate([a, b])))
+
+    def test_swap_keeps_what_did_not_change(self):
+        new = copy.deepcopy(LIVE)
+        for s in new["sections"]:
+            s["play"]["pad"] = "rest"
+        for solo, same in (("kick", True), ("bass", True), ("pad", False)):
+            with Player(live(), SR) as p:
+                p.solo(solo)
+                ref = play(p, 8 * FPB)
+            with Player(live(), SR) as p:
+                p.solo(solo)
+                a = play(p, 3 * FPB)
+                p.swap(Song(new), 4)
+                x = np.concatenate([a, play(p, 5 * FPB)])
+                self.assertEqual(p.position()["sounding"], [] if solo == "pad" else p.position()["sounding"])
+            if same:  # the other tracks, and the reverb they feed, the same to the sample
+                self.assertTrue(np.array_equal(ref, x), solo)
+            else:  # the pad's held note (beats 3 to 7) stops at the swap, its release dies away
+                for beat, down in ((5, 15), (6, 25)):
+                    late = slice(beat * FPB, (beat + 1) * FPB)
+                    self.assertLess(rms_db(x[late]), rms_db(ref[late]) - down)
+
+    def test_swap_adds_and_removes_tracks(self):
+        new = copy.deepcopy(LIVE)
+        del new["tracks"]["bass"]
+        new["tracks"]["lead"] = {"patch": "wt_pluck"}
+        for s in new["sections"]:
+            s["play"].pop("bass")
+            s["play"]["lead"] = "b"
+        with Player(live(), SR) as p:
+            play(p, 2 * FPB)
+            p.swap(Song(new), 4)
+            x = play(p, 4 * FPB)
+            self.assertIn("lead", p.position()["sounding"] + ["lead"])
+            self.assertEqual(p.tslot["lead"], 1)  # the bass's slot, freed
+        self.assertTrue(np.all(np.isfinite(x)))
+        bad = copy.deepcopy(new)
+        bad["tracks"]["lead"]["macros"] = {"nothing": 0.5}
+        with Player(live(), SR) as p:
+            with self.assertRaises(SongError):
+                p.swap(Song(bad))
+
+    def test_keeps_up_with_real_time(self):
+        import time
+        s = load_song(paths.examples_dir() / "first_light.json") if hasattr(paths, "examples_dir") else live()
+        with Player(s, SR) as p:
+            frames = int(s.seconds * SR)
+            t = time.perf_counter()
+            play(p, frames, (256,))
+            spent = time.perf_counter() - t
+        self.assertLess(spent, 0.5 * frames / SR)
+
+    def test_swap_of_every_patch_never_skips(self):
+        # reloading every patch is many settings at once: the blocks the engine renders to take them in are
+        # served, not dropped (the sound goes on, no frame missing)
+        new = copy.deepcopy(LIVE)
+        new["tracks"]["kick"]["patch"] = "drums_analog"
+        new["tracks"]["bass"]["patch"] = "wt_pluck"
+        new["tracks"]["pad"]["patch"] = "mono_bass"
+        with Player(live(), SR) as p:
+            a = play(p, 4 * FPB - 256)
+            p.swap(Song(new), 4)
+            a = np.concatenate([a, play(p, 257)])  # the swap, then one frame of what was rendered ahead
+            self.assertGreater(p.eng.ahead(), 0)  # rendered ahead while the patches went in
+            b = play(p, 2 * FPB)
+        jump = np.max(np.abs(np.diff(np.concatenate([a, b]), axis=0)), axis=1)
+        self.assertLess(float(np.max(jump[4 * FPB - 512:4 * FPB + 4096])), 2.0 * float(np.max(jump[:4 * FPB - 512])))

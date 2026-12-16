@@ -9,7 +9,7 @@ import numpy as np
 from . import paths
 
 TRACK, BUS, MASTER = 0, 1, 2
-ABI = 1
+ABI = 2
 _lib = None
 
 
@@ -28,7 +28,8 @@ def lib():
                                 ("oa_error", c, [p]), ("oa_warnings", c, [p]), ("oa_track_patch", i, [p, i, c]),
                                 ("oa_track_macro", c, [p, i, i]), ("oa_note", i, [p, i, c]),
                                 ("oa_set", i, [p, i, i, c, c]), ("oa_midi", None, [p, i, i, i, i, i]),
-                                ("oa_render", None, [p, fp, fp, i])):
+                                ("oa_render", None, [p, fp, fp, i]), ("oa_reset", i, [p, i, i]),
+                                ("oa_live", None, [p, i]), ("oa_ahead", i, [p])):
             fn = getattr(L, name)
             fn.restype, fn.argtypes = res, args
         if L.oa_abi() != ABI:
@@ -114,6 +115,15 @@ class Engine:
 
     def midi(self, track, status, d1, d2, offset=0):
         self.L.oa_midi(self.h, track, status, d1, d2, offset)
+
+    def reset(self, scope, index, where):
+        self._check(self.L.oa_reset(self.h, scope, index), where)
+
+    def live(self, on):
+        self.L.oa_live(self.h, 1 if on else 0)
+
+    def ahead(self):
+        return self.L.oa_ahead(self.h)
 
     def render(self, frames):
         left = np.zeros(frames, dtype=np.float32)

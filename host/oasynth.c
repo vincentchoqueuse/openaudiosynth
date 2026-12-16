@@ -11,9 +11,10 @@
 #include "patch.h"
 #include "synth.h"
 
-#define OA_ABI 1
+#define OA_ABI 2
 #define OA_FLUSH_AFTER 700 /* settings pushed without a render before a block is rendered to apply them (the synth's
                             * queue holds 1024) */
+#define OA_AHEAD_MAX 4096 /* frames a live instance keeps when a block renders the settings in */
 
 struct oa {
     synth_t *s;
@@ -24,6 +25,8 @@ struct oa {
     float level[SYNTH_PARTS];                 /* the track's level as set (dB) */
     char macro[SYNTH_PARTS][PATCH_MACROS][PATCH_MACRO_NAME];
     int pushed;                               /* settings pushed since the last render */
+    int live, ahead;                          /* live playing; frames rendered ahead, waiting in held[] */
+    float held[2][OA_AHEAD_MAX];
     char err[1024], warn[4096], warn_out[4096];
 };
 
@@ -96,21 +99,28 @@ static void warn(oa_t *o, const char *fmt, const char *a, const char *b)
     snprintf(o->warn + u, sizeof o->warn - u, fmt, a, b);
 }
 
-/* settings wait in the synth's queue until a block is rendered: past a number of them, one block renders them in */
-static void pushed(oa_t *o)
+/* one block rendered to let the settings in: kept for the next oa_render when playing live, else dropped */
+static void render_settings(oa_t *o)
 {
-    if (++o->pushed < OA_FLUSH_AFTER)
-        return;
     float l[SYNTH_BLOCK], r[SYNTH_BLOCK];
     synth_render(o->s, l, r, SYNTH_BLOCK);
     o->pushed = 0;
+    if (o->live && o->ahead + SYNTH_BLOCK <= OA_AHEAD_MAX) {
+        memcpy(&o->held[0][o->ahead], l, sizeof l);
+        memcpy(&o->held[1][o->ahead], r, sizeof r);
+        o->ahead += SYNTH_BLOCK;
+    }
+}
+
+/* settings wait in the synth's queue until a block is rendered: past a number of them, one block renders them in */
+static void pushed(oa_t *o)
+{
+    if (++o->pushed >= OA_FLUSH_AFTER)
+        render_settings(o);
 }
 
 /* a global id (the synth's effects) is a rack's: a strip or a bus takes it */
-static int rack_id(int id)
-{
-    return synth_rack_param(id) || id == SYNTH_PARAM_DELAY_SYNC;
-}
+static int rack_id(int id) { return synth_rack_param(id) || id == SYNTH_PARAM_DELAY_SYNC; }
 
 static void track_level(oa_t *o, int track)
 {
@@ -171,9 +181,7 @@ int oa_track_patch(oa_t *o, int track, const char *patch_json)
         size_t bytes = 0;
         const uint8_t *kit = kitfile_find(p->kit, &bytes);
         if (kit) {
-            float l[SYNTH_BLOCK], r[SYNTH_BLOCK];
-            synth_render(o->s, l, r, SYNTH_BLOCK); /* the engine is there before it gets its kit */
-            o->pushed = 0;
+            render_settings(o); /* the engine is there before it gets its kit */
             synth_part_kit(o->s, track, kit, bytes);
         } else
             warn(o, "kit %s not found: %s plays without samples\n", p->kit, p->name);
@@ -291,6 +299,77 @@ void oa_midi(oa_t *o, int track, int status, int data1, int data2, int offset)
 
 void oa_render(oa_t *o, float *L, float *R, int n)
 {
-    synth_render(o->s, L, R, n);
+    const int k = o->ahead < n ? o->ahead : n; /* first what was rendered ahead */
+    if (k > 0) {
+        memcpy(L, o->held[0], (size_t)k * sizeof(float));
+        memcpy(R, o->held[1], (size_t)k * sizeof(float));
+        o->ahead -= k;
+        memmove(o->held[0], o->held[0] + k, (size_t)o->ahead * sizeof(float));
+        memmove(o->held[1], o->held[1] + k, (size_t)o->ahead * sizeof(float));
+    }
+    if (n > k)
+        synth_render(o->s, L + k, R + k, n - k);
     o->pushed = 0;
+}
+
+void oa_live(oa_t *o, int on) { o->live = on != 0; }
+
+int oa_ahead(const oa_t *o) { return o->ahead; }
+
+/* a global id that a strip, a bus or the master's rack takes (the effects, with the echo's tempo division) */
+static int reset_id(int id) { return synth_rack_param(id) || id == SYNTH_PARAM_DELAY_SYNC; }
+
+static float global_default(int id)
+{
+    const param_desc_t *d = synth_global_param(id - SYNTH_PARAM_GLOBAL);
+    return param_to_norm(d, d->def);
+}
+
+int oa_reset(oa_t *o, int scope, int index)
+{
+    const int count = scope == OA_TRACK ? SYNTH_PARTS : scope == OA_BUS ? SYNTH_MIX_BUSES : 1;
+    if (scope < OA_TRACK || scope > OA_MASTER || (scope != OA_MASTER && (index < 0 || index >= count))) {
+        snprintf(o->err, sizeof o->err, "nothing to reset there (scope %d, index %d)", scope, index);
+        return -1;
+    }
+    if (scope == OA_MASTER) {
+        synth_set_param(o->s, SYNTH_PARAM_MASTER_DB, global_default(SYNTH_PARAM_MASTER_DB));
+        pushed(o);
+        for (int id = SYNTH_PARAM_GLOBAL; id < SYNTH_PARAM_GLOBAL_END; id++)
+            if (reset_id(id) || (id >= SYNTH_PARAM_SATURATION && id <= SYNTH_PARAM_SATURATION_TONE)) {
+                synth_set_param(o->s, id, global_default(id));
+                pushed(o);
+            }
+        return 0;
+    }
+    const int channel = scope == OA_TRACK ? SYNTH_MIX_STRIP(index) : SYNTH_MIX_BUS(index);
+    if (scope == OA_TRACK) {
+        synth_part_engine(o->s, index, SYNTH_ENGINE_NONE);
+        pushed(o);
+        o->engine[index] = NULL;
+        o->patch_level[index] = o->level[index] = 0.0f;
+        for (int k = 0; k < PATCH_MACROS; k++)
+            o->macro[index][k][0] = 0;
+        for (int i = 0; i < SYNTH_PART_COUNT; i++) {
+            const param_desc_t *d = synth_part_param_info(i);
+            const float v = SYNTH_PART_PARAM + i == SYNTH_PART_CHANNEL ? (float)(index + 1) : d->def;
+            synth_part_param(o->s, index, SYNTH_PART_PARAM + i, param_to_norm(d, v));
+            pushed(o);
+        }
+        for (int i = 0; i < SYNTH_MOD_COUNT; i++) {
+            const param_desc_t *d = synth_mod_param_info(i);
+            synth_part_param(o->s, index, SYNTH_MOD_PARAM + i, param_to_norm(d, d->def));
+            pushed(o);
+        }
+    }
+    for (int k = 0; k < MIXER_P_COUNT; k++) {
+        synth_mix_param(o->s, channel, mixer_params[k].id, param_to_norm(&mixer_params[k], mixer_params[k].def));
+        pushed(o);
+    }
+    for (int id = SYNTH_PARAM_GLOBAL; id < SYNTH_PARAM_GLOBAL_END; id++)
+        if (reset_id(id)) {
+            synth_mix_param(o->s, channel, id, global_default(id));
+            pushed(o);
+        }
+    return 0;
 }

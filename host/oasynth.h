@@ -57,4 +57,16 @@ OA_API void oa_midi(oa_t *o, int track, int status, int data1, int data2, int of
 /* Renders n frames into L and R. */
 OA_API void oa_render(oa_t *o, float *L, float *R, int n);
 
+/* Every setting of a track (its instrument off, its part, modulation, strip effects and mixer settings), of a bus
+ * (its effects and mixer settings) or of the master (its level and effects; not the tempo or the tuning) back to its
+ * default, as in a new instance: a track then takes a new patch as if it were the first. Returns 0, or -1. */
+OA_API int oa_reset(oa_t *o, int scope, int index);
+/* Live playing (on = 1): when many settings, or a kit, need a block rendered to go in, that block is kept and
+ * served by the next oa_render instead of being dropped, so the sound never skips; off (the default), it is
+ * dropped, as while setting up before playing. */
+OA_API void oa_live(oa_t *o, int on);
+/* Frames rendered ahead in live playing and not yet served: the instance's time runs that far ahead of the frames
+ * served (a note sent now starts that much later than its offset says). */
+OA_API int oa_ahead(const oa_t *o);
+
 #endif /* OASYNTH_H */
